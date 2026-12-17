@@ -37,6 +37,9 @@ const ERR = {
   'invalid code': 'Diesen Code gibt es nicht. Bitte nochmal prüfen.',
   'space full': 'Dieser Bereich hat schon zwei Personen.',
   'already member': 'Du bist schon in einem Bereich.',
+  'space exists': 'Es gibt schon einen gemeinsamen Bereich. Bitte tritt mit dem Code bei.',
+  'Database error saving new user': 'Die Registrierung ist geschlossen. Diese App ist privat.',
+  'Registrierung ist geschlossen': 'Die Registrierung ist geschlossen. Diese App ist privat.',
 };
 const errText = e => {
   const m = e?.message || String(e);
