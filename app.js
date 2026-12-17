@@ -1,0 +1,336 @@
+{
+const SUPABASE_URL = 'https://msbdquvnucydyktlonks.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_xoDRFdeWfV8X1_vBJKNrIg_fVQUcwnD';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+
+const CATS = [
+  { id: 'notiz', label: 'Notizen', neu: 'Neue Notiz', color: 'var(--notiz)', empty: 'Noch keine Notizen', hint: 'Alles, was ihr euch merken wollt.', date: false },
+  { id: 'date', label: 'Date-Ideen', neu: 'Neue Date-Idee', color: 'var(--date)', empty: 'Noch keine Date-Ideen', hint: 'Restaurant, Ausflug, Film … sammelt hier eure Ideen.', date: true, dateLabel: 'Wann (optional)' },
+  { id: 'todo', label: 'To-dos', neu: 'Neues To-do', color: 'var(--todo)', empty: 'Nichts zu tun', hint: 'Einkaufen, Geschenke, Erledigungen.', date: true, dateLabel: 'Fällig am (optional)' },
+  { id: 'sonstiges', label: 'Sonstiges', neu: 'Neuer Eintrag', color: 'var(--sonst)', empty: 'Noch nichts hier', hint: 'Für alles andere.', date: false },
+];
+const catOf = id => CATS.find(c => c.id === id) || CATS[0];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('np_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('np_' + k, JSON.stringify(v)); } catch {} },
+};
+
+const state = { user: null, me: null, space: null, members: [], entries: [], tab: store.get('tab', 'notiz'), q: '', hideDone: store.get('hideDone', false), channel: null, editing: null };
+
+function show(view) {
+  for (const v of ['v-auth', 'v-setup', 'v-main']) $(v).hidden = v !== view;
+}
+let toastT;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2600);
+}
+function setMsg(el, text, err) { el.textContent = text || ''; el.classList.toggle('err', !!err); }
+
+const ERR = {
+  'Invalid login credentials': 'E-Mail oder Passwort stimmt nicht.',
+  'Email not confirmed': 'Bitte bestätige zuerst deine E-Mail (Link im Postfach).',
+  'User already registered': 'Diese E-Mail ist schon registriert. Bitte einloggen.',
+  'invalid code': 'Diesen Code gibt es nicht. Bitte nochmal prüfen.',
+  'space full': 'Dieser Bereich hat schon zwei Personen.',
+  'already member': 'Du bist schon in einem Bereich.',
+};
+const errText = e => {
+  const m = e?.message || String(e);
+  for (const k in ERR) if (m.includes(k)) return ERR[k];
+  if (/rate limit/i.test(m)) return 'Zu viele Versuche. Bitte kurz warten und nochmal probieren.';
+  if (/Password should be/i.test(m)) return 'Das Passwort muss mindestens 6 Zeichen haben.';
+  if (/fetch|network/i.test(m)) return 'Keine Verbindung. Bist du online?';
+  return m;
+};
+
+/* ---------- Auth ---------- */
+let signup = false;
+$('a-toggle').onclick = () => {
+  signup = !signup;
+  $('a-submit').textContent = signup ? 'Registrieren' : 'Einloggen';
+  $('a-toggle').textContent = signup ? 'Schon ein Konto? Einloggen' : 'Noch kein Konto? Registrieren';
+  $('a-pass').autocomplete = signup ? 'new-password' : 'current-password';
+  setMsg($('a-msg'), '');
+};
+$('f-auth').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('a-email').value.trim(), password = $('a-pass').value;
+  const btn = $('a-submit'); btn.disabled = true; setMsg($('a-msg'), 'Einen Moment …');
+  try {
+    if (signup) {
+      const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+      if (error) throw error;
+      if (!data.session) {
+        setMsg($('a-msg'), 'Fast fertig: Wir haben dir eine E-Mail geschickt. Klick auf den Link darin und logge dich danach hier ein.');
+        signup = true; $('a-toggle').click();
+        return;
+      }
+    } else {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    }
+    setMsg($('a-msg'), '');
+  } catch (err) {
+    setMsg($('a-msg'), errText(err), true);
+  } finally { btn.disabled = false; }
+});
+
+async function logout() {
+  if (state.channel) { sb.removeChannel(state.channel); state.channel = null; }
+  await sb.auth.signOut();
+  $('d-set').open && $('d-set').close();
+}
+$('s-logout').onclick = logout;
+$('st-logout').onclick = logout;
+
+/* ---------- Setup ---------- */
+$('s-create').onclick = async () => {
+  const name = $('s-name').value.trim();
+  if (!name) return setMsg($('s-msg'), 'Bitte gib zuerst deinen Namen ein.', true);
+  $('s-create').disabled = true;
+  const { error } = await sb.rpc('np_create_space', { p_name: name });
+  $('s-create').disabled = false;
+  if (error) return setMsg($('s-msg'), errText(error), true);
+  await loadSpace();
+  openSettings();
+  toast('Bereich angelegt. Schick deiner Freundin den Code!');
+};
+$('s-join').onclick = async () => {
+  const name = $('s-name').value.trim(), code = $('s-code').value.trim();
+  if (!name) return setMsg($('s-msg'), 'Bitte gib zuerst deinen Namen ein.', true);
+  if (!code) return setMsg($('s-msg'), 'Bitte gib den Einladungscode ein.', true);
+  $('s-join').disabled = true;
+  const { error } = await sb.rpc('np_join_space', { p_code: code, p_name: name });
+  $('s-join').disabled = false;
+  if (error) return setMsg($('s-msg'), errText(error), true);
+  await loadSpace();
+  toast('Willkommen! Ihr seid jetzt verbunden.');
+};
+
+/* ---------- Data ---------- */
+async function loadSpace() {
+  const { data: me, error } = await sb.from('np_members').select('user_id,space_id,display_name').eq('user_id', state.user.id).maybeSingle();
+  if (error) { toast(errText(error)); return; }
+  if (!me) { state.me = null; show('v-setup'); return; }
+  state.me = me;
+  const [{ data: space }, { data: members }] = await Promise.all([
+    sb.from('np_spaces').select('id,invite_code').eq('id', me.space_id).single(),
+    sb.from('np_members').select('user_id,display_name').eq('space_id', me.space_id),
+  ]);
+  state.space = space; state.members = members || [];
+  renderWho();
+  show('v-main');
+  renderTabs();
+  await loadEntries();
+  subscribe();
+}
+
+async function loadEntries() {
+  const { data, error } = await sb.from('np_entries').select('*').eq('space_id', state.me.space_id).order('created_at', { ascending: false });
+  if (error) { toast(errText(error)); return; }
+  state.entries = data || [];
+  render();
+}
+
+function subscribe() {
+  if (state.channel) sb.removeChannel(state.channel);
+  state.channel = sb.channel('np-' + state.me.space_id)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'np_entries', filter: 'space_id=eq.' + state.me.space_id }, p => {
+      if (p.eventType === 'DELETE') state.entries = state.entries.filter(x => x.id !== p.old.id);
+      else upsertLocal(p.new);
+      render();
+    })
+    .subscribe();
+}
+function upsertLocal(row) {
+  const i = state.entries.findIndex(x => x.id === row.id);
+  if (i >= 0) state.entries[i] = row; else state.entries.unshift(row);
+}
+// Refresh when the app comes back to the foreground (phones pause sockets).
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.me) loadEntries(); });
+
+/* ---------- Render ---------- */
+function renderWho() {
+  const others = state.members.filter(m => m.user_id !== state.user.id).map(m => m.display_name);
+  $('who').textContent = others.length ? `${state.me.display_name} & ${others.join(', ')}` : `${state.me.display_name} · warte auf deine Freundin`;
+}
+function renderTabs() {
+  if (!CATS.some(c => c.id === state.tab)) state.tab = 'notiz';
+  $('tabs').innerHTML = CATS.map(c => {
+    const n = state.entries.filter(e => e.category === c.id && !e.done).length;
+    return `<button class="tab" role="tab" type="button" data-cat="${c.id}" style="--c:${c.color}" aria-selected="${c.id === state.tab}">${c.label}${n ? `<span class="n">${n}</span>` : ''}</button>`;
+  }).join('');
+}
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  state.tab = b.dataset.cat; store.set('tab', state.tab); render();
+  b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+});
+
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const fmtDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: y === new Date().getFullYear() ? undefined : 'numeric' }); };
+const fmtWhen = iso => {
+  const d = new Date(iso), now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  return sameDay ? 'heute ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+};
+
+function render() {
+  renderTabs();
+  const cat = catOf(state.tab);
+  const q = state.q.toLowerCase();
+  let rows = state.entries.filter(e => e.category === cat.id);
+  if (state.hideDone) rows = rows.filter(e => !e.done);
+  if (q) rows = rows.filter(e => (e.title + ' ' + e.body).toLowerCase().includes(q));
+  rows.sort((a, b) => (a.done - b.done) || ((a.due_date || '9999') < (b.due_date || '9999') ? -1 : (a.due_date || '9999') > (b.due_date || '9999') ? 1 : 0) || (a.created_at < b.created_at ? 1 : -1));
+  const today = todayStr();
+  $('list').innerHTML = rows.map(e => {
+    const late = e.due_date && !e.done && e.due_date < today;
+    const edited = e.updated_at && new Date(e.updated_at) - new Date(e.created_at) > 60000;
+    return `<li class="item${e.done ? ' done' : ''}" style="--c:${cat.color}" data-id="${esc(e.id)}">
+      <button class="check" type="button" aria-label="${e.done ? 'Als offen markieren' : 'Abhaken'}" aria-pressed="${e.done}"><span>${e.done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''}</span></button>
+      <div class="body" role="button" tabindex="0" aria-label="Bearbeiten: ${esc(e.title)}">
+        <div class="t">${esc(e.title)}</div>
+        ${e.body ? `<div class="d">${esc(e.body)}</div>` : ''}
+        <div class="meta">
+          ${e.due_date ? `<span class="pill${late ? ' late' : ''}">${e.due_date === today ? 'Heute' : esc(fmtDate(e.due_date))}</span>` : ''}
+          <span>von ${esc(e.created_by_name || 'jemandem')} · ${esc(fmtWhen(e.created_at))}${edited ? ' · bearbeitet' : ''}</span>
+        </div>
+      </div>
+    </li>`;
+  }).join('');
+  const none = rows.length === 0;
+  $('empty').hidden = !none;
+  if (none) $('empty').innerHTML = q ? `<b>Nichts gefunden</b>Keine Treffer für „${esc(state.q)}“.` : `<b>${cat.empty}</b>${cat.hint}<br>Tipp auf + für den ersten Eintrag.`;
+}
+
+$('q').addEventListener('input', e => { state.q = e.target.value; render(); });
+$('hide-done').checked = state.hideDone;
+$('hide-done').addEventListener('change', e => { state.hideDone = e.target.checked; store.set('hideDone', state.hideDone); render(); });
+
+$('list').addEventListener('click', e => {
+  const li = e.target.closest('.item'); if (!li) return;
+  const entry = state.entries.find(x => x.id === li.dataset.id); if (!entry) return;
+  if (e.target.closest('.check')) toggleDone(entry);
+  else if (e.target.closest('.body')) openEditor(entry);
+});
+$('list').addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('body')) { e.preventDefault(); e.target.click(); }
+});
+
+async function toggleDone(entry) {
+  const done = !entry.done;
+  entry.done = done; render();
+  const { data, error } = await sb.from('np_entries').update({ done }).eq('id', entry.id).select().single();
+  if (error) { entry.done = !done; render(); return toast(errText(error)); }
+  upsertLocal(data); render();
+}
+
+/* ---------- Editor ---------- */
+$('e-cat').innerHTML = CATS.map(c => `<option value="${c.id}">${c.label}</option>`).join('');
+function syncDateField() {
+  const c = catOf($('e-cat').value);
+  $('e-date-l').hidden = !c.date;
+  $('e-date-l').firstChild.textContent = c.dateLabel || 'Datum';
+}
+$('e-cat').addEventListener('change', syncDateField);
+
+function openEditor(entry) {
+  state.editing = entry || null;
+  const c = catOf(entry ? entry.category : state.tab);
+  $('e-head').textContent = entry ? 'Bearbeiten' : c.neu;
+  $('e-cat').value = c.id;
+  $('e-title').value = entry?.title || '';
+  $('e-body').value = entry?.body || '';
+  $('e-date').value = entry?.due_date || '';
+  $('e-del').hidden = !entry;
+  syncDateField();
+  $('d-edit').showModal();
+  if (!entry) setTimeout(() => $('e-title').focus(), 50);
+}
+$('b-add').onclick = () => openEditor(null);
+$('e-cancel').onclick = () => $('d-edit').close();
+
+$('f-edit').addEventListener('submit', async e => {
+  e.preventDefault();
+  const title = $('e-title').value.trim();
+  if (!title) return $('e-title').focus();
+  const category = $('e-cat').value;
+  const row = { category, title, body: $('e-body').value.trim(), due_date: catOf(category).date && $('e-date').value ? $('e-date').value : null };
+  $('e-save').disabled = true;
+  let res;
+  if (state.editing) res = await sb.from('np_entries').update(row).eq('id', state.editing.id).select().single();
+  else res = await sb.from('np_entries').insert({ ...row, space_id: state.me.space_id }).select().single();
+  $('e-save').disabled = false;
+  if (res.error) return toast(errText(res.error));
+  upsertLocal(res.data);
+  if (category !== state.tab) { state.tab = category; store.set('tab', category); }
+  render();
+  $('d-edit').close();
+  toast(state.editing ? 'Gespeichert' : 'Hinzugefügt');
+});
+
+function confirmBox(text) {
+  return new Promise(res => {
+    $('c-text').textContent = text;
+    const d = $('d-confirm');
+    const done = v => { d.close(); $('c-yes').onclick = $('c-no').onclick = null; res(v); };
+    $('c-yes').onclick = () => done(true);
+    $('c-no').onclick = () => done(false);
+    d.oncancel = () => done(false);
+    d.showModal();
+  });
+}
+$('e-del').onclick = async () => {
+  const entry = state.editing; if (!entry) return;
+  if (!(await confirmBox(`„${entry.title}“ löschen?`))) return;
+  const { error } = await sb.from('np_entries').delete().eq('id', entry.id);
+  if (error) return toast(errText(error));
+  state.entries = state.entries.filter(x => x.id !== entry.id);
+  render(); $('d-edit').close(); toast('Gelöscht');
+};
+
+/* ---------- Settings ---------- */
+async function openSettings() {
+  const { data } = await sb.from('np_members').select('user_id,display_name').eq('space_id', state.me.space_id);
+  if (data) state.members = data;
+  renderWho();
+  $('st-code').textContent = state.space?.invite_code || '';
+  const names = state.members.map(m => m.display_name).join(' & ');
+  $('st-members').textContent = state.members.length > 1 ? `Verbunden: ${names}` : 'Noch allein hier. Sobald deine Freundin den Code eingibt, seid ihr verbunden.';
+  $('st-name').value = state.me.display_name;
+  $('d-set').showModal();
+}
+$('b-settings').onclick = openSettings;
+$('st-close').onclick = () => $('d-set').close();
+$('st-copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('st-code').textContent); toast('Code kopiert'); }
+  catch { toast('Kopieren ging nicht. Bitte abschreiben.'); }
+};
+$('st-save').onclick = async () => {
+  const name = $('st-name').value.trim();
+  if (!name) return;
+  const { error } = await sb.from('np_members').update({ display_name: name }).eq('user_id', state.user.id);
+  if (error) return toast(errText(error));
+  state.me.display_name = name;
+  const m = state.members.find(x => x.user_id === state.user.id); if (m) m.display_name = name;
+  renderWho(); $('d-set').close(); toast('Gespeichert');
+};
+
+/* ---------- Boot ---------- */
+let bootedFor = null;
+sb.auth.onAuthStateChange((event, session) => {
+  const uid = session?.user?.id || null;
+  state.user = session?.user || null;
+  if (!uid) { bootedFor = null; state.me = null; state.entries = []; show('v-auth'); return; }
+  if (bootedFor === uid) return;
+  bootedFor = uid;
+  setTimeout(loadSpace, 0);
+});
+
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}

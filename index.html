@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Unser Planer</title>
+<meta name="description" content="Gemeinsame Notizen, Date-Ideen und To-dos für zwei.">
+<meta name="theme-color" content="#e2483d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Planer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Login -->
+<section id="v-auth" class="screen center" hidden>
+  <div class="card auth">
+    <div class="logo"><img src="icon.svg" alt="" width="64" height="64"></div>
+    <h1>Unser Planer</h1>
+    <p class="muted">Notizen, Date-Ideen und To-dos, nur für euch zwei.</p>
+    <form id="f-auth">
+      <label>E-Mail<input id="a-email" type="email" autocomplete="email" required></label>
+      <label>Passwort<input id="a-pass" type="password" autocomplete="current-password" minlength="6" required></label>
+      <button class="btn primary" id="a-submit" type="submit">Einloggen</button>
+      <p class="msg" id="a-msg" role="status"></p>
+    </form>
+    <button class="link" id="a-toggle" type="button">Noch kein Konto? Registrieren</button>
+  </div>
+</section>
+
+<!-- Setup: create or join -->
+<section id="v-setup" class="screen center" hidden>
+  <div class="card auth">
+    <h1>Fast geschafft</h1>
+    <p class="muted">Wie sollen wir dich nennen? Dann legt einer von euch den gemeinsamen Bereich an, und der andere tritt mit dem Code bei.</p>
+    <label>Dein Name<input id="s-name" maxlength="40" autocomplete="given-name" placeholder="z. B. Milo"></label>
+    <button class="btn primary" id="s-create" type="button">Neuen gemeinsamen Bereich anlegen</button>
+    <div class="or">oder</div>
+    <label>Einladungscode<input id="s-code" maxlength="8" autocapitalize="characters" placeholder="z. B. 4F7A2C9B"></label>
+    <button class="btn" id="s-join" type="button">Mit Code beitreten</button>
+    <p class="msg" id="s-msg" role="status"></p>
+    <button class="link" id="s-logout" type="button">Abmelden</button>
+  </div>
+</section>
+
+<!-- Main -->
+<section id="v-main" class="screen" hidden>
+  <header class="top">
+    <div class="top-in">
+      <div class="brand"><img src="icon.svg" alt="" width="34" height="34"><div><h1>Unser Planer</h1><p class="muted small" id="who"></p></div></div>
+      <button class="icon-btn" id="b-settings" type="button" aria-label="Einstellungen">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.8 1.7 1L11 21h4l.3-2.5c.6-.2 1.2-.6 1.7-1l2.4 1 2-3.4-2-1.6Z"/></svg>
+      </button>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist"></nav>
+  </header>
+
+  <main class="wrap">
+    <div class="tools">
+      <input id="q" type="search" placeholder="Suchen…" aria-label="Suchen">
+      <label class="chk"><input id="hide-done" type="checkbox"> Erledigte ausblenden</label>
+    </div>
+    <ul id="list" class="list"></ul>
+    <div id="empty" class="empty" hidden></div>
+  </main>
+
+  <button class="fab" id="b-add" type="button" aria-label="Neuer Eintrag">
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
+  </button>
+</section>
+
+<!-- Entry editor -->
+<dialog id="d-edit">
+  <form id="f-edit" method="dialog">
+    <h2 id="e-head">Neuer Eintrag</h2>
+    <label>Bereich
+      <select id="e-cat"></select>
+    </label>
+    <label>Titel<input id="e-title" maxlength="200" required></label>
+    <label>Details<textarea id="e-body" rows="4" maxlength="5000" placeholder="Optional"></textarea></label>
+    <label id="e-date-l">Datum<input id="e-date" type="date"></label>
+    <div class="row">
+      <button class="btn danger" id="e-del" type="button" hidden>Löschen</button>
+      <span class="grow"></span>
+      <button class="btn" id="e-cancel" type="button">Abbrechen</button>
+      <button class="btn primary" id="e-save" type="submit">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Settings -->
+<dialog id="d-set">
+  <div class="set">
+    <h2>Einstellungen</h2>
+    <p class="muted">Euer Einladungscode. Deine Freundin gibt ihn nach der Registrierung ein, dann seht ihr dieselben Einträge.</p>
+    <div class="code-row"><code id="st-code"></code><button class="btn" id="st-copy" type="button">Kopieren</button></div>
+    <p class="muted small" id="st-members"></p>
+    <label>Dein Name<input id="st-name" maxlength="40"></label>
+    <div class="row">
+      <button class="btn danger" id="st-logout" type="button">Abmelden</button>
+      <span class="grow"></span>
+      <button class="btn" id="st-close" type="button">Schließen</button>
+      <button class="btn primary" id="st-save" type="button">Speichern</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="d-confirm">
+  <div class="set">
+    <h2 id="c-text">Wirklich löschen?</h2>
+    <div class="row"><span class="grow"></span><button class="btn" id="c-no" type="button">Abbrechen</button><button class="btn danger" id="c-yes" type="button">Löschen</button></div>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
