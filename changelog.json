@@ -1,0 +1,41 @@
+[
+  {
+    "version": "2026-12-18.4",
+    "date": "2026-12-18",
+    "title": "Update-Hinweise",
+    "items": [
+      "Nach jedem Update zeigt die App kurz, was neu ist",
+      "Ist eine neue Version da, während die App offen ist, kannst du direkt aktualisieren",
+      "Alle Neuerungen findest du unter Zahnrad → Was ist neu"
+    ]
+  },
+  {
+    "version": "2026-12-18.3",
+    "date": "2026-12-18",
+    "title": "Für iPhone, Android und PC abgestimmt",
+    "items": [
+      "Installieren-Hinweis fürs iPhone und Installieren-Knopf für Android und PC",
+      "Kurzbefehle am App-Symbol: Neues To-do, Neue Date-Idee, Neue Notiz",
+      "Passende Tastaturen und schönere Datumsfelder"
+    ]
+  },
+  {
+    "version": "2026-12-18.2",
+    "date": "2026-12-18",
+    "title": "Neues Layout für Handy und PC",
+    "items": [
+      "Auf dem Handy sind die Bereiche jetzt eine Leiste unten",
+      "Am PC: breiteres Layout, Einträge in Spalten, Titel direkt im Kalender",
+      "Tastenkürzel am PC: N für neuen Eintrag, / für Suche"
+    ]
+  },
+  {
+    "version": "2026-12-18.1",
+    "date": "2026-12-18",
+    "title": "Kalender und „Für wen?“",
+    "items": [
+      "Neuer Kalender mit Monatsansicht und „Als Nächstes“",
+      "Einträge einer Person zuweisen, Filter „Nur für mich“"
+    ]
+  }
+]

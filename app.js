@@ -429,6 +429,54 @@ sb.auth.onAuthStateChange((event, session) => {
   setTimeout(loadSpace, 0);
 });
 
+/* ---------- What's new after an update ---------- */
+const BUILD = '2026-12-18.4'; // must match the newest version in changelog.json
+let changelog = null;
+async function fetchChangelog() {
+  try {
+    const r = await fetch('changelog.json?t=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) changelog = await r.json();
+  } catch {}
+  return changelog;
+}
+const fmtDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }); };
+function showNews(list, { kicker = 'Update', reload = false } = {}) {
+  if (!list?.length) return;
+  $('n-kicker').textContent = kicker;
+  $('n-title').textContent = list.length === 1 ? list[0].title : 'Das ist neu';
+  $('n-body').innerHTML = list.map(v => `<section>${list.length > 1 ? `<h3>${esc(v.title)}</h3>` : ''}<p class="muted small">${esc(fmtDay(v.date))}</p><ul>${(v.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('');
+  $('n-reload').hidden = !reload;
+  $('n-ok').textContent = reload ? 'Später' : 'Alles klar';
+  if (!$('d-news').open && !document.querySelector('dialog[open]')) $('d-news').showModal();
+}
+$('n-ok').onclick = () => $('d-news').close();
+$('n-reload').onclick = () => location.reload();
+$('st-news').onclick = async () => {
+  $('d-set').close();
+  const log = changelog || await fetchChangelog();
+  if (log) showNews(log.slice(0, 6), { kicker: 'Was ist neu' }); else toast('Konnte die Neuigkeiten nicht laden.');
+};
+async function checkNews() {
+  const log = await fetchChangelog(); if (!log?.length) return;
+  const latest = log[0].version;
+  if (latest > BUILD) {
+    // A newer version was published while this one is open
+    if (store.get('offered', '') !== latest) { store.set('offered', latest); showNews([log[0]], { kicker: 'Neue Version verfügbar', reload: true }); }
+    return;
+  }
+  const seen = store.get('seenVersion', '');
+  if (seen >= BUILD) return;
+  const unseen = seen ? log.filter(v => v.version > seen && v.version <= BUILD) : log.filter(v => v.version === BUILD);
+  store.set('seenVersion', BUILD);
+  showNews(unseen.slice(0, 5));
+}
+document.addEventListener('np:ready', () => setTimeout(checkNews, 600));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !state.me) return;
+  checkNews();
+  navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {});
+});
+
 /* ---------- Platform: install hints (iOS / Android / desktop), shortcuts ---------- */
 const ua = navigator.userAgent;
 const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

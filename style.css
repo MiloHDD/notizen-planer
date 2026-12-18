@@ -211,3 +211,13 @@ select{-webkit-appearance:none;appearance:none;background-image:url("data:image/
 .install:not([hidden]) + .top{padding-top:0}
 /* standalone app: no text selection on chrome, smoother feel */
 .standalone .top{-webkit-user-select:none;user-select:none}
+
+/* ---------- What's new ---------- */
+.news-kicker{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--accent)}
+.news{max-height:55vh;overflow:auto;margin-bottom:8px}
+.news section + section{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.news h3{font-size:16px;margin:0}
+.news p{margin:2px 0 6px}
+.news ul{margin:0;padding-left:20px}
+.news li{margin:4px 0}
+#st-news{display:block;padding:0 0 8px}

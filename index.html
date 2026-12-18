@@ -134,12 +134,22 @@
     <div class="code-row"><code id="st-code"></code><button class="btn" id="st-copy" type="button">Kopieren</button></div>
     <p class="muted small" id="st-members"></p>
     <label>Dein Name<input id="st-name" maxlength="40"></label>
+    <button class="link" id="st-news" type="button">Was ist neu?</button>
     <div class="row">
       <button class="btn danger" id="st-logout" type="button">Abmelden</button>
       <span class="grow"></span>
       <button class="btn" id="st-close" type="button">Schließen</button>
       <button class="btn primary" id="st-save" type="button">Speichern</button>
     </div>
+  </div>
+</dialog>
+
+<dialog id="d-news">
+  <div class="set">
+    <p class="news-kicker" id="n-kicker">Update</p>
+    <h2 id="n-title">Was ist neu</h2>
+    <div id="n-body" class="news"></div>
+    <div class="row"><span class="grow"></span><button class="btn" id="n-reload" type="button" hidden>Jetzt aktualisieren</button><button class="btn primary" id="n-ok" type="button">Alles klar</button></div>
   </div>
 </dialog>
 
