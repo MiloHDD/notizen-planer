@@ -138,6 +138,7 @@ async function loadSpace() {
   renderTabs();
   await loadEntries();
   subscribe();
+  document.dispatchEvent(new Event('np:ready'));
 }
 
 async function loadEntries() {
@@ -427,6 +428,45 @@ sb.auth.onAuthStateChange((event, session) => {
   bootedFor = uid;
   setTimeout(loadSpace, 0);
 });
+
+/* ---------- Platform: install hints (iOS / Android / desktop), shortcuts ---------- */
+const ua = navigator.userAgent;
+const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(ua);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+document.documentElement.classList.add(isIOS ? 'ios' : isAndroid ? 'android' : 'desktop');
+if (standalone) document.documentElement.classList.add('standalone');
+let installEvt = null;
+function showInstall(hint, canPrompt) {
+  if (standalone || store.get('installDismissed', 0) > Date.now()) return;
+  $('install-hint').textContent = hint;
+  $('install-go').hidden = !canPrompt;
+  $('install').hidden = false;
+}
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); installEvt = e;
+  showInstall(isAndroid ? 'Dann startet sie wie eine normale App vom Startbildschirm.' : 'Dann öffnet sie sich in einem eigenen Fenster.', true);
+});
+$('install-go').onclick = async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  const { outcome } = await installEvt.userChoice;
+  installEvt = null; $('install').hidden = true;
+  if (outcome === 'accepted') toast('Installiert');
+};
+$('install-x').onclick = () => { $('install').hidden = true; store.set('installDismissed', Date.now() + 30 * 864e5); };
+addEventListener('appinstalled', () => { $('install').hidden = true; });
+if (isIOS && !standalone) {
+  const safari = !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  showInstall(safari ? 'Tippe unten auf Teilen und dann auf „Zum Home-Bildschirm“.' : 'Öffne die Seite in Safari, dann Teilen und „Zum Home-Bildschirm“.', false);
+}
+
+// App shortcuts (long-press the icon on Android / right-click on desktop): ?neu=todo
+const neu = new URLSearchParams(location.search).get('neu');
+if (neu) document.addEventListener('np:ready', () => {
+  if (CATS.some(c => c.id === neu)) { state.tab = neu; render(); openEditor(null); }
+  history.replaceState(null, '', location.pathname);
+}, { once: true });
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }

@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Unser Planer</title>
 <meta name="description" content="Gemeinsame Notizen, Date-Ideen und To-dos für zwei.">
-<meta name="theme-color" content="#e2483d">
+<meta name="theme-color" content="#fff6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1416" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="light dark">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -26,7 +29,7 @@
     <h1>Unser Planer</h1>
     <p class="muted">Notizen, Date-Ideen und To-dos, nur für euch zwei.</p>
     <form id="f-auth">
-      <label>E-Mail<input id="a-email" type="email" autocomplete="email" required></label>
+      <label>E-Mail<input id="a-email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
       <label>Passwort<input id="a-pass" type="password" autocomplete="current-password" minlength="6" required></label>
       <button class="btn primary" id="a-submit" type="submit">Einloggen</button>
       <p class="msg" id="a-msg" role="status"></p>
@@ -43,7 +46,7 @@
     <label>Dein Name<input id="s-name" maxlength="40" autocomplete="given-name" placeholder="z. B. Milo"></label>
     <button class="btn primary" id="s-create" type="button">Neuen gemeinsamen Bereich anlegen</button>
     <div class="or">oder</div>
-    <label>Einladungscode<input id="s-code" maxlength="8" autocapitalize="characters" placeholder="z. B. 4F7A2C9B"></label>
+    <label>Einladungscode<input id="s-code" maxlength="8" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="z. B. 4F7A2C9B"></label>
     <button class="btn" id="s-join" type="button">Mit Code beitreten</button>
     <p class="msg" id="s-msg" role="status"></p>
     <button class="link" id="s-logout" type="button">Abmelden</button>
@@ -52,6 +55,12 @@
 
 <!-- Main -->
 <section id="v-main" class="screen" hidden>
+  <div class="install" id="install" hidden>
+    <img src="icon.svg" alt="" width="40" height="40">
+    <div class="install-txt"><b>Als App installieren</b><span id="install-hint"></span></div>
+    <button class="btn primary" id="install-go" type="button" hidden>Installieren</button>
+    <button class="icon-btn" id="install-x" type="button" aria-label="Hinweis schließen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button>
+  </div>
   <header class="top">
     <div class="top-in">
       <div class="brand"><img src="icon.svg" alt="" width="34" height="34"><div><h1>Unser Planer</h1><p class="muted small" id="who"></p></div></div>
@@ -84,7 +93,7 @@
       </div>
     </section>
     <div class="tools" id="tools">
-      <input id="q" type="search" placeholder="Suchen…" aria-label="Suchen">
+      <input id="q" type="search" placeholder="Suchen…" aria-label="Suchen" enterkeyhint="search" autocomplete="off">
       <label class="chk"><input id="hide-done" type="checkbox"> Erledigte ausblenden</label>
       <label class="chk"><input id="only-me" type="checkbox"> Nur für mich</label>
     </div>
@@ -104,8 +113,8 @@
     <label>Bereich
       <select id="e-cat"></select>
     </label>
-    <label>Titel<input id="e-title" maxlength="200" required></label>
-    <label>Details<textarea id="e-body" rows="4" maxlength="5000" placeholder="Optional"></textarea></label>
+    <label>Titel<input id="e-title" maxlength="200" required autocapitalize="sentences" enterkeyhint="next" autocomplete="off"></label>
+    <label>Details<textarea id="e-body" rows="4" maxlength="5000" placeholder="Optional" autocapitalize="sentences"></textarea></label>
     <label id="e-date-l">Datum<input id="e-date" type="date"></label>
     <label>Für wen?<select id="e-who"></select></label>
     <div class="row">
