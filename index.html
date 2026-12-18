@@ -55,6 +55,7 @@
   <header class="top">
     <div class="top-in">
       <div class="brand"><img src="icon.svg" alt="" width="34" height="34"><div><h1>Unser Planer</h1><p class="muted small" id="who"></p></div></div>
+      <button class="btn primary add-top" id="b-add2" type="button">+ Neuer Eintrag</button>
       <button class="icon-btn" id="b-settings" type="button" aria-label="Einstellungen">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.8 1.7 1L11 21h4l.3-2.5c.6-.2 1.2-.6 1.7-1l2.4 1 2-3.4-2-1.6Z"/></svg>
       </button>
@@ -64,6 +65,7 @@
 
   <main class="wrap">
     <section id="cal" class="cal" hidden>
+      <div class="cal-main">
       <div class="cal-head">
         <button class="icon-btn" id="cal-prev" type="button" aria-label="Vorheriger Monat"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4-4.6-4.6z"/></svg></button>
         <h2 id="cal-title"></h2>
@@ -73,8 +75,13 @@
       <div class="wd" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
       <div class="grid" id="cal-grid"></div>
       <div class="legend"><span style="--c:var(--date)">Dates</span><span style="--c:var(--todo)">To-dos</span><span style="--c:var(--notiz)">Notizen</span><span style="--c:var(--sonst)">Sonstiges</span></div>
-      <div class="cal-next" id="cal-next"></div>
-      <h3 class="day-title" id="cal-day-title"></h3>
+      </div>
+      <div class="cal-side">
+        <h3 class="day-title" id="cal-day-title"></h3>
+        <ul id="cal-list" class="list"></ul>
+        <div id="cal-empty" class="empty small-empty" hidden></div>
+        <div class="cal-next" id="cal-next"></div>
+      </div>
     </section>
     <div class="tools" id="tools">
       <input id="q" type="search" placeholder="Suchen…" aria-label="Suchen">

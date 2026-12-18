@@ -4,11 +4,19 @@ const SUPABASE_KEY = 'sb_publishable_xoDRFdeWfV8X1_vBJKNrIg_fVQUcwnD';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
 const CATS = [
-  { id: 'notiz', label: 'Notizen', neu: 'Neue Notiz', color: 'var(--notiz)', empty: 'Noch keine Notizen', hint: 'Alles, was ihr euch merken wollt.', date: true, dateLabel: 'Datum (optional)' },
-  { id: 'date', label: 'Date-Ideen', neu: 'Neue Date-Idee', color: 'var(--date)', empty: 'Noch keine Date-Ideen', hint: 'Restaurant, Ausflug, Film … sammelt hier eure Ideen.', date: true, dateLabel: 'Wann (optional)' },
-  { id: 'todo', label: 'To-dos', neu: 'Neues To-do', color: 'var(--todo)', empty: 'Nichts zu tun', hint: 'Einkaufen, Geschenke, Erledigungen.', date: true, dateLabel: 'Fällig am (optional)' },
-  { id: 'sonstiges', label: 'Sonstiges', neu: 'Neuer Eintrag', color: 'var(--sonst)', empty: 'Noch nichts hier', hint: 'Für alles andere.', date: true, dateLabel: 'Datum (optional)' },
+  { id: 'notiz', label: 'Notizen', short: 'Notizen', neu: 'Neue Notiz', color: 'var(--notiz)', empty: 'Noch keine Notizen', hint: 'Alles, was ihr euch merken wollt.', date: true, dateLabel: 'Datum (optional)' },
+  { id: 'date', label: 'Date-Ideen', short: 'Dates', neu: 'Neue Date-Idee', color: 'var(--date)', empty: 'Noch keine Date-Ideen', hint: 'Restaurant, Ausflug, Film … sammelt hier eure Ideen.', date: true, dateLabel: 'Wann (optional)' },
+  { id: 'todo', label: 'To-dos', short: 'To-dos', neu: 'Neues To-do', color: 'var(--todo)', empty: 'Nichts zu tun', hint: 'Einkaufen, Geschenke, Erledigungen.', date: true, dateLabel: 'Fällig am (optional)' },
+  { id: 'sonstiges', label: 'Sonstiges', short: 'Sonstiges', neu: 'Neuer Eintrag', color: 'var(--sonst)', empty: 'Noch nichts hier', hint: 'Für alles andere.', date: true, dateLabel: 'Datum (optional)' },
 ];
+const svg = d => `<svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
+const ICONS = {
+  notiz: svg('M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm8 1.5V8h4.5L14 3.5ZM8 12v2h8v-2H8Zm0 4v2h5v-2H8Z'),
+  date: svg('M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.1 4.3 2.5.7-1.4 2.2-2.5 4.3-2.5 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21Z'),
+  todo: svg('M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm-8.6 14L6 12.6l1.4-1.4 3 3 6.2-6.2L18 9.4 10.4 17Z'),
+  sonstiges: svg('M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z'),
+  cal: svg('M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V9h14v11ZM7 11h5v5H7v-5Z'),
+};
 const catOf = id => CATS.find(c => c.id === id) || CATS[0];
 
 const $ = id => document.getElementById(id);
@@ -166,8 +174,8 @@ function renderTabs() {
   if (state.tab !== 'cal' && !CATS.some(c => c.id === state.tab)) state.tab = 'notiz';
   $('tabs').innerHTML = CATS.map(c => {
     const n = state.entries.filter(e => e.category === c.id && !e.done).length;
-    return `<button class="tab" role="tab" type="button" data-cat="${c.id}" style="--c:${c.color}" aria-selected="${c.id === state.tab}">${c.label}${n ? `<span class="n">${n}</span>` : ''}</button>`;
-  }).join('') + `<button class="tab" role="tab" type="button" data-cat="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">Kalender</button>`;
+    return `<button class="tab" role="tab" type="button" data-cat="${c.id}" style="--c:${c.color}" aria-selected="${c.id === state.tab}">${ICONS[c.id]}<span class="lbl">${c.label}</span><span class="short">${c.short}</span>${n ? `<span class="n">${n}</span>` : ''}</button>`;
+  }).join('') + `<button class="tab" role="tab" type="button" data-cat="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span class="lbl">Kalender</span><span class="short">Kalender</span></button>`;
 }
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('.tab'); if (!b) return;
@@ -213,7 +221,8 @@ function render() {
   const isCal = state.tab === 'cal';
   $('cal').hidden = !isCal;
   $('tools').hidden = isCal;
-  if (isCal) return renderCal();
+  $('list').hidden = isCal;
+  if (isCal) { $('empty').hidden = true; return renderCal(); }
   const cat = catOf(state.tab);
   const q = state.q.toLowerCase();
   let rows = state.entries.filter(e => e.category === cat.id);
@@ -250,16 +259,16 @@ function renderCal() {
     const cats = CAT_ORDER.filter(c => list.some(e => e.category === c && !e.done));
     const label = new Date(y, m, d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) + (list.length ? `, ${list.length} Einträge` : '');
     cells += `<button type="button" class="day${key === today ? ' today' : ''}${key === state.calDay ? ' sel' : ''}${list.length ? ' has' : ''}" data-day="${key}" aria-label="${esc(label)}" aria-pressed="${key === state.calDay}">
-      <span class="num">${d}</span><span class="dots">${cats.map(c => `<i style="--c:${catOf(c).color}"></i>`).join('')}</span></button>`;
+      <span class="num">${d}</span><span class="dots">${cats.map(c => `<i style="--c:${catOf(c).color}"></i>`).join('')}</span><span class="lbls">${list.slice().sort(byDue).slice(0, 3).map(e => `<em class="${e.done ? 'done' : ''}" style="--c:${catOf(e.category).color}">${esc(e.title)}</em>`).join('')}${list.length > 3 ? `<em class="more">+${list.length - 3} mehr</em>` : ''}</span></button>`;
   }
   $('cal-grid').innerHTML = cells;
   // Selected day
   const sel = (byDay[state.calDay] || []).slice().sort(byDue);
   const [sy, sm, sd] = state.calDay.split('-').map(Number);
   $('cal-day-title').textContent = state.calDay === today ? 'Heute' : new Date(sy, sm - 1, sd).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('list').innerHTML = sel.map(e => itemHtml(e, today)).join('');
-  $('empty').hidden = sel.length > 0;
-  if (!sel.length) $('empty').innerHTML = '<b>Nichts geplant</b>Tipp auf + und trag etwas für diesen Tag ein.';
+  $('cal-list').innerHTML = sel.map(e => itemHtml(e, today)).join('');
+  $('cal-empty').hidden = sel.length > 0;
+  if (!sel.length) $('cal-empty').innerHTML = '<b>Nichts geplant</b>Mit + trägst du etwas für diesen Tag ein.';
   // Upcoming
   const up = state.entries.filter(e => e.due_date && e.due_date >= today && !e.done).sort(byDue).slice(0, 5);
   $('cal-next').innerHTML = up.length ? `<h3>Als Nächstes</h3>` + up.map(e => `<button type="button" class="next" data-day="${esc(e.due_date)}" style="--c:${catOf(e.category).color}"><span class="when">${e.due_date === today ? 'Heute' : esc(fmtDate(e.due_date))}</span><span class="what">${esc(e.title)}</span></button>`).join('') : '';
@@ -287,15 +296,16 @@ $('hide-done').addEventListener('change', e => { state.hideDone = e.target.check
 $('only-me').checked = state.onlyMe;
 $('only-me').addEventListener('change', e => { state.onlyMe = e.target.checked; store.set('onlyMe', state.onlyMe); render(); });
 
-$('list').addEventListener('click', e => {
+function onListClick(e) {
   const li = e.target.closest('.item'); if (!li) return;
   const entry = state.entries.find(x => x.id === li.dataset.id); if (!entry) return;
   if (e.target.closest('.check')) toggleDone(entry);
   else if (e.target.closest('.body')) openEditor(entry);
-});
-$('list').addEventListener('keydown', e => {
+}
+function onListKey(e) {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('body')) { e.preventDefault(); e.target.click(); }
-});
+}
+for (const id of ['list', 'cal-list']) { $(id).addEventListener('click', onListClick); $(id).addEventListener('keydown', onListKey); }
 
 async function toggleDone(entry) {
   const done = !entry.done;
@@ -330,7 +340,14 @@ function openEditor(entry) {
   $('d-edit').showModal();
   if (!entry) setTimeout(() => $('e-title').focus(), 50);
 }
-$('b-add').onclick = () => openEditor(null);
+$('b-add').onclick = $('b-add2').onclick = () => openEditor(null);
+// Desktop shortcut: N = new entry, / = search
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || $('v-main').hidden || document.querySelector('dialog[open]')) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openEditor(null); }
+  else if (e.key === '/' && state.tab !== 'cal') { e.preventDefault(); $('q').focus(); }
+});
 $('e-cancel').onclick = () => $('d-edit').close();
 
 $('f-edit').addEventListener('submit', async e => {
