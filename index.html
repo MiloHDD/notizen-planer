@@ -63,7 +63,20 @@
   </header>
 
   <main class="wrap">
-    <div class="tools">
+    <section id="cal" class="cal" hidden>
+      <div class="cal-head">
+        <button class="icon-btn" id="cal-prev" type="button" aria-label="Vorheriger Monat"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4-4.6-4.6z"/></svg></button>
+        <h2 id="cal-title"></h2>
+        <button class="icon-btn" id="cal-next-m" type="button" aria-label="Nächster Monat"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg></button>
+        <button class="btn small-btn" id="cal-today" type="button">Heute</button>
+      </div>
+      <div class="wd" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
+      <div class="grid" id="cal-grid"></div>
+      <div class="legend"><span style="--c:var(--date)">Dates</span><span style="--c:var(--todo)">To-dos</span><span style="--c:var(--notiz)">Notizen</span><span style="--c:var(--sonst)">Sonstiges</span></div>
+      <div class="cal-next" id="cal-next"></div>
+      <h3 class="day-title" id="cal-day-title"></h3>
+    </section>
+    <div class="tools" id="tools">
       <input id="q" type="search" placeholder="Suchen…" aria-label="Suchen">
       <label class="chk"><input id="hide-done" type="checkbox"> Erledigte ausblenden</label>
     </div>

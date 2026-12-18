@@ -4,10 +4,10 @@ const SUPABASE_KEY = 'sb_publishable_xoDRFdeWfV8X1_vBJKNrIg_fVQUcwnD';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
 const CATS = [
-  { id: 'notiz', label: 'Notizen', neu: 'Neue Notiz', color: 'var(--notiz)', empty: 'Noch keine Notizen', hint: 'Alles, was ihr euch merken wollt.', date: false },
+  { id: 'notiz', label: 'Notizen', neu: 'Neue Notiz', color: 'var(--notiz)', empty: 'Noch keine Notizen', hint: 'Alles, was ihr euch merken wollt.', date: true, dateLabel: 'Datum (optional)' },
   { id: 'date', label: 'Date-Ideen', neu: 'Neue Date-Idee', color: 'var(--date)', empty: 'Noch keine Date-Ideen', hint: 'Restaurant, Ausflug, Film … sammelt hier eure Ideen.', date: true, dateLabel: 'Wann (optional)' },
   { id: 'todo', label: 'To-dos', neu: 'Neues To-do', color: 'var(--todo)', empty: 'Nichts zu tun', hint: 'Einkaufen, Geschenke, Erledigungen.', date: true, dateLabel: 'Fällig am (optional)' },
-  { id: 'sonstiges', label: 'Sonstiges', neu: 'Neuer Eintrag', color: 'var(--sonst)', empty: 'Noch nichts hier', hint: 'Für alles andere.', date: false },
+  { id: 'sonstiges', label: 'Sonstiges', neu: 'Neuer Eintrag', color: 'var(--sonst)', empty: 'Noch nichts hier', hint: 'Für alles andere.', date: true, dateLabel: 'Datum (optional)' },
 ];
 const catOf = id => CATS.find(c => c.id === id) || CATS[0];
 
@@ -162,11 +162,11 @@ function renderWho() {
   $('who').textContent = others.length ? `${state.me.display_name} & ${others.join(', ')}` : `${state.me.display_name} · warte auf deine Freundin`;
 }
 function renderTabs() {
-  if (!CATS.some(c => c.id === state.tab)) state.tab = 'notiz';
+  if (state.tab !== 'cal' && !CATS.some(c => c.id === state.tab)) state.tab = 'notiz';
   $('tabs').innerHTML = CATS.map(c => {
     const n = state.entries.filter(e => e.category === c.id && !e.done).length;
     return `<button class="tab" role="tab" type="button" data-cat="${c.id}" style="--c:${c.color}" aria-selected="${c.id === state.tab}">${c.label}${n ? `<span class="n">${n}</span>` : ''}</button>`;
-  }).join('');
+  }).join('') + `<button class="tab" role="tab" type="button" data-cat="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">Kalender</button>`;
 }
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('.tab'); if (!b) return;
@@ -182,34 +182,95 @@ const fmtWhen = iso => {
   return sameDay ? 'heute ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 };
 
+function itemHtml(e, today) {
+  const cat = catOf(e.category);
+  const late = e.due_date && !e.done && e.due_date < today && e.category === 'todo';
+  const edited = e.updated_at && new Date(e.updated_at) - new Date(e.created_at) > 60000;
+  return `<li class="item${e.done ? ' done' : ''}" style="--c:${cat.color}" data-id="${esc(e.id)}">
+    <button class="check" type="button" aria-label="${e.done ? 'Als offen markieren' : 'Abhaken'}" aria-pressed="${e.done}"><span>${e.done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''}</span></button>
+    <div class="body" role="button" tabindex="0" aria-label="Bearbeiten: ${esc(e.title)}">
+      <div class="t">${esc(e.title)}</div>
+      ${e.body ? `<div class="d">${esc(e.body)}</div>` : ''}
+      <div class="meta">
+        ${state.tab === 'cal' ? `<span class="pill cat">${esc(cat.label)}</span>` : ''}
+        ${e.due_date && state.tab !== 'cal' ? `<span class="pill${late ? ' late' : ''}">${e.due_date === today ? 'Heute' : esc(fmtDate(e.due_date))}</span>` : ''}
+        <span>von ${esc(e.created_by_name || 'jemandem')} · ${esc(fmtWhen(e.created_at))}${edited ? ' · bearbeitet' : ''}</span>
+      </div>
+    </div>
+  </li>`;
+}
+
 function render() {
   renderTabs();
+  const isCal = state.tab === 'cal';
+  $('cal').hidden = !isCal;
+  $('tools').hidden = isCal;
+  if (isCal) return renderCal();
   const cat = catOf(state.tab);
   const q = state.q.toLowerCase();
   let rows = state.entries.filter(e => e.category === cat.id);
   if (state.hideDone) rows = rows.filter(e => !e.done);
   if (q) rows = rows.filter(e => (e.title + ' ' + e.body).toLowerCase().includes(q));
-  rows.sort((a, b) => (a.done - b.done) || ((a.due_date || '9999') < (b.due_date || '9999') ? -1 : (a.due_date || '9999') > (b.due_date || '9999') ? 1 : 0) || (a.created_at < b.created_at ? 1 : -1));
+  rows.sort(byDue);
   const today = todayStr();
-  $('list').innerHTML = rows.map(e => {
-    const late = e.due_date && !e.done && e.due_date < today;
-    const edited = e.updated_at && new Date(e.updated_at) - new Date(e.created_at) > 60000;
-    return `<li class="item${e.done ? ' done' : ''}" style="--c:${cat.color}" data-id="${esc(e.id)}">
-      <button class="check" type="button" aria-label="${e.done ? 'Als offen markieren' : 'Abhaken'}" aria-pressed="${e.done}"><span>${e.done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''}</span></button>
-      <div class="body" role="button" tabindex="0" aria-label="Bearbeiten: ${esc(e.title)}">
-        <div class="t">${esc(e.title)}</div>
-        ${e.body ? `<div class="d">${esc(e.body)}</div>` : ''}
-        <div class="meta">
-          ${e.due_date ? `<span class="pill${late ? ' late' : ''}">${e.due_date === today ? 'Heute' : esc(fmtDate(e.due_date))}</span>` : ''}
-          <span>von ${esc(e.created_by_name || 'jemandem')} · ${esc(fmtWhen(e.created_at))}${edited ? ' · bearbeitet' : ''}</span>
-        </div>
-      </div>
-    </li>`;
-  }).join('');
+  $('list').innerHTML = rows.map(e => itemHtml(e, today)).join('');
   const none = rows.length === 0;
   $('empty').hidden = !none;
   if (none) $('empty').innerHTML = q ? `<b>Nichts gefunden</b>Keine Treffer für „${esc(state.q)}“.` : `<b>${cat.empty}</b>${cat.hint}<br>Tipp auf + für den ersten Eintrag.`;
 }
+const byDue = (a, b) => (a.done - b.done) || ((a.due_date || '9999') < (b.due_date || '9999') ? -1 : (a.due_date || '9999') > (b.due_date || '9999') ? 1 : 0) || (a.created_at < b.created_at ? 1 : -1);
+
+/* ---------- Calendar ---------- */
+const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+state.calMonth = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; })();
+state.calDay = todayStr();
+const CAT_ORDER = ['date', 'todo', 'notiz', 'sonstiges'];
+
+function renderCal() {
+  const { y, m } = state.calMonth;
+  const today = todayStr();
+  $('cal-title').textContent = new Date(y, m, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  const byDay = {};
+  for (const e of state.entries) if (e.due_date) (byDay[e.due_date] ||= []).push(e);
+  const first = (new Date(y, m, 1).getDay() + 6) % 7; // Monday = 0
+  const days = new Date(y, m + 1, 0).getDate();
+  let cells = '';
+  for (let i = 0; i < first; i++) cells += '<span class="day pad" aria-hidden="true"></span>';
+  for (let d = 1; d <= days; d++) {
+    const key = ymd(y, m, d), list = byDay[key] || [];
+    const cats = CAT_ORDER.filter(c => list.some(e => e.category === c && !e.done));
+    const label = new Date(y, m, d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) + (list.length ? `, ${list.length} Einträge` : '');
+    cells += `<button type="button" class="day${key === today ? ' today' : ''}${key === state.calDay ? ' sel' : ''}${list.length ? ' has' : ''}" data-day="${key}" aria-label="${esc(label)}" aria-pressed="${key === state.calDay}">
+      <span class="num">${d}</span><span class="dots">${cats.map(c => `<i style="--c:${catOf(c).color}"></i>`).join('')}</span></button>`;
+  }
+  $('cal-grid').innerHTML = cells;
+  // Selected day
+  const sel = (byDay[state.calDay] || []).slice().sort(byDue);
+  const [sy, sm, sd] = state.calDay.split('-').map(Number);
+  $('cal-day-title').textContent = state.calDay === today ? 'Heute' : new Date(sy, sm - 1, sd).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('list').innerHTML = sel.map(e => itemHtml(e, today)).join('');
+  $('empty').hidden = sel.length > 0;
+  if (!sel.length) $('empty').innerHTML = '<b>Nichts geplant</b>Tipp auf + und trag etwas für diesen Tag ein.';
+  // Upcoming
+  const up = state.entries.filter(e => e.due_date && e.due_date >= today && !e.done).sort(byDue).slice(0, 5);
+  $('cal-next').innerHTML = up.length ? `<h3>Als Nächstes</h3>` + up.map(e => `<button type="button" class="next" data-day="${esc(e.due_date)}" style="--c:${catOf(e.category).color}"><span class="when">${e.due_date === today ? 'Heute' : esc(fmtDate(e.due_date))}</span><span class="what">${esc(e.title)}</span></button>`).join('') : '';
+}
+function calShift(n) {
+  let { y, m } = state.calMonth; m += n;
+  if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; }
+  state.calMonth = { y, m }; render();
+}
+$('cal-prev').onclick = () => calShift(-1);
+$('cal-next-m').onclick = () => calShift(1);
+$('cal-today').onclick = () => { const d = new Date(); state.calMonth = { y: d.getFullYear(), m: d.getMonth() }; state.calDay = todayStr(); render(); };
+$('cal').addEventListener('click', e => {
+  const b = e.target.closest('[data-day]'); if (!b) return;
+  state.calDay = b.dataset.day;
+  const [y, m] = state.calDay.split('-').map(Number);
+  state.calMonth = { y, m: m - 1 };
+  render();
+  if (b.classList.contains('next')) $('cal-day-title').scrollIntoView({ block: 'start', behavior: 'smooth' });
+});
 
 $('q').addEventListener('input', e => { state.q = e.target.value; render(); });
 $('hide-done').checked = state.hideDone;
@@ -244,12 +305,13 @@ $('e-cat').addEventListener('change', syncDateField);
 
 function openEditor(entry) {
   state.editing = entry || null;
-  const c = catOf(entry ? entry.category : state.tab);
+  const inCal = !entry && state.tab === 'cal';
+  const c = catOf(entry ? entry.category : inCal ? 'date' : state.tab);
   $('e-head').textContent = entry ? 'Bearbeiten' : c.neu;
   $('e-cat').value = c.id;
   $('e-title').value = entry?.title || '';
   $('e-body').value = entry?.body || '';
-  $('e-date').value = entry?.due_date || '';
+  $('e-date').value = entry?.due_date || (inCal ? state.calDay : '');
   $('e-del').hidden = !entry;
   syncDateField();
   $('d-edit').showModal();
@@ -271,7 +333,8 @@ $('f-edit').addEventListener('submit', async e => {
   $('e-save').disabled = false;
   if (res.error) return toast(errText(res.error));
   upsertLocal(res.data);
-  if (category !== state.tab) { state.tab = category; store.set('tab', category); }
+  if (category !== state.tab && state.tab !== 'cal') { state.tab = category; store.set('tab', category); }
+  if (state.tab === 'cal' && row.due_date) state.calDay = row.due_date;
   render();
   $('d-edit').close();
   toast(state.editing ? 'Gespeichert' : 'Hinzugefügt');
