@@ -63,7 +63,7 @@
   </div>
   <header class="top">
     <div class="top-in">
-      <div class="brand"><img src="icon.svg" alt="" width="34" height="34"><div><h1>Unser Planer</h1><p class="muted small" id="who"></p></div></div>
+      <div class="brand"><img src="icon.svg" alt="" width="34" height="34"><div><h1 class="app-title">Unser Planer</h1><p class="muted small" id="who"></p></div></div>
       <button class="btn primary add-top" id="b-add2" type="button">+ Neuer Eintrag</button>
       <button class="icon-btn" id="b-settings" type="button" aria-label="Einstellungen">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.8 1.7 1L11 21h4l.3-2.5c.6-.2 1.2-.6 1.7-1l2.4 1 2-3.4-2-1.6Z"/></svg>
@@ -106,6 +106,69 @@
   </button>
 </section>
 
+<!-- Admin -->
+<section id="v-admin" class="screen" hidden>
+  <header class="top">
+    <div class="top-in">
+      <button class="icon-btn" id="ad-back" type="button" aria-label="Zurück"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+      <div class="brand"><div><h1>Admin-Bereich</h1><p class="muted small">Nur für dich sichtbar</p></div></div>
+    </div>
+    <nav class="ad-nav" id="ad-nav">
+      <a href="#ad-general">Allgemein</a><a href="#ad-members">Mitglieder</a><a href="#ad-backups">Backups</a><a href="#ad-versions">Website-Versionen</a>
+    </nav>
+  </header>
+  <main class="wrap admin">
+    <section class="panel" id="ad-general">
+      <h2>Allgemein</h2>
+      <label>Name der App<input id="ad-title" maxlength="40" placeholder="Unser Planer"></label>
+      <div class="ad-cats" id="ad-cats"></div>
+      <label class="color-row">Hauptfarbe (Knöpfe)<input type="color" id="ad-col-accent"></label>
+      <div class="row"><button class="btn" id="ad-reset" type="button">Standard wiederherstellen</button><span class="grow"></span><button class="btn primary" id="ad-save" type="button">Speichern</button></div>
+      <p class="muted small">Änderungen gelten für euch beide.</p>
+    </section>
+
+    <section class="panel" id="ad-members">
+      <h2>Mitglieder</h2>
+      <ul class="ad-list" id="ad-member-list"></ul>
+      <h3>Einladungscode</h3>
+      <div class="code-row"><code id="ad-code"></code><button class="btn" id="ad-newcode" type="button">Neuer Code</button></div>
+      <p class="muted small">Ein neuer Code macht den alten ungültig. Wer schon drin ist, bleibt drin.</p>
+      <h3>Registrierung</h3>
+      <p class="muted" id="ad-reg-status"></p>
+      <ul class="ad-list" id="ad-allow-list"></ul>
+      <div class="inline-form"><input id="ad-allow-email" type="email" placeholder="E-Mail freischalten" aria-label="E-Mail freischalten"><button class="btn" id="ad-allow-add" type="button">Freischalten</button></div>
+    </section>
+
+    <section class="panel" id="ad-backups">
+      <h2>Backups</h2>
+      <p class="muted">Einmal am Tag wird automatisch ein Backup gespeichert (die letzten 14 bleiben). Vor jeder Wiederherstellung sichere ich den aktuellen Stand zusätzlich.</p>
+      <div class="btn-wrap">
+        <button class="btn primary" id="ad-bk-create" type="button">Backup jetzt erstellen</button>
+        <button class="btn" id="ad-bk-download" type="button">Aktuellen Stand herunterladen</button>
+        <label class="btn file-btn">Backup-Datei hochladen<input type="file" id="ad-bk-file" accept=".json,application/json"></label>
+      </div>
+      <ul class="ad-list" id="ad-bk-list"></ul>
+    </section>
+
+    <section class="panel" id="ad-versions">
+      <h2>Website-Versionen</h2>
+      <p class="muted">Jedes Update der Webseite ist eine eigene Version. Wenn eines schiefgeht, schreib mir einfach: <b>„Setz die App auf die Version vom … zurück“</b>. Eure Einträge sind davon nicht betroffen.</p>
+      <p class="small muted" id="ad-app-version"></p>
+      <ul class="ad-list" id="ad-ver-list"></ul>
+    </section>
+  </main>
+</section>
+
+<dialog id="d-restore">
+  <div class="set">
+    <h2>Backup wiederherstellen</h2>
+    <p class="muted" id="r-info"></p>
+    <label class="radio"><input type="radio" name="r-mode" value="replace" checked> <span><b>Ersetzen</b><br><small class="muted">Alle aktuellen Einträge werden durch das Backup ersetzt.</small></span></label>
+    <label class="radio"><input type="radio" name="r-mode" value="merge"> <span><b>Ergänzen</b><br><small class="muted">Fehlende Einträge kommen dazu, vorhandene werden auf den Stand im Backup gesetzt.</small></span></label>
+    <div class="row"><span class="grow"></span><button class="btn" id="r-no" type="button">Abbrechen</button><button class="btn primary" id="r-yes" type="button">Wiederherstellen</button></div>
+  </div>
+</dialog>
+
 <!-- Entry editor -->
 <dialog id="d-edit">
   <form id="f-edit" method="dialog">
@@ -135,6 +198,7 @@
     <p class="muted small" id="st-members"></p>
     <label>Dein Name<input id="st-name" maxlength="40"></label>
     <button class="link" id="st-news" type="button">Was ist neu?</button>
+    <button class="btn admin-btn" id="st-admin" type="button" hidden>Admin-Bereich öffnen</button>
     <div class="row">
       <button class="btn danger" id="st-logout" type="button">Abmelden</button>
       <span class="grow"></span>
@@ -164,5 +228,6 @@
 
 <script src="supabase.js"></script>
 <script src="app.js"></script>
+<script src="admin.js"></script>
 </body>
 </html>

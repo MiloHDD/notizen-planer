@@ -221,3 +221,44 @@ select{-webkit-appearance:none;appearance:none;background-image:url("data:image/
 .news ul{margin:0;padding-left:20px}
 .news li{margin:4px 0}
 #st-news{display:block;padding:0 0 8px}
+/* ---------- Admin ---------- */
+.admin-btn{width:100%;margin:4px 0 14px}
+.ad-nav{max-width:760px;margin:0 auto;display:flex;gap:6px;padding:4px 16px 10px;overflow-x:auto;scrollbar-width:none}
+.ad-nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px}
+.admin{display:grid;gap:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 18px;scroll-margin-top:130px}
+.panel h2{font-size:22px;margin-bottom:12px}
+.panel h3{font-size:16px;margin:20px 0 8px}
+.panel > p{margin:0 0 12px}
+.ad-cats{display:grid;gap:4px;margin-bottom:4px}
+.cat-row{display:flex;gap:12px;align-items:flex-end}
+.cat-row label{flex:1;margin-bottom:10px}
+input[type=color]{width:52px;height:46px;padding:4px;flex:none;margin:0 0 10px;cursor:pointer}
+.color-row{display:flex;align-items:center;gap:12px}
+.color-row input{margin:0}
+.ad-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ad-list li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--bg)}
+.ad-list .btn{min-height:40px;padding:0 12px;font-size:14px;display:inline-flex;align-items:center;text-decoration:none}
+.ad-list .name-in{width:auto;flex:1 1 140px;margin:0;min-height:40px}
+.bk-info{display:flex;flex-direction:column;min-width:0}
+.btn-wrap{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.file-btn{position:relative;display:inline-flex;align-items:center;margin:0;font-size:16px}
+.file-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;min-height:0}
+.file-btn:focus-within{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px}
+.inline-form{display:flex;gap:8px;margin-top:10px}
+.inline-form input{margin:0;flex:1}
+.radio{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;font-weight:400}
+.radio input{width:20px;height:20px;min-height:0;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.radio:has(input:checked){border-color:var(--accent)}
+@media (max-width:640px){
+  .wrap.admin{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+  .panel{padding:16px 14px}
+  .ad-list li .grow{display:none}
+  .ad-list li .btn{flex:1 1 auto;justify-content:center}
+  .bk-info{flex-basis:100%}
+}
+@media (min-width:960px){
+  .ad-nav{max-width:1180px;padding:4px 24px 12px}
+  .admin{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  #ad-backups,#ad-versions{grid-column:1/-1}
+}

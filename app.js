@@ -17,6 +17,23 @@ const ICONS = {
   sonstiges: svg('M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z'),
   cal: svg('M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V9h14v11ZM7 11h5v5H7v-5Z'),
 };
+const DEFAULTS = { title: 'Unser Planer', labels: Object.fromEntries(CATS.map(c => [c.id, c.label])), shorts: Object.fromEntries(CATS.map(c => [c.id, c.short])),
+  colors: { notiz: '#e2483d', date: '#c2367a', todo: '#2f7d6d', sonstiges: '#6b5bd6', accent: '#e2483d' } };
+const COLOR_VAR = { notiz: '--notiz', date: '--date', todo: '--todo', sonstiges: '--sonst', accent: '--accent' };
+function applySettings(st) {
+  st = st || {};
+  const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+  for (const k in COLOR_VAR) document.documentElement.style.setProperty(COLOR_VAR[k], hex(st.colors?.[k]) ? st.colors[k] : DEFAULTS.colors[k]);
+  for (const c of CATS) {
+    const l = typeof st.labels?.[c.id] === 'string' && st.labels[c.id].trim() ? st.labels[c.id].trim().slice(0, 24) : '';
+    c.label = l || DEFAULTS.labels[c.id]; c.short = l || DEFAULTS.shorts[c.id];
+  }
+  const t = typeof st.title === 'string' && st.title.trim() ? st.title.trim().slice(0, 40) : DEFAULTS.title;
+  for (const el of document.querySelectorAll('.app-title')) el.textContent = t;
+  document.title = t;
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = hex(st.colors?.accent) ? st.colors.accent : DEFAULTS.colors.accent;
+  $('e-cat').innerHTML = CATS.map(c => `<option value="${c.id}">${esc(c.label)}</option>`).join('');
+}
 const catOf = id => CATS.find(c => c.id === id) || CATS[0];
 
 const $ = id => document.getElementById(id);
@@ -29,7 +46,8 @@ const store = {
 const state = { user: null, me: null, space: null, members: [], entries: [], tab: store.get('tab', 'notiz'), q: '', hideDone: store.get('hideDone', false), onlyMe: store.get('onlyMe', false), channel: null, editing: null };
 
 function show(view) {
-  for (const v of ['v-auth', 'v-setup', 'v-main']) $(v).hidden = v !== view;
+  for (const v of ['v-auth', 'v-setup', 'v-main', 'v-admin']) $(v).hidden = v !== view;
+  scrollTo(0, 0);
 }
 let toastT;
 function toast(msg) {
@@ -45,6 +63,11 @@ const ERR = {
   'invalid code': 'Diesen Code gibt es nicht. Bitte nochmal prüfen.',
   'space full': 'Dieser Bereich hat schon zwei Personen.',
   'already member': 'Du bist schon in einem Bereich.',
+  'not admin': 'Nur der Admin darf das.',
+  'invalid backup': 'Das ist keine gültige Backup-Datei.',
+  'backup too large': 'Das Backup ist zu groß.',
+  'invalid email': 'Bitte eine gültige E-Mail eingeben.',
+  'cannot remove yourself': 'Du kannst dich nicht selbst entfernen.',
   'space exists': 'Es gibt schon einen gemeinsamen Bereich. Bitte tritt mit dem Code bei.',
   'Database error saving new user': 'Die Registrierung ist geschlossen. Diese App ist privat.',
   'Registrierung ist geschlossen': 'Die Registrierung ist geschlossen. Diese App ist privat.',
@@ -129,10 +152,13 @@ async function loadSpace() {
   if (!me) { state.me = null; show('v-setup'); return; }
   state.me = me;
   const [{ data: space }, { data: members }] = await Promise.all([
-    sb.from('np_spaces').select('id,invite_code').eq('id', me.space_id).single(),
+    sb.from('np_spaces').select('id,invite_code,owner_id,settings').eq('id', me.space_id).single(),
     sb.from('np_members').select('user_id,display_name').eq('space_id', me.space_id),
   ]);
   state.space = space; state.members = members || [];
+  applySettings(space?.settings);
+  $('st-admin').hidden = !(space && space.owner_id === state.user.id);
+  sb.rpc('np_auto_backup').then(() => {}, () => {});
   renderWho();
   show('v-main');
   renderTabs();
@@ -317,7 +343,7 @@ async function toggleDone(entry) {
 }
 
 /* ---------- Editor ---------- */
-$('e-cat').innerHTML = CATS.map(c => `<option value="${c.id}">${c.label}</option>`).join('');
+applySettings({});
 function syncDateField() {
   const c = catOf($('e-cat').value);
   $('e-date-l').hidden = !c.date;
@@ -371,9 +397,10 @@ $('f-edit').addEventListener('submit', async e => {
   toast(state.editing ? 'Gespeichert' : 'Hinzugefügt');
 });
 
-function confirmBox(text) {
+function confirmBox(text, yes = 'Löschen', danger = true) {
   return new Promise(res => {
     $('c-text').textContent = text;
+    $('c-yes').textContent = yes; $('c-yes').className = 'btn ' + (danger ? 'danger' : 'primary');
     const d = $('d-confirm');
     const done = v => { d.close(); $('c-yes').onclick = $('c-no').onclick = null; res(v); };
     $('c-yes').onclick = () => done(true);
@@ -515,6 +542,7 @@ if (neu) document.addEventListener('np:ready', () => {
   if (CATS.some(c => c.id === neu)) { state.tab = neu; render(); openEditor(null); }
   history.replaceState(null, '', location.pathname);
 }, { once: true });
+window.NP = { sb, state, CATS, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen };
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
