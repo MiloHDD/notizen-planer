@@ -1,5 +1,15 @@
 [
   {
+    "version": "2026-12-18.5",
+    "date": "2026-12-18",
+    "title": "Admin-Bereich mit Backups",
+    "items": [
+      "Für Milo unter Zahnrad → Admin-Bereich: App-Name, Farben und Namen der Bereiche anpassen",
+      "Mitglieder verwalten, neuer Einladungscode, E-Mails freischalten",
+      "Backups: täglich automatisch, manuell, als Datei herunterladen und wiederherstellen"
+    ]
+  },
+  {
     "version": "2026-12-18.4",
     "date": "2026-12-18",
     "title": "Update-Hinweise",
