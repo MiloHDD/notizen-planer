@@ -109,3 +109,6 @@ dialog h2{font-size:22px;margin-bottom:16px}
 .next .what{font-weight:500;overflow-wrap:anywhere}
 .pill.cat{background:transparent;border:1px solid var(--c);color:var(--ink)}
 @media (min-width:600px){.day{min-height:72px}}
+
+.pill.who{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.pill.who.me{background:var(--ink);color:var(--bg);border-color:var(--ink)}

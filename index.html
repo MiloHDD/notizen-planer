@@ -79,6 +79,7 @@
     <div class="tools" id="tools">
       <input id="q" type="search" placeholder="Suchen…" aria-label="Suchen">
       <label class="chk"><input id="hide-done" type="checkbox"> Erledigte ausblenden</label>
+      <label class="chk"><input id="only-me" type="checkbox"> Nur für mich</label>
     </div>
     <ul id="list" class="list"></ul>
     <div id="empty" class="empty" hidden></div>
@@ -99,6 +100,7 @@
     <label>Titel<input id="e-title" maxlength="200" required></label>
     <label>Details<textarea id="e-body" rows="4" maxlength="5000" placeholder="Optional"></textarea></label>
     <label id="e-date-l">Datum<input id="e-date" type="date"></label>
+    <label>Für wen?<select id="e-who"></select></label>
     <div class="row">
       <button class="btn danger" id="e-del" type="button" hidden>Löschen</button>
       <span class="grow"></span>

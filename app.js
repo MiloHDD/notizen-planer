@@ -18,7 +18,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('np_' + k, JSON.stringify(v)); } catch {} },
 };
 
-const state = { user: null, me: null, space: null, members: [], entries: [], tab: store.get('tab', 'notiz'), q: '', hideDone: store.get('hideDone', false), channel: null, editing: null };
+const state = { user: null, me: null, space: null, members: [], entries: [], tab: store.get('tab', 'notiz'), q: '', hideDone: store.get('hideDone', false), onlyMe: store.get('onlyMe', false), channel: null, editing: null };
 
 function show(view) {
   for (const v of ['v-auth', 'v-setup', 'v-main']) $(v).hidden = v !== view;
@@ -133,6 +133,7 @@ async function loadSpace() {
 }
 
 async function loadEntries() {
+  sb.from('np_members').select('user_id,display_name').eq('space_id', state.me.space_id).then(({ data }) => { if (data) { state.members = data; renderWho(); } });
   const { data, error } = await sb.from('np_entries').select('*').eq('space_id', state.me.space_id).order('created_at', { ascending: false });
   if (error) { toast(errText(error)); return; }
   state.entries = data || [];
@@ -182,6 +183,12 @@ const fmtWhen = iso => {
   return sameDay ? 'heute ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 };
 
+function memberName(id) { const m = state.members.find(x => x.user_id === id); return m ? m.display_name : ''; }
+function forWhom(e) {
+  if (!e.assigned_to) return '';
+  const mine = e.assigned_to === state.user.id;
+  return `<span class="pill who${mine ? ' me' : ''}">für ${mine ? 'dich' : esc(memberName(e.assigned_to) || 'jemanden')}</span>`;
+}
 function itemHtml(e, today) {
   const cat = catOf(e.category);
   const late = e.due_date && !e.done && e.due_date < today && e.category === 'todo';
@@ -194,6 +201,7 @@ function itemHtml(e, today) {
       <div class="meta">
         ${state.tab === 'cal' ? `<span class="pill cat">${esc(cat.label)}</span>` : ''}
         ${e.due_date && state.tab !== 'cal' ? `<span class="pill${late ? ' late' : ''}">${e.due_date === today ? 'Heute' : esc(fmtDate(e.due_date))}</span>` : ''}
+        ${forWhom(e)}
         <span>von ${esc(e.created_by_name || 'jemandem')} · ${esc(fmtWhen(e.created_at))}${edited ? ' · bearbeitet' : ''}</span>
       </div>
     </div>
@@ -210,6 +218,7 @@ function render() {
   const q = state.q.toLowerCase();
   let rows = state.entries.filter(e => e.category === cat.id);
   if (state.hideDone) rows = rows.filter(e => !e.done);
+  if (state.onlyMe) rows = rows.filter(e => e.assigned_to === state.user.id);
   if (q) rows = rows.filter(e => (e.title + ' ' + e.body).toLowerCase().includes(q));
   rows.sort(byDue);
   const today = todayStr();
@@ -275,6 +284,8 @@ $('cal').addEventListener('click', e => {
 $('q').addEventListener('input', e => { state.q = e.target.value; render(); });
 $('hide-done').checked = state.hideDone;
 $('hide-done').addEventListener('change', e => { state.hideDone = e.target.checked; store.set('hideDone', state.hideDone); render(); });
+$('only-me').checked = state.onlyMe;
+$('only-me').addEventListener('change', e => { state.onlyMe = e.target.checked; store.set('onlyMe', state.onlyMe); render(); });
 
 $('list').addEventListener('click', e => {
   const li = e.target.closest('.item'); if (!li) return;
@@ -313,6 +324,8 @@ function openEditor(entry) {
   $('e-body').value = entry?.body || '';
   $('e-date').value = entry?.due_date || (inCal ? state.calDay : '');
   $('e-del').hidden = !entry;
+  $('e-who').innerHTML = '<option value="">Beide / egal</option>' + state.members.map(m => `<option value="${esc(m.user_id)}">${esc(m.display_name)}${m.user_id === state.user.id ? ' (ich)' : ''}</option>`).join('');
+  $('e-who').value = entry?.assigned_to || '';
   syncDateField();
   $('d-edit').showModal();
   if (!entry) setTimeout(() => $('e-title').focus(), 50);
@@ -325,7 +338,7 @@ $('f-edit').addEventListener('submit', async e => {
   const title = $('e-title').value.trim();
   if (!title) return $('e-title').focus();
   const category = $('e-cat').value;
-  const row = { category, title, body: $('e-body').value.trim(), due_date: catOf(category).date && $('e-date').value ? $('e-date').value : null };
+  const row = { category, title, body: $('e-body').value.trim(), due_date: catOf(category).date && $('e-date').value ? $('e-date').value : null, assigned_to: $('e-who').value || null };
   $('e-save').disabled = true;
   let res;
   if (state.editing) res = await sb.from('np_entries').update(row).eq('id', state.editing.id).select().single();
