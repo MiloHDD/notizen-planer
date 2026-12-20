@@ -294,7 +294,20 @@ dialog.sheet{width:min(440px,calc(100% - 16px))}
 .btn.wide{width:100%}
 @media (prefers-reduced-motion:reduce){.swipe .item{transition:none!important}}
 
-/* full swipe to delete */
-.swipe.full .acts-r{left:0}
-.swipe.full .act-pin,.swipe.full .act-move{display:none}
-.swipe.full .act-del{flex:1;align-items:flex-end;padding-right:28px;transition:padding .15s}
+/* full swipe to delete + smoother swipe */
+.swipe{--p:0;--dx:0px}
+.acts-l,.acts-r{left:0;right:0}
+.acts-r{background:#c62828;justify-content:flex-end}
+.acts-l{background:var(--todo);justify-content:flex-start}
+.act{transition:width .22s cubic-bezier(.22,1,.36,1),padding .22s cubic-bezier(.22,1,.36,1),opacity .15s ease;overflow:hidden;white-space:nowrap}
+@media (max-width:480px){.act{width:80px;font-size:10.5px;padding:0 3px}.act-done{width:88px}}
+.swipe.full .act-pin,.swipe.full .act-move{width:0;padding:0;opacity:0}
+.swipe.full .act-del{width:100%;align-items:flex-start;padding-left:max(22px,calc(100% - var(--dx) + 22px))}
+.swipe.dragging,.swipe.dragging *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.swipe .item{transform:translate3d(0,0,0);backface-visibility:hidden}
+.swipe.dragging .item{box-shadow:0 6px 18px #0000001f}
+.acts{opacity:calc(.35 + var(--p) * .65)}
+.act svg{transform:scale(calc(.6 + var(--p) * .4));transition:transform .18s cubic-bezier(.22,1,.36,1)}
+.act span{opacity:var(--p)}
+.swipe.full .act-del svg{transform:scale(1.2)}
+@media (prefers-reduced-motion:reduce){.act,.act svg{transition:none}}

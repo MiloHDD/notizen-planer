@@ -1,5 +1,15 @@
 [
   {
+    "version": "2026-12-20.3",
+    "date": "2026-12-20",
+    "title": "Wischen jetzt geschmeidiger",
+    "items": [
+      "Wischen folgt dem Finger flüssiger und federt sanft zurück",
+      "Schneller Wisch nach links reicht zum Löschen, gelöschte Einträge gleiten weg",
+      "Knöpfe blenden beim Wischen weich ein"
+    ]
+  },
+  {
     "version": "2026-12-20.2",
     "date": "2026-12-20",
     "title": "Schnell löschen per Wischen",

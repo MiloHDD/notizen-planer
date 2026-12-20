@@ -334,7 +334,7 @@ function onListClick(e) {
   if (swipe.justSwiped) { e.preventDefault(); return; }
   const entry = state.entries.find(x => x.id === li.dataset.id); if (!entry) return;
   const act = e.target.closest('.act');
-  if (act) { closeSwipe(); return runAction(act.dataset.act, entry); }
+  if (act) { if (act.dataset.act !== 'del') closeSwipe(); return runAction(act.dataset.act, entry, li).then(r => { if (act.dataset.act === 'del' && !r) closeSwipe(); }); }
   if (li.classList.contains('open')) { closeSwipe(); return; }
   if (e.target.closest('.more')) return openActions(entry);
   if (e.target.closest('.check')) toggleDone(entry);
@@ -342,76 +342,126 @@ function onListClick(e) {
 }
 
 /* ---------- Swipe actions ---------- */
-// Swipe right: Erledigt/Offen. Swipe left: Hervorheben, Verschieben, Löschen. Every action asks first.
-const swipe = { el: null, li: null, x0: 0, y0: 0, dx: 0, mode: null, base: 0, justSwiped: false, open: null, timer: 0 };
-const fullAt = li => Math.max(widthOf(li, 'r') + 40, li.offsetWidth * 0.55);
-const widthOf = (li, side) => li.querySelector(side === 'l' ? '.acts-l' : '.acts-r').offsetWidth;
-function setX(li, x, anim) {
-  const it = li.querySelector('.item');
-  it.style.transition = anim ? 'transform .22s ease' : 'none';
-  it.style.transform = x ? `translateX(${x}px)` : '';
+// Swipe right: Erledigt/Offen. Swipe left: Hervorheben, Verschieben, Löschen; all the way left = quick delete.
+// Touch events (not pointer events) so iOS Safari and Android scroll and swipe smoothly side by side.
+const EASE = 'cubic-bezier(.22,1,.36,1)';
+const swipe = { li: null, it: null, x0: 0, y0: 0, x: 0, mode: null, base: 0, wl: 0, wr: 0, w: 0, full: false, justSwiped: false, open: null, timer: 0, raf: 0, samples: [] };
+function paint(li, x, ms) {
+  const it = li.querySelector('.item'), wl = li._wl || 1, wr = li._wr || 1;
+  it.style.transition = ms ? `transform ${ms}ms ${EASE}` : 'none';
+  it.style.transform = x ? `translate3d(${x}px,0,0)` : '';
   li.classList.toggle('show-l', x > 0); li.classList.toggle('show-r', x < 0);
+  // reveal buttons progressively
+  const p = x > 0 ? Math.min(1, x / wl) : Math.min(1, -x / wr);
+  li.style.setProperty('--p', p.toFixed(3)); li.style.setProperty('--dx', Math.abs(x).toFixed(1) + 'px');
+  li.querySelector(x > 0 ? '.acts-l' : '.acts-r').style.transition = ms ? `opacity ${ms}ms ${EASE}` : 'none';
+}
+function settle(li, x) {
+  const it = li.querySelector('.item');
+  const cur = new DOMMatrixReadOnly(getComputedStyle(it).transform).m41 || 0;
+  const ms = Math.round(Math.min(420, 180 + Math.abs(x - cur) * 0.8));
+  paint(li, x, ms);
 }
 function closeSwipe() {
-  if (swipe.open) { setX(swipe.open, 0, true); swipe.open.classList.remove('open'); swipe.open = null; }
+  const li = swipe.open; if (!li) return;
+  swipe.open = null; li.classList.remove('open', 'full'); settle(li, 0);
 }
-function onDown(e) {
-  if (e.pointerType === 'mouse' || e.button) return;
-  const li = e.target.closest('.swipe'); if (!li || e.target.closest('.act')) return;
+const entryOf = li => state.entries.find(x => x.id === li.dataset.id);
+const btnWidth = (li, sel) => [...li.querySelectorAll(sel + ' .act')].reduce((s, b) => s + b.offsetWidth, 0);
+function start(li, cx, cy) {
   if (swipe.open && swipe.open !== li) closeSwipe();
-  Object.assign(swipe, { li, x0: e.clientX, y0: e.clientY, dx: 0, mode: null, base: li.classList.contains('open') ? (li.classList.contains('show-l') ? widthOf(li, 'l') : -widthOf(li, 'r')) : 0 });
+  li._wl = btnWidth(li, '.acts-l'); li._wr = btnWidth(li, '.acts-r');
+  const open = li.classList.contains('open');
+  Object.assign(swipe, { li, x0: cx, y0: cy, mode: null, full: false, wl: li._wl, wr: li._wr, w: li.offsetWidth,
+    base: open ? (li.classList.contains('show-l') ? li._wl : -li._wr) : 0, samples: [[performance.now(), cx]] });
+  swipe.x = swipe.base;
   clearTimeout(swipe.timer);
-  swipe.timer = setTimeout(() => { if (swipe.li === li && !swipe.mode) { swipe.mode = 'long'; navigator.vibrate?.(10); const en = state.entries.find(x => x.id === li.dataset.id); if (en) openActions(en); } }, 550);
+  swipe.timer = setTimeout(() => {
+    if (swipe.li === li && !swipe.mode) { swipe.mode = 'long'; navigator.vibrate?.(10); const en = entryOf(li); if (en) openActions(en); }
+  }, 520);
 }
-function onMove(e) {
+function move(cx, cy, ev) {
   if (!swipe.li) return;
-  const dx = e.clientX - swipe.x0, dy = e.clientY - swipe.y0;
+  const dx = cx - swipe.x0, dy = cy - swipe.y0;
   if (!swipe.mode) {
-    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
     clearTimeout(swipe.timer);
-    swipe.mode = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
-    if (swipe.mode === 'x') try { swipe.li.setPointerCapture(e.pointerId); } catch {}
+    swipe.mode = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (swipe.mode === 'x') { swipe.li.classList.add('dragging'); swipe.x0 = cx; } // start from here: no jump
+    else return;
   }
   if (swipe.mode !== 'x') return;
-  e.preventDefault();
-  const wl = widthOf(swipe.li, 'l'), wr = widthOf(swipe.li, 'r');
-  let x = swipe.base + dx;
-  x = x > wl ? wl + (x - wl) * 0.25 : x; // rubber band on the right side only
-  const full = x < -fullAt(swipe.li);   // far enough left = quick delete
-  if (full !== swipe.li.classList.contains('full')) { swipe.li.classList.toggle('full', full); if (full) navigator.vibrate?.(12); }
-  swipe.dx = x; setX(swipe.li, x, false);
+  ev?.cancelable && ev.preventDefault();
+  const d = cx - swipe.x0;
+  let x = swipe.base + d;
+  if (x > swipe.wl) x = swipe.wl + (x - swipe.wl) * 0.3;          // soft stop on the right
+  if (x < -swipe.w) x = -swipe.w;
+  swipe.x = x;
+  swipe.samples.push([performance.now(), cx]); if (swipe.samples.length > 6) swipe.samples.shift();
+  const full = x < -Math.min(Math.max(swipe.wr + 40, swipe.w * 0.5), swipe.w * 0.8);
+  if (full !== swipe.full) { swipe.full = full; swipe.li.classList.toggle('full', full); if (full) navigator.vibrate?.(12); }
+  if (!swipe.raf) swipe.raf = requestAnimationFrame(() => { swipe.raf = 0; if (swipe.li) paint(swipe.li, swipe.x, 0); });
 }
-function onUp() {
+function end() {
   clearTimeout(swipe.timer);
   const li = swipe.li; if (!li) return;
-  if (swipe.mode === 'x' || swipe.mode === 'long') {
-    swipe.justSwiped = true; setTimeout(() => (swipe.justSwiped = false), 350);
-  }
+  cancelAnimationFrame(swipe.raf); swipe.raf = 0;
+  li.classList.remove('dragging');
+  if (swipe.mode === 'x' || swipe.mode === 'long') { swipe.justSwiped = true; setTimeout(() => (swipe.justSwiped = false), 300); }
   if (swipe.mode === 'x') {
-    const wl = widthOf(li, 'l'), wr = widthOf(li, 'r'), x = swipe.dx;
-    if (li.classList.contains('full')) {
-      setX(li, -li.offsetWidth, true);
-      const en = state.entries.find(z => z.id === li.dataset.id);
+    // flick velocity (px per ms), negative = to the left
+    const s = swipe.samples, a = s[0], z = s[s.length - 1];
+    const v = z && a && z[0] > a[0] ? (z[1] - a[1]) / (z[0] - a[0]) : 0;
+    const x = swipe.x, { wl, wr, w } = swipe;
+    if (swipe.full || (v < -1.0 && x < -wr * 0.9)) {
+      li.classList.add('full'); paint(li, -w, 220);
+      const en = entryOf(li);
       setTimeout(async () => {
-        const gone = en && await runAction('del', en);
-        if (!gone) { li.classList.remove('full', 'open'); setX(li, 0, true); }
-      }, 180);
-    } else if (x > wl * 0.45) { setX(li, wl, true); li.classList.add('open'); swipe.open = li; }
-    else if (x < -wr * 0.35) { setX(li, -wr, true); li.classList.add('open'); swipe.open = li; }
-    else { setX(li, 0, true); li.classList.remove('open'); if (swipe.open === li) swipe.open = null; }
+        const gone = en && await runAction('del', en, li);
+        if (!gone) { li.classList.remove('full', 'open'); settle(li, 0); }
+      }, 200);
+    } else if (x > 0 && (x > wl * 0.4 || v > 0.5)) { li.classList.add('open'); swipe.open = li; settle(li, wl); }
+    else if (x < 0 && (x < -wr * 0.3 || v < -0.5) && !(v > 0.5)) { li.classList.add('open'); swipe.open = li; settle(li, -wr); }
+    else { li.classList.remove('open'); if (swipe.open === li) swipe.open = null; settle(li, 0); }
   }
   swipe.li = null; swipe.mode = null;
 }
+const isTouch = 'ontouchstart' in window;
 for (const id of ['list', 'cal-list']) {
   const el = $(id);
-  el.addEventListener('pointerdown', onDown);
-  el.addEventListener('pointermove', onMove, { passive: false });
-  el.addEventListener('pointerup', onUp);
-  el.addEventListener('pointercancel', onUp);
-  el.addEventListener('contextmenu', e => { if (e.target.closest('.swipe') && e.pointerType !== 'mouse') e.preventDefault(); });
+  if (isTouch) {
+    el.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) return;
+      const li = e.target.closest('.swipe'); if (!li || e.target.closest('.act')) return;
+      start(li, e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    el.addEventListener('touchmove', e => move(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+  } else {
+    // pen / touch on hybrid devices without touch events
+    el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || e.button) return; const li = e.target.closest('.swipe'); if (li && !e.target.closest('.act')) { start(li, e.clientX, e.clientY); } });
+    el.addEventListener('pointermove', e => { if (swipe.li && e.pointerType !== 'mouse') move(e.clientX, e.clientY, e); }, { passive: false });
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  }
+  el.addEventListener('contextmenu', e => { if (isTouch && e.target.closest('.swipe')) e.preventDefault(); });
 }
-document.addEventListener('pointerdown', e => { if (swipe.open && !swipe.open.contains(e.target)) closeSwipe(); });
-addEventListener('scroll', () => closeSwipe(), { passive: true });
+document.addEventListener(isTouch ? 'touchstart' : 'pointerdown', e => { if (swipe.open && !swipe.open.contains(e.target)) closeSwipe(); }, { passive: true });
+addEventListener('scroll', () => { if (swipe.open && !swipe.li) closeSwipe(); }, { passive: true });
+
+// Smoothly collapse a row before removing it
+function collapse(li) {
+  return new Promise(res => {
+    if (!li || matchMedia('(prefers-reduced-motion: reduce)').matches) return res();
+    const h = li.offsetHeight;
+    li.style.height = h + 'px'; li.style.overflow = 'hidden';
+    requestAnimationFrame(() => {
+      li.style.transition = `height 260ms ${EASE}, opacity 200ms ease, margin 260ms ${EASE}`;
+      li.style.height = '0px'; li.style.opacity = '0'; li.style.marginBottom = '-10px';
+      setTimeout(res, 270);
+    });
+  });
+}
 
 /* ---------- Actions (from swipe, long-press or the ⋯ button) ---------- */
 function openActions(entry) {
@@ -439,13 +489,14 @@ function pickCategory(entry) {
     d.showModal();
   });
 }
-async function runAction(act, entry) {
+async function runAction(act, entry, li) {
   const t = `„${entry.title}“`;
   let patch = null, ok;
   if (act === 'del') {
     if (!(await confirmBox(`${t} wirklich löschen?`, 'Löschen'))) return false;
     const { error } = await sb.from('np_entries').delete().eq('id', entry.id);
     if (error) { toast(errText(error)); return false; }
+    await collapse(li || document.querySelector(`.swipe[data-id="${CSS.escape(entry.id)}"]`));
     state.entries = state.entries.filter(x => x.id !== entry.id); render(); toast('Gelöscht'); return true;
   }
   if (act === 'done') {
@@ -593,7 +644,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-20.2'; // must match the newest version in changelog.json
+const BUILD = '2026-12-20.3'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
