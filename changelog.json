@@ -1,5 +1,14 @@
 [
   {
+    "version": "2026-12-20.2",
+    "date": "2026-12-20",
+    "title": "Schnell löschen per Wischen",
+    "items": [
+      "Eintrag ganz nach links durchwischen, um ihn schnell zu löschen (mit Sicherheitsabfrage)",
+      "Kurz nach links wischen zeigt weiterhin Hervorheben, Verschieben und Löschen"
+    ]
+  },
+  {
     "version": "2026-12-20.1",
     "date": "2026-12-20",
     "title": "Wischen für schnelle Aktionen",

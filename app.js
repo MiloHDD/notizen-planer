@@ -344,6 +344,7 @@ function onListClick(e) {
 /* ---------- Swipe actions ---------- */
 // Swipe right: Erledigt/Offen. Swipe left: Hervorheben, Verschieben, Löschen. Every action asks first.
 const swipe = { el: null, li: null, x0: 0, y0: 0, dx: 0, mode: null, base: 0, justSwiped: false, open: null, timer: 0 };
+const fullAt = li => Math.max(widthOf(li, 'r') + 40, li.offsetWidth * 0.55);
 const widthOf = (li, side) => li.querySelector(side === 'l' ? '.acts-l' : '.acts-r').offsetWidth;
 function setX(li, x, anim) {
   const it = li.querySelector('.item');
@@ -375,7 +376,9 @@ function onMove(e) {
   e.preventDefault();
   const wl = widthOf(swipe.li, 'l'), wr = widthOf(swipe.li, 'r');
   let x = swipe.base + dx;
-  x = x > wl ? wl + (x - wl) * 0.25 : x < -wr ? -wr + (x + wr) * 0.25 : x; // rubber band
+  x = x > wl ? wl + (x - wl) * 0.25 : x; // rubber band on the right side only
+  const full = x < -fullAt(swipe.li);   // far enough left = quick delete
+  if (full !== swipe.li.classList.contains('full')) { swipe.li.classList.toggle('full', full); if (full) navigator.vibrate?.(12); }
   swipe.dx = x; setX(swipe.li, x, false);
 }
 function onUp() {
@@ -386,7 +389,14 @@ function onUp() {
   }
   if (swipe.mode === 'x') {
     const wl = widthOf(li, 'l'), wr = widthOf(li, 'r'), x = swipe.dx;
-    if (x > wl * 0.45) { setX(li, wl, true); li.classList.add('open'); swipe.open = li; }
+    if (li.classList.contains('full')) {
+      setX(li, -li.offsetWidth, true);
+      const en = state.entries.find(z => z.id === li.dataset.id);
+      setTimeout(async () => {
+        const gone = en && await runAction('del', en);
+        if (!gone) { li.classList.remove('full', 'open'); setX(li, 0, true); }
+      }, 180);
+    } else if (x > wl * 0.45) { setX(li, wl, true); li.classList.add('open'); swipe.open = li; }
     else if (x < -wr * 0.35) { setX(li, -wr, true); li.classList.add('open'); swipe.open = li; }
     else { setX(li, 0, true); li.classList.remove('open'); if (swipe.open === li) swipe.open = null; }
   }
@@ -433,10 +443,10 @@ async function runAction(act, entry) {
   const t = `„${entry.title}“`;
   let patch = null, ok;
   if (act === 'del') {
-    if (!(await confirmBox(`${t} wirklich löschen?`, 'Löschen'))) return;
+    if (!(await confirmBox(`${t} wirklich löschen?`, 'Löschen'))) return false;
     const { error } = await sb.from('np_entries').delete().eq('id', entry.id);
-    if (error) return toast(errText(error));
-    state.entries = state.entries.filter(x => x.id !== entry.id); render(); return toast('Gelöscht');
+    if (error) { toast(errText(error)); return false; }
+    state.entries = state.entries.filter(x => x.id !== entry.id); render(); toast('Gelöscht'); return true;
   }
   if (act === 'done') {
     ok = await confirmBox(entry.done ? `${t} wieder als offen markieren?` : `${t} als erledigt markieren?`, entry.done ? 'Als offen markieren' : 'Erledigt', false);
@@ -583,7 +593,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-20.1'; // must match the newest version in changelog.json
+const BUILD = '2026-12-20.2'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {

@@ -1,6 +1,6 @@
 {
 const { sb, state, CATS, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, show } = window.NP;
-const APP_VERSION = '2026-12-20.1';
+const APP_VERSION = '2026-12-20.2';
 const REPO = 'MiloHDD/notizen-planer';
 const KIND = { manual: 'Manuell', auto: 'Automatisch', 'before-restore': 'Vor Wiederherstellung' };
 

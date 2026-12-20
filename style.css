@@ -293,3 +293,8 @@ dialog.sheet{width:min(440px,calc(100% - 16px))}
 .sheet-btn .dot{width:14px;height:14px;border-radius:999px;background:var(--c)}
 .btn.wide{width:100%}
 @media (prefers-reduced-motion:reduce){.swipe .item{transition:none!important}}
+
+/* full swipe to delete */
+.swipe.full .acts-r{left:0}
+.swipe.full .act-pin,.swipe.full .act-move{display:none}
+.swipe.full .act-del{flex:1;align-items:flex-end;padding-right:28px;transition:padding .15s}
