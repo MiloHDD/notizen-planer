@@ -262,3 +262,34 @@ input[type=color]{width:52px;height:46px;padding:4px;flex:none;margin:0 0 10px;c
   .admin{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
   #ad-backups,#ad-versions{grid-column:1/-1}
 }
+
+/* ---------- Swipe actions ---------- */
+.swipe{position:relative;list-style:none;border-radius:var(--radius);overflow:hidden;touch-action:pan-y}
+.swipe .item{position:relative;z-index:1;touch-action:pan-y;will-change:transform}
+.acts{position:absolute;top:0;bottom:0;display:flex;z-index:0;visibility:hidden}
+.swipe.show-l .acts-l,.swipe.show-r .acts-r{visibility:visible}
+.acts-l{left:0}.acts-r{right:0}
+.act{border:0;color:#fff;font:600 11.5px/1.2 inherit;font-family:inherit;width:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:0 4px}
+.act-done{background:var(--todo);border-radius:var(--radius) 0 0 var(--radius);padding-right:16px;width:96px}
+.act-pin{background:#d99a16}
+.act-move{background:#3b6fd8}
+.act-del{background:#c62828;padding-left:10px}
+.more{flex:none;width:40px;height:40px;margin:2px 0 0 auto;border:0;background:transparent;color:var(--muted);border-radius:10px;display:grid;place-items:center;cursor:pointer}
+.more:hover{background:var(--soft);color:var(--ink)}
+@media (hover:none){.more{width:36px;opacity:.75}}
+.item.pinned{background:linear-gradient(0deg,color-mix(in srgb,#f2b51f 10%,var(--card)),color-mix(in srgb,#f2b51f 10%,var(--card)));border-color:color-mix(in srgb,#f2b51f 55%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,#f2b51f 35%,transparent)}
+.pin-badge{flex:none;color:#d99a16;margin-top:10px;display:grid}
+.pin-badge svg{width:18px;height:18px}
+/* Action sheet */
+dialog.sheet{width:min(440px,calc(100% - 16px))}
+@media (max-width:640px){
+  dialog.sheet{margin:auto auto calc(8px + env(safe-area-inset-bottom));border-radius:22px}
+}
+.sheet-title{font-size:18px;margin-bottom:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet-list{display:grid;gap:6px;margin-bottom:12px}
+.sheet-btn{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:inherit;font-weight:600;text-align:start;cursor:pointer}
+.sheet-btn:hover{border-color:var(--c,var(--accent))}
+.sheet-btn.danger{color:#c62828}
+.sheet-btn .dot{width:14px;height:14px;border-radius:999px;background:var(--c)}
+.btn.wide{width:100%}
+@media (prefers-reduced-motion:reduce){.swipe .item{transition:none!important}}

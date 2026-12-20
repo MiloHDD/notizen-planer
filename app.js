@@ -228,7 +228,10 @@ function itemHtml(e, today) {
   const cat = catOf(e.category);
   const late = e.due_date && !e.done && e.due_date < today && e.category === 'todo';
   const edited = e.updated_at && new Date(e.updated_at) - new Date(e.created_at) > 60000;
-  return `<li class="item${e.done ? ' done' : ''}" style="--c:${cat.color}" data-id="${esc(e.id)}">
+  return `<li class="swipe" data-id="${esc(e.id)}">
+  <div class="acts acts-l"><button type="button" class="act act-done" data-act="done" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg><span>${e.done ? 'Offen' : 'Erledigt'}</span></button></div>
+  <div class="acts acts-r"><button type="button" class="act act-pin" data-act="pin" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.1-.6L12 2 9.1 8.7 2 9.3l5.4 4.7-1.6 7z"/></svg><span>${e.pinned ? 'Normal' : 'Hervorheben'}</span></button><button type="button" class="act act-move" data-act="move" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 4h7l2 2h7v4H4V4Zm0 8h16v8H4v-8Zm9 1v2H8v2h5v2l3-3-3-3Z"/></svg><span>Verschieben</span></button><button type="button" class="act act-del" data-act="del" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Z"/></svg><span>Löschen</span></button></div>
+  <div class="item${e.done ? ' done' : ''}${e.pinned ? ' pinned' : ''}" style="--c:${cat.color}">
     <button class="check" type="button" aria-label="${e.done ? 'Als offen markieren' : 'Abhaken'}" aria-pressed="${e.done}"><span>${e.done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''}</span></button>
     <div class="body" role="button" tabindex="0" aria-label="Bearbeiten: ${esc(e.title)}">
       <div class="t">${esc(e.title)}</div>
@@ -240,6 +243,9 @@ function itemHtml(e, today) {
         <span>von ${esc(e.created_by_name || 'jemandem')} · ${esc(fmtWhen(e.created_at))}${edited ? ' · bearbeitet' : ''}</span>
       </div>
     </div>
+    ${e.pinned ? '<span class="pin-badge" title="Hervorgehoben" aria-label="Hervorgehoben"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.1-.6L12 2 9.1 8.7 2 9.3l5.4 4.7-1.6 7z"/></svg></span>' : ''}
+    <button class="more" type="button" aria-label="Aktionen für ${esc(e.title)}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg></button>
+  </div>
   </li>`;
 }
 
@@ -263,7 +269,7 @@ function render() {
   $('empty').hidden = !none;
   if (none) $('empty').innerHTML = q ? `<b>Nichts gefunden</b>Keine Treffer für „${esc(state.q)}“.` : `<b>${cat.empty}</b>${cat.hint}<br>Tipp auf + für den ersten Eintrag.`;
 }
-const byDue = (a, b) => (a.done - b.done) || ((a.due_date || '9999') < (b.due_date || '9999') ? -1 : (a.due_date || '9999') > (b.due_date || '9999') ? 1 : 0) || (a.created_at < b.created_at ? 1 : -1);
+const byDue = (a, b) => (a.done - b.done) || ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((a.due_date || '9999') < (b.due_date || '9999') ? -1 : (a.due_date || '9999') > (b.due_date || '9999') ? 1 : 0) || (a.created_at < b.created_at ? 1 : -1);
 
 /* ---------- Calendar ---------- */
 const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -324,10 +330,130 @@ $('only-me').checked = state.onlyMe;
 $('only-me').addEventListener('change', e => { state.onlyMe = e.target.checked; store.set('onlyMe', state.onlyMe); render(); });
 
 function onListClick(e) {
-  const li = e.target.closest('.item'); if (!li) return;
+  const li = e.target.closest('.swipe'); if (!li) return;
+  if (swipe.justSwiped) { e.preventDefault(); return; }
   const entry = state.entries.find(x => x.id === li.dataset.id); if (!entry) return;
+  const act = e.target.closest('.act');
+  if (act) { closeSwipe(); return runAction(act.dataset.act, entry); }
+  if (li.classList.contains('open')) { closeSwipe(); return; }
+  if (e.target.closest('.more')) return openActions(entry);
   if (e.target.closest('.check')) toggleDone(entry);
   else if (e.target.closest('.body')) openEditor(entry);
+}
+
+/* ---------- Swipe actions ---------- */
+// Swipe right: Erledigt/Offen. Swipe left: Hervorheben, Verschieben, Löschen. Every action asks first.
+const swipe = { el: null, li: null, x0: 0, y0: 0, dx: 0, mode: null, base: 0, justSwiped: false, open: null, timer: 0 };
+const widthOf = (li, side) => li.querySelector(side === 'l' ? '.acts-l' : '.acts-r').offsetWidth;
+function setX(li, x, anim) {
+  const it = li.querySelector('.item');
+  it.style.transition = anim ? 'transform .22s ease' : 'none';
+  it.style.transform = x ? `translateX(${x}px)` : '';
+  li.classList.toggle('show-l', x > 0); li.classList.toggle('show-r', x < 0);
+}
+function closeSwipe() {
+  if (swipe.open) { setX(swipe.open, 0, true); swipe.open.classList.remove('open'); swipe.open = null; }
+}
+function onDown(e) {
+  if (e.pointerType === 'mouse' || e.button) return;
+  const li = e.target.closest('.swipe'); if (!li || e.target.closest('.act')) return;
+  if (swipe.open && swipe.open !== li) closeSwipe();
+  Object.assign(swipe, { li, x0: e.clientX, y0: e.clientY, dx: 0, mode: null, base: li.classList.contains('open') ? (li.classList.contains('show-l') ? widthOf(li, 'l') : -widthOf(li, 'r')) : 0 });
+  clearTimeout(swipe.timer);
+  swipe.timer = setTimeout(() => { if (swipe.li === li && !swipe.mode) { swipe.mode = 'long'; navigator.vibrate?.(10); const en = state.entries.find(x => x.id === li.dataset.id); if (en) openActions(en); } }, 550);
+}
+function onMove(e) {
+  if (!swipe.li) return;
+  const dx = e.clientX - swipe.x0, dy = e.clientY - swipe.y0;
+  if (!swipe.mode) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    clearTimeout(swipe.timer);
+    swipe.mode = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+    if (swipe.mode === 'x') try { swipe.li.setPointerCapture(e.pointerId); } catch {}
+  }
+  if (swipe.mode !== 'x') return;
+  e.preventDefault();
+  const wl = widthOf(swipe.li, 'l'), wr = widthOf(swipe.li, 'r');
+  let x = swipe.base + dx;
+  x = x > wl ? wl + (x - wl) * 0.25 : x < -wr ? -wr + (x + wr) * 0.25 : x; // rubber band
+  swipe.dx = x; setX(swipe.li, x, false);
+}
+function onUp() {
+  clearTimeout(swipe.timer);
+  const li = swipe.li; if (!li) return;
+  if (swipe.mode === 'x' || swipe.mode === 'long') {
+    swipe.justSwiped = true; setTimeout(() => (swipe.justSwiped = false), 350);
+  }
+  if (swipe.mode === 'x') {
+    const wl = widthOf(li, 'l'), wr = widthOf(li, 'r'), x = swipe.dx;
+    if (x > wl * 0.45) { setX(li, wl, true); li.classList.add('open'); swipe.open = li; }
+    else if (x < -wr * 0.35) { setX(li, -wr, true); li.classList.add('open'); swipe.open = li; }
+    else { setX(li, 0, true); li.classList.remove('open'); if (swipe.open === li) swipe.open = null; }
+  }
+  swipe.li = null; swipe.mode = null;
+}
+for (const id of ['list', 'cal-list']) {
+  const el = $(id);
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('pointermove', onMove, { passive: false });
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', onUp);
+  el.addEventListener('contextmenu', e => { if (e.target.closest('.swipe') && e.pointerType !== 'mouse') e.preventDefault(); });
+}
+document.addEventListener('pointerdown', e => { if (swipe.open && !swipe.open.contains(e.target)) closeSwipe(); });
+addEventListener('scroll', () => closeSwipe(), { passive: true });
+
+/* ---------- Actions (from swipe, long-press or the ⋯ button) ---------- */
+function openActions(entry) {
+  state.acting = entry;
+  $('a-title').textContent = entry.title;
+  $('a-done').lastElementChild.textContent = entry.done ? 'Als offen markieren' : 'Als erledigt markieren';
+  $('a-pin').lastElementChild.textContent = entry.pinned ? 'Nicht mehr hervorheben' : 'Hervorheben (oben anheften)';
+  $('d-actions').showModal();
+}
+$('d-actions').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (e.target === $('d-actions') || e.target.closest('#a-cancel')) return $('d-actions').close();
+  if (!b || !state.acting) return;
+  const entry = state.acting; $('d-actions').close();
+  if (b.dataset.act === 'edit') return openEditor(entry);
+  runAction(b.dataset.act, entry);
+});
+function pickCategory(entry) {
+  return new Promise(res => {
+    const d = $('d-move');
+    $('m-list').innerHTML = CATS.filter(c => c.id !== entry.category).map(c => `<button type="button" class="sheet-btn" data-cat="${c.id}" style="--c:${c.color}"><i class="dot"></i><span>${esc(c.label)}</span></button>`).join('');
+    const done = v => { d.close(); d.onclick = null; res(v); };
+    d.onclick = e => { const b = e.target.closest('[data-cat]'); if (b) done(b.dataset.cat); else if (e.target === d || e.target.closest('#m-cancel')) done(null); };
+    d.oncancel = () => done(null);
+    d.showModal();
+  });
+}
+async function runAction(act, entry) {
+  const t = `„${entry.title}“`;
+  let patch = null, ok;
+  if (act === 'del') {
+    if (!(await confirmBox(`${t} wirklich löschen?`, 'Löschen'))) return;
+    const { error } = await sb.from('np_entries').delete().eq('id', entry.id);
+    if (error) return toast(errText(error));
+    state.entries = state.entries.filter(x => x.id !== entry.id); render(); return toast('Gelöscht');
+  }
+  if (act === 'done') {
+    ok = await confirmBox(entry.done ? `${t} wieder als offen markieren?` : `${t} als erledigt markieren?`, entry.done ? 'Als offen markieren' : 'Erledigt', false);
+    if (ok) patch = { done: !entry.done };
+  } else if (act === 'pin') {
+    ok = await confirmBox(entry.pinned ? `${t} nicht mehr hervorheben?` : `${t} hervorheben? Er steht dann oben und ist markiert.`, entry.pinned ? 'Nicht mehr hervorheben' : 'Hervorheben', false);
+    if (ok) patch = { pinned: !entry.pinned };
+  } else if (act === 'move') {
+    const cat = await pickCategory(entry); if (!cat) return;
+    ok = await confirmBox(`${t} nach „${catOf(cat).label}“ verschieben?`, 'Verschieben', false);
+    if (ok) patch = { category: cat };
+  }
+  if (!patch) return;
+  const { data, error } = await sb.from('np_entries').update(patch).eq('id', entry.id).select().single();
+  if (error) return toast(errText(error));
+  upsertLocal(data); render();
+  toast(act === 'move' ? `Verschoben nach ${catOf(patch.category).label}` : act === 'pin' ? (patch.pinned ? 'Hervorgehoben' : 'Nicht mehr hervorgehoben') : (patch.done ? 'Erledigt' : 'Wieder offen'));
 }
 function onListKey(e) {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('body')) { e.preventDefault(); e.target.click(); }
@@ -457,7 +583,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-18.6'; // must match the newest version in changelog.json
+const BUILD = '2026-12-20.1'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
