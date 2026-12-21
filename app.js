@@ -222,7 +222,7 @@ function renderTabs() {
   const today = todayStr(), evToday = state.entries.filter(e => e.category === 'event' && e.due_date && onDay(e, today)).length;
   $('tabs').innerHTML = CATS.map(c => {
     const n = state.entries.filter(e => e.category === c.id && !e.done).length;
-    return `<button class="tab" role="tab" type="button" data-cat="${c.id}" style="--c:${c.color}" aria-selected="${c.id === state.tab}">${ICONS[c.id]}<span class="lbl">${c.label}</span><span class="short">${c.short}</span>${n ? `<span class="n">${n}</span>` : ''}</button>`;
+    return `<button class="tab" role="tab" type="button" data-cat="${c.id}" style="--c:${c.color}" aria-selected="${c.id === state.tab}">${ICONS[c.id]}<span class="lbl">${esc(c.label)}</span><span class="short">${esc(c.short)}</span>${n ? `<span class="n">${n}</span>` : ''}</button>`;
   }).join('') + `<button class="tab" role="tab" type="button" data-cat="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span class="lbl">Kalender</span><span class="short">Kalender</span>${evToday ? `<span class="n">${evToday}</span>` : ''}</button>`;
 }
 $('tabs').addEventListener('click', e => {
@@ -260,7 +260,7 @@ function itemHtml(e, today, dayKey) {
   ${isEv ? '' : `<div class="acts acts-l"><button type="button" class="act act-done" data-act="done" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg><span>${isW ? (e.done ? 'Ungesehen' : 'Gesehen') : e.done ? 'Offen' : 'Erledigt'}</span></button></div>`}
   <div class="acts acts-r"><button type="button" class="act act-pin" data-act="pin" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.1-.6L12 2 9.1 8.7 2 9.3l5.4 4.7-1.6 7z"/></svg><span>${e.pinned ? 'Normal' : 'Hervorheben'}</span></button><button type="button" class="act act-move" data-act="move" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 4h7l2 2h7v4H4V4Zm0 8h16v8H4v-8Zm9 1v2H8v2h5v2l3-3-3-3Z"/></svg><span>Verschieben</span></button><button type="button" class="act act-del" data-act="del" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Z"/></svg><span>Löschen</span></button></div>
   <div class="item${e.done ? ' done' : ''}${e.pinned ? ' pinned' : ''}${isEv ? ' event' : ''}" style="--c:${cat.color}">
-    ${isEv ? `<span class="ev-ico" aria-hidden="true">${ev.t.icon}</span>` : `<button class="check" type="button" aria-label="${e.done ? 'Als offen markieren' : 'Abhaken'}" aria-pressed="${e.done}"><span>${e.done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''}</span></button>`}
+    ${isEv ? `<span class="ev-ico" aria-hidden="true">${esc(ev.t.icon)}</span>` : `<button class="check" type="button" aria-label="${e.done ? 'Als offen markieren' : 'Abhaken'}" aria-pressed="${e.done}"><span>${e.done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''}</span></button>`}
     <div class="body" role="button" tabindex="0" aria-label="Bearbeiten: ${esc(e.title)}">
       <div class="t">${esc(e.title)}</div>
       ${e.body ? `<div class="d">${esc(e.body)}</div>` : ''}
@@ -325,7 +325,7 @@ function nextOcc(e, from) {
 }
 const onDay = (e, key) => occIn(e, +key.slice(0, 4)) === key;
 const byTime = (a, b) => ((a.category === 'event' ? 0 : 1) - (b.category === 'event' ? 0 : 1)) || (a.event_time || '99').localeCompare(b.event_time || '99') || byDue(a, b);
-const calLabel = e => (e.category === 'event' ? evOf(e).icon + ' ' : e.category === 'watch' ? kindOf(e).icon + ' ' : '') + esc(e.title);
+const calLabel = e => (e.category === 'event' ? esc(evOf(e).icon) + ' ' : e.category === 'watch' ? kindOf(e).icon + ' ' : '') + esc(e.title);
 
 function renderCal() {
   const { y, m } = state.calMonth;
@@ -863,7 +863,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-21.7'; // must match the newest version in changelog.json
+const BUILD = '2026-12-21.8'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {

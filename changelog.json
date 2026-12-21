@@ -1,5 +1,15 @@
 [
   {
+    "version": "2026-12-21.8",
+    "date": "2026-12-21",
+    "title": "Mehr Sicherheit",
+    "items": [
+      "Zusätzlicher Schutz im Browser: die App lädt nur noch Inhalte von vertrauenswürdigen Adressen",
+      "Eigene Namen und Emojis werden jetzt überall sicher angezeigt",
+      "Wer einen Eintrag erstellt hat, lässt sich nicht mehr nachträglich ändern"
+    ]
+  },
+  {
     "version": "2026-12-21.7",
     "date": "2026-12-21",
     "title": "Neu: Watchlist",
