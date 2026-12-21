@@ -83,10 +83,10 @@
       </div>
       <div class="wd" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
       <div class="grid" id="cal-grid"></div>
-      <div class="legend"><span style="--c:var(--date)">Dates</span><span style="--c:var(--todo)">To-dos</span><span style="--c:var(--notiz)">Notizen</span><span style="--c:var(--sonst)">Sonstiges</span></div>
+      <div class="legend"><span style="--c:var(--event)">Ereignisse</span><span style="--c:var(--date)">Dates</span><span style="--c:var(--todo)">To-dos</span><span style="--c:var(--notiz)">Notizen</span><span style="--c:var(--sonst)">Sonstiges</span></div>
       </div>
       <div class="cal-side">
-        <h3 class="day-title" id="cal-day-title"></h3>
+        <div class="day-head"><h3 class="day-title" id="cal-day-title"></h3><button class="btn small-btn ev-add" id="cal-add" type="button">+ Ereignis</button></div>
         <ul id="cal-list" class="list"></ul>
         <div id="cal-empty" class="empty small-empty" hidden></div>
         <div class="cal-next" id="cal-next"></div>
@@ -176,9 +176,23 @@
     <label>Bereich
       <select id="e-cat"></select>
     </label>
+    <div id="e-ev-l" class="ev-field" hidden><span class="lbl">Art</span><div class="ev-types" id="e-ev-types" role="radiogroup" aria-label="Art des Ereignisses"></div></div>
     <label>Titel<input id="e-title" maxlength="200" required autocapitalize="sentences" enterkeyhint="next" autocomplete="off"></label>
     <label>Details<textarea id="e-body" rows="4" maxlength="5000" placeholder="Optional" autocapitalize="sentences"></textarea></label>
     <label id="e-date-l">Datum<input id="e-date" type="date"></label>
+    <div id="e-ev2" hidden>
+      <label>Uhrzeit (optional)<input id="e-time" type="time"></label>
+      <label class="chk ev-yearly"><input id="e-yearly" type="checkbox"> Jedes Jahr wiederholen</label>
+      <p class="muted small" id="e-age-hint" hidden>Tipp: Mit dem echten Jahr (z. B. Geburtsjahr) zeigt der Kalender an, wie alt jemand wird.</p>
+    </div>
+    <div id="e-img-l" class="img-field" hidden>
+      <span class="lbl">Bild (optional)</span>
+      <div class="img-box">
+        <img id="e-img-prev" alt="Vorschau" hidden>
+        <label class="btn img-pick" id="e-img-pick"><input id="e-img" type="file" accept="image/*"><span>Bild auswählen</span></label>
+        <button class="btn" id="e-img-rm" type="button" hidden>Entfernen</button>
+      </div>
+    </div>
     <label>Für wen?<select id="e-who"></select></label>
     <div class="row">
       <button class="btn danger" id="e-del" type="button" hidden>Löschen</button>
@@ -206,6 +220,11 @@
       <button class="btn primary" id="st-save" type="button">Speichern</button>
     </div>
   </div>
+</dialog>
+
+<dialog id="d-img" class="img-dlg" aria-label="Bild">
+  <img id="img-full" alt="">
+  <p id="img-cap"></p>
 </dialog>
 
 <dialog id="d-news">

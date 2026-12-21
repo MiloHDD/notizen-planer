@@ -13,6 +13,7 @@
   "shortcuts": [
     { "name": "Neues To-do", "short_name": "To-do", "url": "./?neu=todo", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Neue Date-Idee", "short_name": "Date-Idee", "url": "./?neu=date", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Neues Ereignis", "short_name": "Ereignis", "url": "./?neu=event", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Neue Notiz", "short_name": "Notiz", "url": "./?neu=notiz", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
   ],
   "icons": [

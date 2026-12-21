@@ -32,9 +32,18 @@ function applySettings(st) {
   for (const el of document.querySelectorAll('.app-title')) el.textContent = t;
   document.title = t;
   const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = hex(st.colors?.accent) ? st.colors.accent : DEFAULTS.colors.accent;
-  $('e-cat').innerHTML = CATS.map(c => `<option value="${c.id}">${esc(c.label)}</option>`).join('');
+  $('e-cat').innerHTML = CATS.map(c => `<option value="${c.id}">${esc(c.label)}</option>`).join('') + '<option value="event">📅 Kalender-Ereignis</option>';
 }
-const catOf = id => CATS.find(c => c.id === id) || CATS[0];
+const EVENT = { id: 'event', label: 'Ereignis', short: 'Ereignis', neu: 'Neues Ereignis', color: 'var(--event)', date: true, dateLabel: 'Datum' };
+const EVENT_TYPES = {
+  geburtstag: { label: 'Geburtstag', icon: '🎂', yearly: true, ph: 'Wer hat Geburtstag? z. B. Oma' },
+  jahrestag: { label: 'Jahrestag', icon: '💞', yearly: true, ph: 'z. B. Unser Jahrestag' },
+  termin: { label: 'Termin', icon: '📌', yearly: false, ph: 'z. B. Zahnarzt, Konzert' },
+  feiertag: { label: 'Feiertag', icon: '🎉', yearly: true, ph: 'z. B. Silvester' },
+  sonstiges: { label: 'Sonstiges', icon: '⭐', yearly: false, ph: 'Was steht an?' },
+};
+const evOf = e => EVENT_TYPES[e.event_type] || EVENT_TYPES.sonstiges;
+const catOf = id => id === 'event' ? EVENT : CATS.find(c => c.id === id) || CATS[0];
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -199,10 +208,11 @@ function renderWho() {
 }
 function renderTabs() {
   if (state.tab !== 'cal' && !CATS.some(c => c.id === state.tab)) state.tab = 'notiz';
+  const today = todayStr(), evToday = state.entries.filter(e => e.category === 'event' && e.due_date && onDay(e, today)).length;
   $('tabs').innerHTML = CATS.map(c => {
     const n = state.entries.filter(e => e.category === c.id && !e.done).length;
     return `<button class="tab" role="tab" type="button" data-cat="${c.id}" style="--c:${c.color}" aria-selected="${c.id === state.tab}">${ICONS[c.id]}<span class="lbl">${c.label}</span><span class="short">${c.short}</span>${n ? `<span class="n">${n}</span>` : ''}</button>`;
-  }).join('') + `<button class="tab" role="tab" type="button" data-cat="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span class="lbl">Kalender</span><span class="short">Kalender</span></button>`;
+  }).join('') + `<button class="tab" role="tab" type="button" data-cat="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span class="lbl">Kalender</span><span class="short">Kalender</span>${evToday ? `<span class="n">${evToday}</span>` : ''}</button>`;
 }
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('.tab'); if (!b) return;
@@ -224,25 +234,33 @@ function forWhom(e) {
   const mine = e.assigned_to === state.user.id;
   return `<span class="pill who${mine ? ' me' : ''}">für ${mine ? 'dich' : esc(memberName(e.assigned_to) || 'jemanden')}</span>`;
 }
-function itemHtml(e, today) {
-  const cat = catOf(e.category);
+function evMeta(e, key) {
+  const t = evOf(e), n = key && e.repeat_yearly ? +key.slice(0, 4) - +e.due_date.slice(0, 4) : 0;
+  const extra = n > 0 && e.event_type === 'geburtstag' ? `wird ${n}` : n > 0 && e.event_type === 'jahrestag' ? `${n} ${n === 1 ? 'Jahr' : 'Jahre'}` : '';
+  return { t, extra };
+}
+const imgAttr = p => { const u = imgUrl(p); return `data-img="${esc(p)}"${u ? ` style="background-image:url('${esc(u)}')"` : ''}`; };
+function itemHtml(e, today, dayKey) {
+  const cat = catOf(e.category), isEv = e.category === 'event';
+  const ev = isEv ? evMeta(e, dayKey || (e.due_date && nextOcc(e, today))) : null;
   const late = e.due_date && !e.done && e.due_date < today && e.category === 'todo';
   const edited = e.updated_at && new Date(e.updated_at) - new Date(e.created_at) > 60000;
   return `<li class="swipe" data-id="${esc(e.id)}">
-  <div class="acts acts-l"><button type="button" class="act act-done" data-act="done" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg><span>${e.done ? 'Offen' : 'Erledigt'}</span></button></div>
+  ${isEv ? '' : `<div class="acts acts-l"><button type="button" class="act act-done" data-act="done" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg><span>${e.done ? 'Offen' : 'Erledigt'}</span></button></div>`}
   <div class="acts acts-r"><button type="button" class="act act-pin" data-act="pin" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.1-.6L12 2 9.1 8.7 2 9.3l5.4 4.7-1.6 7z"/></svg><span>${e.pinned ? 'Normal' : 'Hervorheben'}</span></button><button type="button" class="act act-move" data-act="move" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 4h7l2 2h7v4H4V4Zm0 8h16v8H4v-8Zm9 1v2H8v2h5v2l3-3-3-3Z"/></svg><span>Verschieben</span></button><button type="button" class="act act-del" data-act="del" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Z"/></svg><span>Löschen</span></button></div>
-  <div class="item${e.done ? ' done' : ''}${e.pinned ? ' pinned' : ''}" style="--c:${cat.color}">
-    <button class="check" type="button" aria-label="${e.done ? 'Als offen markieren' : 'Abhaken'}" aria-pressed="${e.done}"><span>${e.done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''}</span></button>
+  <div class="item${e.done ? ' done' : ''}${e.pinned ? ' pinned' : ''}${isEv ? ' event' : ''}" style="--c:${cat.color}">
+    ${isEv ? `<span class="ev-ico" aria-hidden="true">${ev.t.icon}</span>` : `<button class="check" type="button" aria-label="${e.done ? 'Als offen markieren' : 'Abhaken'}" aria-pressed="${e.done}"><span>${e.done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''}</span></button>`}
     <div class="body" role="button" tabindex="0" aria-label="Bearbeiten: ${esc(e.title)}">
       <div class="t">${esc(e.title)}</div>
       ${e.body ? `<div class="d">${esc(e.body)}</div>` : ''}
       <div class="meta">
-        ${state.tab === 'cal' ? `<span class="pill cat">${esc(cat.label)}</span>` : ''}
+        ${isEv ? `<span class="pill cat ev">${esc(ev.t.label)}${ev.extra ? ` · ${esc(ev.extra)}` : ''}</span>${e.event_time ? `<span class="pill">${esc(e.event_time.slice(0, 5))} Uhr</span>` : ''}${e.repeat_yearly ? '<span class="pill">jährlich</span>' : ''}` : state.tab === 'cal' ? `<span class="pill cat">${esc(cat.label)}</span>` : ''}
         ${e.due_date && state.tab !== 'cal' ? `<span class="pill${late ? ' late' : ''}">${e.due_date === today ? 'Heute' : esc(fmtDate(e.due_date))}</span>` : ''}
         ${forWhom(e)}
         <span>von ${esc(e.created_by_name || 'jemandem')} · ${esc(fmtWhen(e.created_at))}${edited ? ' · bearbeitet' : ''}</span>
       </div>
     </div>
+    ${e.image_path ? `<button type="button" class="ev-thumb" aria-label="Bild ansehen" ${imgAttr(e.image_path)}></button>` : ''}
     ${e.pinned ? '<span class="pin-badge" title="Hervorgehoben" aria-label="Hervorgehoben"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.1-.6L12 2 9.1 8.7 2 9.3l5.4 4.7-1.6 7z"/></svg></span>' : ''}
     <button class="more" type="button" aria-label="Aktionen für ${esc(e.title)}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg></button>
   </div>
@@ -265,6 +283,7 @@ function render() {
   rows.sort(byDue);
   const today = todayStr();
   $('list').innerHTML = rows.map(e => itemHtml(e, today)).join('');
+  hydrateImages($('list'));
   const none = rows.length === 0;
   $('empty').hidden = !none;
   if (none) $('empty').innerHTML = q ? `<b>Nichts gefunden</b>Keine Treffer für „${esc(state.q)}“.` : `<b>${cat.empty}</b>${cat.hint}<br>Tipp auf + für den ersten Eintrag.`;
@@ -275,14 +294,33 @@ const byDue = (a, b) => (a.done - b.done) || ((b.pinned ? 1 : 0) - (a.pinned ? 1
 const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 state.calMonth = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; })();
 state.calDay = todayStr();
-const CAT_ORDER = ['date', 'todo', 'notiz', 'sonstiges'];
+const CAT_ORDER = ['event', 'date', 'todo', 'notiz', 'sonstiges'];
+// Yearly events (birthdays …) repeat on the same day every year from their first date on
+const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+function occIn(e, y) {
+  if (!e.due_date) return null;
+  if (!e.repeat_yearly) return e.due_date.startsWith(y + '-') ? e.due_date : null;
+  if (y < +e.due_date.slice(0, 4)) return null;
+  let md = e.due_date.slice(5); if (md === '02-29' && !isLeap(y)) md = '02-28';
+  return `${y}-${md}`;
+}
+function nextOcc(e, from) {
+  if (!e.due_date) return null;
+  if (!e.repeat_yearly) return e.due_date >= from ? e.due_date : null;
+  const y = +from.slice(0, 4), a = occIn(e, y);
+  return a && a >= from ? a : occIn(e, y + 1);
+}
+const onDay = (e, key) => occIn(e, +key.slice(0, 4)) === key;
+const byTime = (a, b) => ((a.category === 'event' ? 0 : 1) - (b.category === 'event' ? 0 : 1)) || (a.event_time || '99').localeCompare(b.event_time || '99') || byDue(a, b);
+const calLabel = e => (e.category === 'event' ? evOf(e).icon + ' ' : '') + esc(e.title);
 
 function renderCal() {
   const { y, m } = state.calMonth;
   const today = todayStr();
   $('cal-title').textContent = new Date(y, m, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
   const byDay = {};
-  for (const e of state.entries) if (e.due_date) (byDay[e.due_date] ||= []).push(e);
+  const monthKey = ymd(y, m, 1).slice(0, 7);
+  for (const e of state.entries) { const k = occIn(e, y); if (k && k.startsWith(monthKey)) (byDay[k] ||= []).push(e); }
   const first = (new Date(y, m, 1).getDay() + 6) % 7; // Monday = 0
   const days = new Date(y, m + 1, 0).getDate();
   let cells = '';
@@ -291,20 +329,26 @@ function renderCal() {
     const key = ymd(y, m, d), list = byDay[key] || [];
     const cats = CAT_ORDER.filter(c => list.some(e => e.category === c && !e.done));
     const label = new Date(y, m, d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) + (list.length ? `, ${list.length} Einträge` : '');
-    cells += `<button type="button" class="day${key === today ? ' today' : ''}${key === state.calDay ? ' sel' : ''}${list.length ? ' has' : ''}" data-day="${key}" aria-label="${esc(label)}" aria-pressed="${key === state.calDay}">
-      <span class="num">${d}</span><span class="dots">${cats.map(c => `<i style="--c:${catOf(c).color}"></i>`).join('')}</span><span class="lbls">${list.slice().sort(byDue).slice(0, 3).map(e => `<em class="${e.done ? 'done' : ''}" style="--c:${catOf(e.category).color}">${esc(e.title)}</em>`).join('')}${list.length > 3 ? `<em class="more">+${list.length - 3} mehr</em>` : ''}</span></button>`;
+    const pic = list.find(e => e.image_path);
+    cells += `<button type="button" class="day${key === today ? ' today' : ''}${key === state.calDay ? ' sel' : ''}${list.length ? ' has' : ''}${pic ? ' pic' : ''}" data-day="${key}" aria-label="${esc(label)}" aria-pressed="${key === state.calDay}">
+      ${pic ? `<span class="cell-img" aria-hidden="true" ${imgAttr(pic.image_path)}></span>` : ''}<span class="num">${d}</span><span class="dots">${cats.map(c => `<i style="--c:${catOf(c).color}"></i>`).join('')}</span><span class="lbls">${list.slice().sort(byTime).slice(0, 3).map(e => `<em class="${e.done ? 'done' : ''}" style="--c:${catOf(e.category).color}">${calLabel(e)}</em>`).join('')}${list.length > 3 ? `<em class="more">+${list.length - 3} mehr</em>` : ''}</span></button>`;
   }
   $('cal-grid').innerHTML = cells;
   // Selected day
-  const sel = (byDay[state.calDay] || []).slice().sort(byDue);
+  const sel = state.entries.filter(e => onDay(e, state.calDay)).sort(byTime);
   const [sy, sm, sd] = state.calDay.split('-').map(Number);
   $('cal-day-title').textContent = state.calDay === today ? 'Heute' : new Date(sy, sm - 1, sd).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('cal-list').innerHTML = sel.map(e => itemHtml(e, today)).join('');
+  $('cal-list').innerHTML = sel.map(e => itemHtml(e, today, state.calDay)).join('');
   $('cal-empty').hidden = sel.length > 0;
-  if (!sel.length) $('cal-empty').innerHTML = '<b>Nichts geplant</b>Mit + trägst du etwas für diesen Tag ein.';
+  if (!sel.length) $('cal-empty').innerHTML = '<b>Nichts geplant</b>Mit „+ Ereignis“ trägst du einen Geburtstag, Termin oder Jahrestag ein.';
   // Upcoming
-  const up = state.entries.filter(e => e.due_date && e.due_date >= today && !e.done).sort(byDue).slice(0, 5);
-  $('cal-next').innerHTML = up.length ? `<h3>Als Nächstes</h3>` + up.map(e => `<button type="button" class="next" data-day="${esc(e.due_date)}" style="--c:${catOf(e.category).color}"><span class="when">${e.due_date === today ? 'Heute' : esc(fmtDate(e.due_date))}</span><span class="what">${esc(e.title)}</span></button>`).join('') : '';
+  const up = state.entries.filter(e => !e.done).map(e => ({ e, d: nextOcc(e, today) })).filter(x => x.d)
+    .sort((a, b) => a.d.localeCompare(b.d) || byTime(a.e, b.e)).slice(0, 6);
+  $('cal-next').innerHTML = up.length ? `<h3>Als Nächstes</h3>` + up.map(({ e, d }) => {
+    const extra = e.category === 'event' ? evMeta(e, d).extra : '';
+    return `<button type="button" class="next" data-day="${esc(d)}" style="--c:${catOf(e.category).color}"><span class="when">${d === today ? 'Heute' : esc(fmtDate(d))}</span><span class="what">${calLabel(e)}${extra ? ` <small>${esc(extra)}</small>` : ''}</span>${e.image_path ? `<span class="next-img" aria-hidden="true" ${imgAttr(e.image_path)}></span>` : ''}</button>`;
+  }).join('') : '';
+  hydrateImages($('cal'));
 }
 function calShift(n) {
   let { y, m } = state.calMonth; m += n;
@@ -337,6 +381,7 @@ function onListClick(e) {
   if (act) { if (act.dataset.act !== 'del') closeSwipe(); return runAction(act.dataset.act, entry, li).then(r => { if (act.dataset.act === 'del' && !r) closeSwipe(); }); }
   if (li.classList.contains('open')) { closeSwipe(); return; }
   if (e.target.closest('.more')) return openActions(entry);
+  if (e.target.closest('.ev-thumb')) return showImage(entry);
   if (e.target.closest('.check')) toggleDone(entry);
   else if (e.target.closest('.body')) openEditor(entry);
 }
@@ -354,7 +399,7 @@ function paint(li, x, ms) {
   // reveal buttons progressively
   const p = x > 0 ? Math.min(1, x / wl) : Math.min(1, -x / wr);
   li.style.setProperty('--p', p.toFixed(3)); li.style.setProperty('--dx', Math.abs(x).toFixed(1) + 'px');
-  li.querySelector(x > 0 ? '.acts-l' : '.acts-r').style.transition = ms ? `opacity ${ms}ms ${EASE}` : 'none';
+  const acts = li.querySelector(x > 0 ? '.acts-l' : '.acts-r'); if (acts) acts.style.transition = ms ? `opacity ${ms}ms ${EASE}` : 'none';
 }
 function settle(li, x) {
   const it = li.querySelector('.item');
@@ -420,7 +465,7 @@ function end() {
         const gone = en && await runAction('del', en, li);
         if (!gone) { li.classList.remove('full', 'open'); settle(li, 0); }
       }, 200);
-    } else if (x > 0 && (x > wl * 0.4 || v > 0.5)) { li.classList.add('open'); swipe.open = li; settle(li, wl); }
+    } else if (x > 0 && wl && (x > wl * 0.4 || v > 0.5)) { li.classList.add('open'); swipe.open = li; settle(li, wl); }
     else if (x < 0 && (x < -wr * 0.3 || v < -0.5) && !(v > 0.5)) { li.classList.add('open'); swipe.open = li; settle(li, -wr); }
     else { li.classList.remove('open'); if (swipe.open === li) swipe.open = null; settle(li, 0); }
   }
@@ -467,6 +512,7 @@ function collapse(li) {
 function openActions(entry) {
   state.acting = entry;
   $('a-title').textContent = entry.title;
+  $('a-done').hidden = entry.category === 'event';
   $('a-done').lastElementChild.textContent = entry.done ? 'Als offen markieren' : 'Als erledigt markieren';
   $('a-pin').lastElementChild.textContent = entry.pinned ? 'Nicht mehr hervorheben' : 'Hervorheben (oben anheften)';
   $('d-actions').showModal();
@@ -531,17 +577,71 @@ async function toggleDone(entry) {
 
 /* ---------- Editor ---------- */
 applySettings({});
+const evType = () => document.querySelector('input[name=evtype]:checked')?.value || 'termin';
 function syncDateField() {
-  const c = catOf($('e-cat').value);
+  const v = $('e-cat').value, c = catOf(v), ev = v === 'event';
   $('e-date-l').hidden = !c.date;
   $('e-date-l').firstChild.textContent = c.dateLabel || 'Datum';
+  $('e-date').required = ev;
+  for (const id of ['e-ev-l', 'e-ev2', 'e-img-l']) $(id).hidden = !ev;
+  $('e-title').placeholder = ev ? EVENT_TYPES[evType()].ph : '';
+  $('e-age-hint').hidden = !(ev && ['geburtstag', 'jahrestag'].includes(evType()));
 }
 $('e-cat').addEventListener('change', syncDateField);
+$('e-ev-l').addEventListener('change', () => { if (!state.yearlyTouched) $('e-yearly').checked = EVENT_TYPES[evType()].yearly; syncDateField(); });
+$('e-yearly').addEventListener('change', () => { state.yearlyTouched = true; });
+$('e-ev-types').innerHTML = Object.entries(EVENT_TYPES).map(([k, t]) => `<label><input type="radio" name="evtype" value="${k}"><span>${t.icon} ${t.label}</span></label>`).join('');
+
+/* ---------- Images on events ---------- */
+const IMG_BUCKET = 'np-images';
+const imgCache = new Map();
+const imgUrl = p => (imgCache.get(p)?.exp > Date.now() + 60000 ? imgCache.get(p).url : '');
+async function imgUrls(paths) {
+  const need = [...new Set(paths)].filter(p => p && !imgUrl(p));
+  if (!need.length) return;
+  const { data } = await sb.storage.from(IMG_BUCKET).createSignedUrls(need, 3600);
+  for (const d of data || []) if (d.signedUrl) imgCache.set(d.path, { url: d.signedUrl, exp: Date.now() + 3600e3 });
+}
+function hydrateImages(root) {
+  const els = [...root.querySelectorAll('[data-img]')].filter(el => !el.style.backgroundImage);
+  if (!els.length) return;
+  imgUrls(els.map(el => el.dataset.img)).then(() => {
+    for (const el of els) { const u = imgUrl(el.dataset.img); if (u) el.style.backgroundImage = `url('${u}')`; }
+  }).catch(() => {});
+}
+async function shrinkImage(file, max = 1600) {
+  let src = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
+  if (!src) src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+  const s = Math.min(1, max / Math.max(src.width, src.height));
+  const c = document.createElement('canvas'); c.width = Math.round(src.width * s); c.height = Math.round(src.height * s);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return new Promise(res => c.toBlob(res, 'image/jpeg', 0.82));
+}
+function setImgPreview(url) {
+  $('e-img-prev').hidden = !url; if (url) $('e-img-prev').src = url; else $('e-img-prev').removeAttribute('src');
+  $('e-img-rm').hidden = !url; $('e-img-pick').lastElementChild.textContent = url ? 'Anderes Bild' : 'Bild auswählen';
+}
+$('e-img').addEventListener('change', async e => {
+  const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+  if (!/^image\//.test(f.type) && !/\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name)) return toast('Bitte ein Bild auswählen');
+  try {
+    const blob = await shrinkImage(f);
+    if (!blob) throw new Error('no blob');
+    state.imgNew = blob; state.imgRemove = false; setImgPreview(URL.createObjectURL(blob));
+  } catch { toast('Dieses Bild kann ich leider nicht öffnen'); }
+});
+$('e-img-rm').onclick = () => { state.imgNew = null; state.imgRemove = true; setImgPreview(''); };
+async function showImage(entry) {
+  await imgUrls([entry.image_path]).catch(() => {});
+  const u = imgUrl(entry.image_path); if (!u) return toast('Bild konnte nicht geladen werden');
+  $('img-full').src = u; $('img-full').alt = entry.title; $('img-cap').textContent = entry.title; $('d-img').showModal();
+}
+$('d-img').onclick = () => $('d-img').close();
 
 function openEditor(entry) {
   state.editing = entry || null;
   const inCal = !entry && state.tab === 'cal';
-  const c = catOf(entry ? entry.category : inCal ? 'date' : state.tab);
+  const c = catOf(entry ? entry.category : inCal ? 'event' : state.tab);
   $('e-head').textContent = entry ? 'Bearbeiten' : c.neu;
   $('e-cat').value = c.id;
   $('e-title').value = entry?.title || '';
@@ -550,11 +650,19 @@ function openEditor(entry) {
   $('e-del').hidden = !entry;
   $('e-who').innerHTML = '<option value="">Beide / egal</option>' + state.members.map(m => `<option value="${esc(m.user_id)}">${esc(m.display_name)}${m.user_id === state.user.id ? ' (ich)' : ''}</option>`).join('');
   $('e-who').value = entry?.assigned_to || '';
+  const et = entry?.event_type || 'geburtstag';
+  document.querySelector(`input[name=evtype][value="${et}"]`).checked = true;
+  $('e-time').value = entry?.event_time ? entry.event_time.slice(0, 5) : '';
+  $('e-yearly').checked = entry?.category === 'event' ? !!entry.repeat_yearly : EVENT_TYPES[et].yearly;
+  state.yearlyTouched = entry?.category === 'event';
+  state.imgNew = null; state.imgRemove = false; setImgPreview('');
+  if (entry?.image_path) imgUrls([entry.image_path]).then(() => { if (state.editing === entry && !state.imgNew && !state.imgRemove) setImgPreview(imgUrl(entry.image_path)); }).catch(() => {});
   syncDateField();
   $('d-edit').showModal();
   if (!entry) setTimeout(() => $('e-title').focus(), 50);
 }
 $('b-add').onclick = $('b-add2').onclick = () => openEditor(null);
+$('cal-add').onclick = () => openEditor(null);
 // Desktop shortcut: N = new entry, / = search
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || $('v-main').hidden || document.querySelector('dialog[open]')) return;
@@ -570,7 +678,18 @@ $('f-edit').addEventListener('submit', async e => {
   if (!title) return $('e-title').focus();
   const category = $('e-cat').value;
   const row = { category, title, body: $('e-body').value.trim(), due_date: catOf(category).date && $('e-date').value ? $('e-date').value : null, assigned_to: $('e-who').value || null };
+  const isEv = category === 'event';
+  if (isEv && !row.due_date) return $('e-date').focus();
+  Object.assign(row, { event_type: isEv ? evType() : null, event_time: isEv && $('e-time').value ? $('e-time').value : null, repeat_yearly: isEv && $('e-yearly').checked });
   $('e-save').disabled = true;
+  if (isEv && state.imgNew) {
+    $('e-save').textContent = 'Lädt Bild…';
+    const path = `${state.me.space_id}/${crypto.randomUUID()}.jpg`;
+    const up = await sb.storage.from(IMG_BUCKET).upload(path, state.imgNew, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+    $('e-save').textContent = 'Speichern';
+    if (up.error) { $('e-save').disabled = false; return toast('Bild-Upload fehlgeschlagen: ' + errText(up.error)); }
+    row.image_path = path;
+  } else if (isEv && state.imgRemove) row.image_path = null;
   let res;
   if (state.editing) res = await sb.from('np_entries').update(row).eq('id', state.editing.id).select().single();
   else res = await sb.from('np_entries').insert({ ...row, space_id: state.me.space_id }).select().single();
@@ -644,7 +763,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-20.3'; // must match the newest version in changelog.json
+const BUILD = '2026-12-21.1'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
@@ -727,9 +846,10 @@ if (isIOS && !standalone) {
 const neu = new URLSearchParams(location.search).get('neu');
 if (neu) document.addEventListener('np:ready', () => {
   if (CATS.some(c => c.id === neu)) { state.tab = neu; render(); openEditor(null); }
+  else if (neu === 'event') { state.tab = 'cal'; render(); openEditor(null); }
   history.replaceState(null, '', location.pathname);
 }, { once: true });
-window.NP = { sb, state, CATS, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen };
+window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen };
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
