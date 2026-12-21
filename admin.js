@@ -1,6 +1,6 @@
 {
 const { sb, state, CATS, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, show } = window.NP;
-const APP_VERSION = '2026-12-21.5';
+const APP_VERSION = '2026-12-21.6';
 const REPO = 'MiloHDD/notizen-planer';
 const KIND = { manual: 'Manuell', auto: 'Automatisch', 'before-restore': 'Vor Wiederherstellung' };
 
@@ -71,7 +71,7 @@ async function loadMembers() {
   $('ad-member-list').innerHTML = state.members.map(m => `
     <li data-user="${esc(m.user_id)}">
       <input class="name-in" value="${esc(m.display_name)}" maxlength="40" aria-label="Name">
-      <span class="muted small">${m.user_id === state.space.owner_id ? 'Admin' : 'seit ' + esc(fmt(m.created_at))}</span>
+      <span class="muted small">${m.user_id === state.space.owner_id ? 'Admin' : (m.created_at ? 'seit ' + esc(fmt(m.created_at)) : 'Mitglied')}</span>
       <span class="grow"></span>
       <button class="btn" data-act="rename" type="button">Umbenennen</button>
       ${m.user_id === state.user.id ? '' : '<button class="btn danger" data-act="remove" type="button">Entfernen</button>'}

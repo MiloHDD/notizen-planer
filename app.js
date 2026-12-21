@@ -464,7 +464,7 @@ function end() {
     const s = swipe.samples, a = s[0], z = s[s.length - 1];
     const v = z && a && z[0] > a[0] ? (z[1] - a[1]) / (z[0] - a[0]) : 0;
     const x = swipe.x, { wl, wr, w } = swipe;
-    if (swipe.full || (v < -1.0 && x < -wr * 0.9)) {
+    if (swipe.full || (v < -1.0 && x < -wr * 0.8)) {
       li.classList.add('full'); paint(li, -w, 220);
       const en = entryOf(li);
       setTimeout(async () => {
@@ -838,7 +838,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-21.5'; // must match the newest version in changelog.json
+const BUILD = '2026-12-21.6'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {

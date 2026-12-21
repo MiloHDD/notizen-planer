@@ -424,3 +424,14 @@ dialog.img-dlg{max-width:min(90vw,960px)}
 #d-types .chk{color:var(--ink);margin-bottom:4px}
 dialog #f-type{padding:0;margin-top:6px}
 .types-h{font-size:17px;margin:18px 0 8px}
+
+/* ---------- Big screens (2K, 4K, TVs, projectors at 100 % scaling): scale the whole app up ---------- */
+@media (min-width:1700px){
+  .top-in,.tabs,.wrap,.ad-nav{max-width:1400px}
+}
+@media (min-width:2200px){html{zoom:1.25}}
+@media (min-width:2800px){html{zoom:1.5}}
+@media (min-width:3400px){html{zoom:1.75}}
+@media (min-width:4400px){html{zoom:2.25}}
+@media (min-width:1700px){.grid .day{height:112px}}
+@media (max-width:640px){.ad-nav{flex-wrap:wrap;overflow:visible}}
