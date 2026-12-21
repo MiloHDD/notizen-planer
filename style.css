@@ -1,15 +1,66 @@
 :root{
   color-scheme:light dark;
+  --space-accent:#e2483d;
+  --accent-ink:#ffffff;
+  --date:#c2367a;--todo:#2f7d6d;--notiz:#e2483d;--sonst:#6b5bd6;
+  --radius:16px;
+}
+:root[data-mode=light]{color-scheme:light}
+:root[data-mode=dark]{color-scheme:dark}
+/* Farbthemen: pro Person wählbar (look.js). Gelten auch für die Vorschau-Kacheln in den Einstellungen. */
+:root,[data-theme=standard]{
   --bg:light-dark(#fff6f3,#1b1416);
   --card:light-dark(#ffffff,#271d20);
   --ink:light-dark(#2a1a1d,#f7e9ea);
   --muted:light-dark(#7d6467,#bfa3a7);
   --line:light-dark(#f1d9d4,#3c2c30);
-  --accent:#e2483d;
-  --accent-ink:#ffffff;
   --soft:light-dark(#ffe1db,#45262a);
-  --date:#c2367a;--todo:#2f7d6d;--notiz:#e2483d;--sonst:#6b5bd6;
-  --radius:16px;
+  --accent:var(--space-accent);
+}
+[data-theme=rose]{
+  --bg:light-dark(#fdf2f6,#1c1318);
+  --card:light-dark(#ffffff,#2a1c24);
+  --ink:light-dark(#35202b,#f9e8f0);
+  --muted:light-dark(#866271,#c6a2b3);
+  --line:light-dark(#f3d5e1,#442a37);
+  --soft:light-dark(#fbdce8,#4c2538);
+  --accent:light-dark(#d4467e,#ec6c9e);
+}
+[data-theme=ozean]{
+  --bg:light-dark(#f0f7fb,#0e1922);
+  --card:light-dark(#ffffff,#15242f);
+  --ink:light-dark(#12293a,#e3f0f8);
+  --muted:light-dark(#587287,#9ab4c6);
+  --line:light-dark(#d3e4ef,#233a4b);
+  --soft:light-dark(#d6edf8,#173b4f);
+  --accent:light-dark(#1a78b4,#3ba3e0);
+}
+[data-theme=wald]{
+  --bg:light-dark(#f3f7f0,#111a13);
+  --card:light-dark(#ffffff,#19261c);
+  --ink:light-dark(#1c2b1f,#e4f1e5);
+  --muted:light-dark(#5f7461,#a0b8a3);
+  --line:light-dark(#d7e5d3,#293c2c);
+  --soft:light-dark(#d9eed4,#1f3f26);
+  --accent:light-dark(#2e7a4c,#4cae72);
+}
+[data-theme=lavendel]{
+  --bg:light-dark(#f6f3fc,#16131f);
+  --card:light-dark(#ffffff,#211c2e);
+  --ink:light-dark(#2a2140,#eee8fb);
+  --muted:light-dark(#6e6588,#b3a9ca);
+  --line:light-dark(#e2daf3,#352d49);
+  --soft:light-dark(#e5dcfa,#33285b);
+  --accent:light-dark(#7353cc,#9b82e8);
+}
+[data-theme=winter]{
+  --bg:light-dark(#f1f5fb,#0d1320);
+  --card:light-dark(#ffffff,#162034);
+  --ink:light-dark(#18243a,#e7effb);
+  --muted:light-dark(#5e6f88,#a2b3cb);
+  --line:light-dark(#d9e3f0,#26334d);
+  --soft:light-dark(#dce9f9,#1c2f4f);
+  --accent:light-dark(#2f6fc4,#5d9bea);
 }
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -21,7 +72,7 @@ h1,h2{margin:0;line-height:1.1}
 .small{font-size:13px;margin:0}
 .screen{min-height:100%}
 .center{display:grid;place-items:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom))}
-.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px 22px;width:min(420px,100%);box-shadow:0 10px 40px light-dark(#e2483d1a,#0006)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px 22px;width:min(420px,100%);box-shadow:0 10px 40px light-dark(color-mix(in srgb,var(--accent) 10%,transparent),#0006)}
 .auth h1{font-size:32px;margin-top:8px}
 .auth p{margin:8px 0 18px}
 .logo img{display:block}
@@ -73,7 +124,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-vis
 .empty{text-align:center;color:var(--muted);padding:48px 16px}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
 
-.fab{position:fixed;right:max(18px,calc(50% - 362px));bottom:calc(20px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:20px;border:0;background:var(--accent);color:#fff;box-shadow:0 10px 24px #e2483d55;cursor:pointer;display:grid;place-items:center;z-index:6}
+.fab{position:fixed;right:max(18px,calc(50% - 362px));bottom:calc(20px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:20px;border:0;background:var(--accent);color:#fff;box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 33%,transparent);cursor:pointer;display:grid;place-items:center;z-index:6}
 
 dialog{border:0;padding:0;border-radius:22px;background:var(--card);color:var(--ink);width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);box-shadow:0 20px 60px #0005}
 dialog::backdrop{background:#1b141699}
@@ -475,3 +526,25 @@ dialog #f-type{padding:0;margin-top:6px}
 .tmdb-info .tmdb-note{color:var(--muted);font-size:11px;margin-top:4px;line-height:1.35}
 .tmdb-x{position:absolute;top:6px;right:6px;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;font-size:16px}
 .tmdb-x:hover{background:var(--soft)}
+
+/* ---------- Darstellung ---------- */
+.set-h{font-size:15px;margin:18px 0 8px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--soft);border-radius:14px;padding:4px}
+.seg button{font:inherit;font-weight:600;font-size:14px;min-height:42px;border:0;border-radius:10px;background:transparent;color:var(--ink);cursor:pointer;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg button[aria-checked=true]{background:var(--card);box-shadow:0 1px 4px #0002;color:var(--accent)}
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.theme-btn{font:inherit;font-size:13px;font-weight:600;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:6px 6px 7px;cursor:pointer;display:flex;flex-direction:column;align-items:stretch;gap:5px}
+.theme-btn[aria-checked=true]{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
+.theme-prev{display:flex;flex-direction:column;gap:4px;height:46px;border-radius:9px;background:var(--bg);border:1px solid var(--line);padding:6px;position:relative;overflow:hidden}
+.theme-prev i{display:block;height:8px;border-radius:4px;background:var(--card);border:1px solid var(--line)}
+.theme-prev i:first-child{width:70%}
+.theme-prev b{position:absolute;right:6px;bottom:5px;width:16px;height:16px;border-radius:6px;background:var(--accent)}
+.look-hint{margin-top:8px}
+/* Winter: leiser Schneefall im Hintergrund */
+:root[data-theme=winter] body::before{content:"";position:fixed;inset:-20px 0 0;pointer-events:none;z-index:-1;opacity:.6;
+  background-image:radial-gradient(circle at 20% 30%,#9fb8d8 1.6px,transparent 2.2px),radial-gradient(circle at 70% 60%,#9fb8d8 1.2px,transparent 1.8px),radial-gradient(circle at 45% 85%,#b6c9e3 2px,transparent 2.6px),radial-gradient(circle at 85% 15%,#b6c9e3 1px,transparent 1.6px);
+  background-size:180px 180px,240px 240px,300px 300px,140px 140px;animation:np-snow 22s linear infinite}
+:root[data-theme=winter][data-mode=dark] body::before{opacity:.35;background-image:radial-gradient(circle at 20% 30%,#fff 1.6px,transparent 2.2px),radial-gradient(circle at 70% 60%,#fff 1.2px,transparent 1.8px),radial-gradient(circle at 45% 85%,#dfe9f7 2px,transparent 2.6px),radial-gradient(circle at 85% 15%,#fff 1px,transparent 1.6px)}
+@media (prefers-color-scheme:dark){:root[data-theme=winter][data-mode=auto] body::before{opacity:.35;background-image:radial-gradient(circle at 20% 30%,#fff 1.6px,transparent 2.2px),radial-gradient(circle at 70% 60%,#fff 1.2px,transparent 1.8px),radial-gradient(circle at 45% 85%,#dfe9f7 2px,transparent 2.6px),radial-gradient(circle at 85% 15%,#fff 1px,transparent 1.6px)}}
+@keyframes np-snow{from{background-position:0 0,0 0,0 0,0 0}to{background-position:30px 180px,-40px 240px,20px 300px,-10px 140px}}
+@media (prefers-reduced-motion:reduce){:root[data-theme=winter] body::before{animation:none}}

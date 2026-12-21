@@ -21,7 +21,7 @@ const ICONS = {
 };
 const DEFAULTS = { title: 'Unser Planer', labels: Object.fromEntries(CATS.map(c => [c.id, c.label])), shorts: Object.fromEntries(CATS.map(c => [c.id, c.short])),
   colors: { notiz: '#e2483d', date: '#c2367a', todo: '#2f7d6d', watch: '#0e8fa8', sonstiges: '#6b5bd6', accent: '#e2483d' } };
-const COLOR_VAR = { notiz: '--notiz', date: '--date', todo: '--todo', watch: '--watch', sonstiges: '--sonst', accent: '--accent' };
+const COLOR_VAR = { notiz: '--notiz', date: '--date', todo: '--todo', watch: '--watch', sonstiges: '--sonst', accent: '--space-accent' };
 function applySettings(st) {
   st = st || {};
   const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -33,7 +33,7 @@ function applySettings(st) {
   const t = typeof st.title === 'string' && st.title.trim() ? st.title.trim().slice(0, 40) : DEFAULTS.title;
   for (const el of document.querySelectorAll('.app-title')) el.textContent = t;
   document.title = t;
-  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = hex(st.colors?.accent) ? st.colors.accent : DEFAULTS.colors.accent;
+  window.npLook?.meta();
   $('e-cat').innerHTML = CATS.map(c => `<option value="${c.id}">${esc(c.label)}</option>`).join('') + '<option value="event">📅 Kalender-Ereignis</option>';
 }
 const EVENT = { id: 'event', label: 'Ereignis', short: 'Ereignis', neu: 'Neues Ereignis', color: 'var(--event)', date: true, dateLabel: 'Datum' };
@@ -908,6 +908,7 @@ async function openSettings() {
   const { data } = await sb.from('np_members').select('user_id,display_name').eq('space_id', state.me.space_id);
   if (data) state.members = data;
   renderWho();
+  renderLook();
   $('st-code').textContent = state.space?.invite_code || '';
   const names = state.members.map(m => m.display_name).join(' & ');
   $('st-members').textContent = state.members.length > 1 ? `Verbunden: ${names}` : 'Noch allein hier. Sobald deine Freundin den Code eingibt, seid ihr verbunden.';
@@ -915,6 +916,36 @@ async function openSettings() {
   $('d-set').showModal();
 }
 $('b-settings').onclick = openSettings;
+
+/* ---------- Darstellung (pro Person) ---------- */
+function renderLook() {
+  const L = window.npLook; if (!L) return;
+  const cur = L.get();
+  $('st-mode').innerHTML = L.MODES.map(m => `<button type="button" role="radio" data-mode="${m.id}" aria-checked="${m.id === cur.mode}">${m.icon} ${esc(m.label)}</button>`).join('');
+  $('st-themes').innerHTML = L.THEMES.map(t => `<button type="button" class="theme-btn" role="radio" data-theme="${t.id}" aria-checked="${t.id === cur.theme}"><span class="theme-prev"><i></i><i></i><b></b></span>${esc(t.label)}</button>`).join('');
+}
+let lookTimer = null;
+function setLook(patch) {
+  const L = window.npLook; if (!L) return;
+  const look = L.set({ ...L.get(), ...patch });
+  renderLook();
+  clearTimeout(lookTimer);
+  lookTimer = setTimeout(async () => {
+    if (!state.user || L.same(state.user.user_metadata?.np_look, look)) return;
+    const { data, error } = await sb.auth.updateUser({ data: { np_look: look } });
+    if (error) toast('Darstellung nur auf diesem Gerät gespeichert.');
+    else if (data?.user) state.user = data.user;
+  }, 500);
+}
+$('st-mode').onclick = e => { const b = e.target.closest('button[data-mode]'); if (b) setLook({ mode: b.dataset.mode }); };
+$('st-themes').onclick = e => { const b = e.target.closest('button[data-theme]'); if (b) setLook({ theme: b.dataset.theme }); };
+// Beim Anmelden: die gespeicherte Wahl der Person übernehmen (gilt dann auf allen ihren Geräten)
+function syncLookFromUser(user) {
+  const L = window.npLook, saved = user?.user_metadata?.np_look;
+  if (!L || !saved) return;
+  const look = L.clean(saved);
+  if (!L.same(look, L.get())) L.set(look);
+}
 $('st-close').onclick = () => $('d-set').close();
 $('st-copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('st-code').textContent); toast('Code kopiert'); }
@@ -938,11 +969,12 @@ sb.auth.onAuthStateChange((event, session) => {
   if (!uid) { bootedFor = null; state.me = null; state.entries = []; show('v-auth'); return; }
   if (bootedFor === uid) return;
   bootedFor = uid;
+  syncLookFromUser(session.user);
   setTimeout(loadSpace, 0);
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-21.11'; // must match the newest version in changelog.json
+const BUILD = '2026-12-21.12'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
