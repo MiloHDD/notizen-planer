@@ -65,7 +65,7 @@
   <header class="top">
     <div class="top-in">
       <div class="brand"><img src="icon.svg" alt="" width="34" height="34"><div><h1 class="app-title">Unser Planer</h1><p class="muted small" id="who"></p></div></div>
-      <span class="preview-badge">Testversion</span>
+      <button class="preview-badge" id="nav-switch" type="button" title="Zwischen Leiste A und B wechseln">Test · Leiste B</button>
       <button class="btn primary add-top" id="b-add2" type="button">+ Neuer Eintrag</button>
       <button class="pet-buddy" id="pet-buddy" type="button" aria-label="Haustier öffnen" hidden></button>
       <button class="icon-btn" id="b-settings" type="button" aria-label="Einstellungen">
@@ -352,6 +352,12 @@
   </div>
 </dialog>
 
+<dialog id="d-more" class="sheet">
+  <div class="set">
+    <h2 class="sheet-title">Mehr</h2>
+    <div class="sheet-list" id="more-list"></div>
+  </div>
+</dialog>
 <dialog id="d-pet-shop" class="pet-dlg">
   <div class="set">
     <div class="shop-top"><div id="shop-preview" class="shop-preview"></div><div><h2>Shop</h2><p class="muted small">Ihr habt <b>🪙 <span id="shop-coins">0</span></b> Münzen</p></div></div>

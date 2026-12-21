@@ -228,21 +228,52 @@ function renderTabs() {
   }).join('') + `<button class="tab" role="tab" type="button" data-cat="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span class="lbl">Kalender</span><span class="short">Kalender</span>${evToday ? `<span class="n">${evToday}</span>` : ''}</button>` + (window.NPpet?.tabHtml() || '');
   renderBnav();
 }
-// Leiste unten auf dem Handy: Listen · Kätzchen · Kalender (Listen-Auswahl steht oben)
+// Leiste unten auf dem Handy. Testversion: A = Listen · Kätzchen · Kalender (Listen oben), B = Notizen · To-dos · Kätzchen · Kalender · Mehr
 const LIST_ICO = svg('M4 5h2v2H4V5Zm4 0h12v2H8V5ZM4 11h2v2H4v-2Zm4 0h12v2H8v-2Zm-4 6h2v2H4v-2Zm4 0h12v2H8v-2Z');
+const MORE_CATS = ['date', 'watch', 'sonstiges'];
+let navMode = store.get('navMode', 'b');
+const applyNav = () => {
+  document.documentElement.classList.toggle('nav-a', navMode === 'a');
+  document.documentElement.classList.toggle('nav-b', navMode === 'b');
+  const sw = $('nav-switch'); if (sw) sw.textContent = 'Test · Leiste ' + navMode.toUpperCase();
+};
+applyNav();
+$('nav-switch')?.addEventListener('click', () => { navMode = navMode === 'a' ? 'b' : 'a'; store.set('navMode', navMode); applyNav(); renderBnav(); toast('Leiste ' + navMode.toUpperCase()); });
 function renderBnav() {
   const b = $('bnav'); if (!b || !state.me) return;
-  const isList = CATS.some(c => c.id === state.tab);
-  const todos = state.entries.filter(e => e.category === 'todo' && !e.done).length;
+  const open = id => state.entries.filter(e => e.category === id && !e.done).length;
+  const badge = n => n ? `<span class="n">${n}</span>` : '';
   const evToday = state.entries.filter(e => e.category === 'event' && e.due_date && onDay(e, todayStr())).length;
-  b.innerHTML = `<button type="button" data-go="list" aria-selected="${isList}">${LIST_ICO}<span>Listen</span>${todos ? `<span class="n">${todos}</span>` : ''}</button>`
-    + `<button type="button" data-go="pet" class="bnav-pet" aria-selected="${state.tab === 'pet'}">${window.NPpet?.bnavHtml() || '<span class="pet-circle"></span><span>Kätzchen</span>'}</button>`
-    + `<button type="button" data-go="cal" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span>Kalender</span>${evToday ? `<span class="n">${evToday}</span>` : ''}</button>`;
+  const btn = (go, ico, label, sel, n = 0, c = '') => `<button type="button" data-go="${go}" aria-selected="${sel}"${c ? ` style="--c:${c}"` : ''}>${ico}<span>${esc(label)}</span>${badge(n)}</button>`;
+  const pet = `<button type="button" data-go="pet" class="bnav-pet" aria-selected="${state.tab === 'pet'}">${window.NPpet?.bnavHtml() || '<span class="pet-circle"></span><span>Kätzchen</span>'}</button>`;
+  const cal = btn('cal', ICONS.cal, 'Kalender', state.tab === 'cal', evToday, 'var(--cal)');
+  if (navMode === 'a') {
+    b.innerHTML = btn('list', LIST_ICO, 'Listen', CATS.some(c => c.id === state.tab), open('todo')) + pet + cal;
+  } else {
+    const inMore = MORE_CATS.includes(state.tab), mc = inMore ? catOf(state.tab) : null;
+    const moreN = 0;
+    b.innerHTML = btn('notiz', ICONS.notiz, catOf('notiz').short, state.tab === 'notiz', 0, catOf('notiz').color)
+      + btn('todo', ICONS.todo, catOf('todo').short, state.tab === 'todo', open('todo'), catOf('todo').color)
+      + pet + cal
+      + btn('more', inMore ? ICONS[mc.id] : ICONS.sonstiges, inMore ? mc.short : 'Mehr', inMore, moreN, inMore ? mc.color : '');
+  }
 }
+function openMore() {
+  $('more-list').innerHTML = MORE_CATS.map(id => { const c = catOf(id), n = state.entries.filter(e => e.category === id && !e.done).length;
+    return `<button type="button" class="sheet-btn" data-cat="${id}" style="--c:${c.color}">${ICONS[id]}<span>${esc(c.label)}</span>${n ? `<span class="more-n">${n}</span>` : ''}</button>`; }).join('');
+  $('d-more').showModal();
+}
+$('more-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-cat]'); if (!b) return;
+  $('d-more').close(); state.tab = b.dataset.cat; store.set('tab', state.tab); store.set('lastList', state.tab); render(); window.scrollTo({ top: 0 });
+});
 $('bnav').addEventListener('click', e => {
   const b = e.target.closest('[data-go]'); if (!b) return;
   const go = b.dataset.go;
-  state.tab = go === 'list' ? (CATS.some(c => c.id === store.get('lastList', 'notiz')) ? store.get('lastList', 'notiz') : 'notiz') : go;
+  if (go === 'more') return openMore();
+  if (go === 'list') state.tab = CATS.some(c => c.id === store.get('lastList', 'notiz')) ? store.get('lastList', 'notiz') : 'notiz';
+  else state.tab = go;
+  if (CATS.some(c => c.id === state.tab)) store.set('lastList', state.tab);
   store.set('tab', state.tab); render(); window.scrollTo({ top: 0 });
 });
 $('tabs').addEventListener('click', e => {
