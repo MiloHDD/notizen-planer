@@ -217,6 +217,13 @@ function tabHtml() {
   return `<button class="tab" role="tab" type="button" data-cat="pet" style="--c:var(--pet)" aria-selected="${state.tab === 'pet'}">${ico}<span class="lbl">${label}</span><span class="short">${label}</span>${alert ? '<span class="n">!</span>' : ''}</button>`;
 }
 
+function bnavHtml() {
+  if (!pet.row) return '';
+  const p = pet.row, st = status();
+  const unread = p.msg && !p.msg_read && p.msg_from !== state.user.id;
+  const badge = unread ? '💌' : st.mood === 'sleep' ? '💤' : !st.fedToday ? (st.stage.id === 'egg' ? '🔥' : '🍽️') : '';
+  return `<span class="pet-circle">${catSvg(p, st.mood, { size: 62 })}</span>${badge ? `<span class="pet-badge">${badge}</span>` : ''}<span>${esc(petName(p).replace(/^Euer /, ''))}</span>`;
+}
 function paintBuddy(st) {
   const b = $('pet-buddy'); if (!b) return;
   b.hidden = false;
@@ -232,6 +239,7 @@ function paint() {
   if (!pet.row) return;
   const p = pet.row, st = status();
   paintBuddy(st);
+  window.NP.renderBnav?.();
   const t = document.querySelector('.tab[data-cat=pet]');
   if (t) t.outerHTML = tabHtml(); else if (state.me && $('tabs').children.length) $('tabs').insertAdjacentHTML('beforeend', tabHtml());
   if (state.tab !== 'pet') return;
@@ -404,5 +412,5 @@ $('pet-msg').addEventListener('click', async e => {
 $('pet-buddy').onclick = () => { state.tab = 'pet'; window.NP.store?.set('tab', 'pet'); window.NP.render(); window.scrollTo({ top: 0 }); };
 $('pet-help-btn').onclick = () => $('d-pet-help').showModal();
 
-window.NPpet = { tabHtml, paint, catSvg, get row() { return pet.row; } };
+window.NPpet = { tabHtml, bnavHtml, paint, catSvg, get row() { return pet.row; } };
 }

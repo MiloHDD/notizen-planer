@@ -226,10 +226,30 @@ function renderTabs() {
     const n = state.entries.filter(e => e.category === c.id && !e.done).length;
     return `<button class="tab" role="tab" type="button" data-cat="${c.id}" style="--c:${c.color}" aria-selected="${c.id === state.tab}">${ICONS[c.id]}<span class="lbl">${esc(c.label)}</span><span class="short">${esc(c.short)}</span>${n ? `<span class="n">${n}</span>` : ''}</button>`;
   }).join('') + `<button class="tab" role="tab" type="button" data-cat="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span class="lbl">Kalender</span><span class="short">Kalender</span>${evToday ? `<span class="n">${evToday}</span>` : ''}</button>` + (window.NPpet?.tabHtml() || '');
+  renderBnav();
 }
+// Leiste unten auf dem Handy: Listen · Kätzchen · Kalender (Listen-Auswahl steht oben)
+const LIST_ICO = svg('M4 5h2v2H4V5Zm4 0h12v2H8V5ZM4 11h2v2H4v-2Zm4 0h12v2H8v-2Zm-4 6h2v2H4v-2Zm4 0h12v2H8v-2Z');
+function renderBnav() {
+  const b = $('bnav'); if (!b || !state.me) return;
+  const isList = CATS.some(c => c.id === state.tab);
+  const todos = state.entries.filter(e => e.category === 'todo' && !e.done).length;
+  const evToday = state.entries.filter(e => e.category === 'event' && e.due_date && onDay(e, todayStr())).length;
+  b.innerHTML = `<button type="button" data-go="list" aria-selected="${isList}">${LIST_ICO}<span>Listen</span>${todos ? `<span class="n">${todos}</span>` : ''}</button>`
+    + `<button type="button" data-go="pet" class="bnav-pet" aria-selected="${state.tab === 'pet'}">${window.NPpet?.bnavHtml() || '<span class="pet-circle"></span><span>Kätzchen</span>'}</button>`
+    + `<button type="button" data-go="cal" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span>Kalender</span>${evToday ? `<span class="n">${evToday}</span>` : ''}</button>`;
+}
+$('bnav').addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'); if (!b) return;
+  const go = b.dataset.go;
+  state.tab = go === 'list' ? (CATS.some(c => c.id === store.get('lastList', 'notiz')) ? store.get('lastList', 'notiz') : 'notiz') : go;
+  store.set('tab', state.tab); render(); window.scrollTo({ top: 0 });
+});
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('.tab'); if (!b) return;
-  state.tab = b.dataset.cat; store.set('tab', state.tab); render();
+  state.tab = b.dataset.cat; store.set('tab', state.tab);
+  if (CATS.some(c => c.id === state.tab)) store.set('lastList', state.tab);
+  render();
   b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 });
 
@@ -289,6 +309,7 @@ function render() {
   $('tools').hidden = isCal || isPet;
   $('list').hidden = isCal || isPet;
   document.body.classList.toggle('on-pet', isPet);
+  document.body.classList.toggle('on-cal', isCal);
   if (isPet) { $('empty').hidden = true; return window.NPpet?.paint(); }
   if (isCal) { $('empty').hidden = true; return renderCal(); }
   const cat = catOf(state.tab);
@@ -1176,7 +1197,7 @@ $('d-edit').addEventListener('cancel', async e => {
   if (await confirmBox('Änderungen verwerfen?', 'Verwerfen')) $('d-edit').close();
 });
 
-window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen, store };
+window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen, store, renderBnav };
 if (PREVIEW) document.documentElement.classList.add('preview');
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

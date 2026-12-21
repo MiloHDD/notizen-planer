@@ -133,14 +133,6 @@ dialog h2{font-size:22px;margin-bottom:16px}
 @media (max-width:640px){
   .top-in{padding:10px 14px 8px}
   .brand h1{font-size:20px}
-  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;max-width:none;margin:0;gap:0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);overflow:visible}
-  .tab{flex:1 1 0;flex-direction:column;justify-content:center;gap:2px;border:0;border-radius:12px;background:transparent;color:var(--muted);min-height:56px;padding:4px 0;font-size:11.5px;font-weight:600;position:relative}
-  .tab .ico{display:block}
-  .tab .lbl{display:none}
-  .tab .short{display:block;white-space:nowrap}
-  .tab .n{position:absolute;top:3px;left:calc(50% + 6px);font-size:10.5px;padding:0 5px;line-height:16px;background:var(--c);color:#fff}
-  .tab[aria-selected=true]{background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
-  .tab[aria-selected=true] .n{background:var(--c)}
   .wrap{padding:12px 12px calc(170px + env(safe-area-inset-bottom))}
   .fab{right:16px;bottom:calc(78px + env(safe-area-inset-bottom));width:58px;height:58px}
   .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
@@ -199,7 +191,6 @@ input[type=search]::-webkit-search-cancel-button{cursor:pointer}
 select{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='20' height='20'%3E%3Cpath fill='%237d6467' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:38px}
 /* landscape phones with a notch */
 .top-in,.tabs,.wrap,.ad-nav{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
-@media (max-width:640px){.tabs{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}}
 /* desktop scrollbars */
 .desktop *{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 /* install banner */
@@ -449,8 +440,6 @@ dialog #f-type{padding:0;margin-top:6px}
 .stars-pick button:active{transform:scale(.88)}
 #e-watch{margin-bottom:0}
 /* six tabs in the phone bottom bar */
-@media (max-width:640px){.tab .short{font-size:10.5px}}
-@media (max-width:374px){.tab .short{font-size:9.5px;letter-spacing:-.2px}.tab .ico{width:20px;height:20px}}
 /* Push-Erinnerungen */
 #d-push .p-h{font-size:16px;margin:16px 0 8px}
 #d-push .p-on{margin:10px 0 4px}
@@ -554,9 +543,7 @@ button.pet-chip{cursor:pointer;padding:4px 8px}
 @media (max-width:640px){
   .pet-actions{grid-template-columns:repeat(2,1fr)}
   .pet-room{min-height:340px}
-  .tab{font-size:10.5px}
 }
-@media (max-width:380px){.tab .short{font-size:10px}.tab .ico{width:20px;height:20px}}
 @media (min-width:960px){
   .pet{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}
   .pet-room{grid-row:span 4;min-height:460px}
@@ -586,3 +573,29 @@ button.pet-chip{cursor:pointer;padding:4px 8px}
   .pet-cat.pop .pet-svg{animation:petPop .6s ease-out}
 }
 .pet-svg.mood-sick{filter:saturate(.55)}
+
+/* ---------- Leiste unten (Handy): Listen · Kätzchen · Kalender ---------- */
+.bnav{display:none}
+@media (max-width:640px){
+  .tabs{gap:6px;padding:2px 12px 10px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+  .tab{font-size:13.5px;min-height:36px;padding:0 10px;gap:4px}
+  .tab .n{font-size:11px;padding:0 6px}
+  .tabs{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+  .tab .lbl{display:none}
+  .tab .short{display:inline}
+  .tabs .tab[data-cat=cal],.tabs .tab[data-cat=pet]{display:none}
+  body.on-pet .tabs,body.on-cal .tabs{display:none}
+  .bnav{display:grid;grid-template-columns:1fr 96px 1fr;align-items:end;position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--card);border-top:1px solid var(--line);padding:0 8px env(safe-area-inset-bottom);height:calc(62px + env(safe-area-inset-bottom))}
+  .bnav button{font:inherit;font-size:12px;font-weight:600;color:var(--muted);background:transparent;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:62px;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}
+  .bnav button[aria-selected=true]{color:var(--accent)}
+  .bnav button[data-go=cal][aria-selected=true]{color:var(--cal,var(--accent))}
+  .bnav .n{position:absolute;top:6px;left:calc(50% + 6px);font-size:10.5px;line-height:16px;padding:0 5px;border-radius:999px;background:var(--accent);color:#fff}
+  .bnav .bnav-pet{height:auto;padding-bottom:6px}
+  .bnav .bnav-pet .pet-circle{width:68px;height:68px;margin-top:-26px;border-radius:50%;background:linear-gradient(#2b2f6b,#5a4f9a);border:4px solid var(--card);box-shadow:0 6px 16px #2b2f6b55;display:grid;place-items:center;overflow:hidden;position:relative}
+  .bnav .bnav-pet[aria-selected=true] .pet-circle{box-shadow:0 0 0 3px var(--pet),0 6px 16px #2b2f6b55}
+  .bnav .bnav-pet[aria-selected=true]{color:var(--pet)}
+  .bnav .bnav-pet .pet-svg{margin-top:6px}
+  .bnav .bnav-pet .pet-badge{position:absolute;top:-24px;right:10px;font-size:16px}
+  .fab{bottom:calc(80px + env(safe-area-inset-bottom))}
+  .pet-buddy{display:none}
+}
