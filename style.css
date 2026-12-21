@@ -389,3 +389,18 @@ dialog,dialog form,dialog .set{max-width:100%;overflow-x:hidden;overscroll-behav
 dialog{touch-action:pan-y pinch-zoom}
 dialog label,dialog .row,.img-box,.ev-types{min-width:0;max-width:100%}
 html,body{overflow-x:clip}
+
+/* ---------- Dialogs: close button + a bit smaller, backdrop stays visible ---------- */
+.x-wrap{position:sticky;top:0;height:0;z-index:20;display:flex;justify-content:flex-end;pointer-events:none}
+.x-close{pointer-events:auto;flex:none;margin:10px 10px 0 0;width:40px;height:40px;min-height:0;padding:0;border:0;border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,var(--card));color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.x-close:hover{background:color-mix(in srgb,var(--ink) 15%,var(--card))}
+.img-dlg .x-close{background:#000b;color:#fff}
+dialog h2,dialog .sheet-title,dialog .news-kicker{padding-right:44px}
+dialog{width:min(500px,calc(100% - 48px));max-height:calc(100% - 96px)}
+dialog#d-confirm{width:min(400px,calc(100% - 48px))}
+@media (max-width:640px){
+  dialog{width:calc(100% - 32px);max-height:calc(100% - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  dialog.sheet{width:calc(100% - 24px);max-height:calc(100% - 140px - env(safe-area-inset-top))}
+  dialog#d-confirm{width:calc(100% - 48px)}
+}
+dialog.img-dlg{max-width:min(90vw,960px)}

@@ -1,5 +1,15 @@
 [
   {
+    "version": "2026-12-21.4",
+    "date": "2026-12-21",
+    "title": "Fenster leichter schließen",
+    "items": [
+      "Jedes Fenster hat oben rechts ein X zum Schließen",
+      "Fenster sind etwas kleiner, Tippen daneben schließt sie",
+      "Hast du schon etwas eingetippt, fragt die App vorher nach"
+    ]
+  },
+  {
     "version": "2026-12-21.3",
     "date": "2026-12-21",
     "title": "Eingabefenster repariert",

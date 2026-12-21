@@ -659,6 +659,7 @@ function openEditor(entry) {
   if (entry?.image_path) imgUrls([entry.image_path]).then(() => { if (state.editing === entry && !state.imgNew && !state.imgRemove) setImgPreview(imgUrl(entry.image_path)); }).catch(() => {});
   syncDateField();
   $('d-edit').showModal();
+  state.editSnap = editSnap();
   if (!entry) setTimeout(() => $('e-title').focus(), 50);
 }
 $('b-add').onclick = $('b-add2').onclick = () => openEditor(null);
@@ -763,7 +764,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-21.3'; // must match the newest version in changelog.json
+const BUILD = '2026-12-21.4'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
@@ -849,6 +850,26 @@ if (neu) document.addEventListener('np:ready', () => {
   else if (neu === 'event') { state.tab = 'cal'; render(); openEditor(null); }
   history.replaceState(null, '', location.pathname);
 }, { once: true });
+/* ---------- Dialogs: X top right, tap outside closes ---------- */
+function requestClose(d) { if (d.open && d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close(); }
+for (const d of document.querySelectorAll('dialog')) {
+  const w = document.createElement('div'); w.className = 'x-wrap';
+  w.innerHTML = '<button type="button" class="x-close" aria-label="Schließen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button>';
+  d.prepend(w);
+  w.firstChild.addEventListener('click', e => { e.stopPropagation(); requestClose(d); });
+  const outside = e => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  let downOut = false;
+  d.addEventListener('pointerdown', e => { downOut = e.target === d && outside(e); });
+  d.addEventListener('click', e => { if (downOut && e.target === d && outside(e)) requestClose(d); downOut = false; });
+}
+// Editor: ask before throwing away typed text
+const editSnap = () => [...$('f-edit').querySelectorAll('input,textarea,select')].map(el => el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.type === 'file' ? '' : el.value).join('\u0001') + (state.imgNew ? '|img' : '') + (state.imgRemove ? '|rm' : '');
+$('d-edit').addEventListener('cancel', async e => {
+  if (editSnap() === state.editSnap) return;
+  e.preventDefault();
+  if (await confirmBox('Änderungen verwerfen?', 'Verwerfen')) $('d-edit').close();
+});
+
 window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen };
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
