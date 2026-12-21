@@ -1,5 +1,14 @@
 [
   {
+    "version": "2026-12-21.3",
+    "date": "2026-12-21",
+    "title": "Eingabefenster repariert",
+    "items": [
+      "Das Uhrzeit-Feld ist auf dem iPhone nicht mehr zu breit",
+      "Fenster lassen sich nur noch hoch und runter wischen, nicht mehr zur Seite"
+    ]
+  },
+  {
     "version": "2026-12-21.2",
     "date": "2026-12-21",
     "title": "Kalender aufgeräumt",

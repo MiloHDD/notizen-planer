@@ -380,3 +380,12 @@ dialog.img-dlg{width:auto;max-width:min(94vw,960px);background:#111;color:#fff;c
 /* Event cards: calmer thumbnail */
 .ev-thumb{width:56px;height:56px;border-radius:12px}
 @media (max-width:640px){.ev-thumb{width:48px;height:48px;border-radius:10px}}
+
+/* iOS: date/time fields must never be wider than the dialog; only vertical scrolling inside dialogs */
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;width:100%;min-height:46px;text-align:start;line-height:1.4}
+input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:1.4em}
+input[type=time]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.7}
+dialog,dialog form,dialog .set{max-width:100%;overflow-x:hidden;overscroll-behavior:contain}
+dialog{touch-action:pan-y pinch-zoom}
+dialog label,dialog .row,.img-box,.ev-types{min-width:0;max-width:100%}
+html,body{overflow-x:clip}

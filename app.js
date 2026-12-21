@@ -763,7 +763,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-21.2'; // must match the newest version in changelog.json
+const BUILD = '2026-12-21.3'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
