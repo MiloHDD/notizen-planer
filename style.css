@@ -457,3 +457,20 @@ dialog #f-type{padding:0;margin-top:6px}
 #d-push .p-note{margin-top:12px}
 .p-chips input:checked+span{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
 .p-chips input:focus-visible+span{outline-color:var(--accent)}
+
+/* TMDB search */
+.sugg{display:flex;flex-direction:column;gap:2px;margin:-4px 0 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:4px;max-height:340px;overflow:auto}
+.sugg-i{display:flex;align-items:center;gap:10px;padding:6px;border:0;background:transparent;border-radius:10px;text-align:left;color:var(--ink);font:inherit;cursor:pointer;min-height:58px;width:100%}
+.sugg-i:hover,.sugg-i:focus-visible{background:var(--soft)}
+.sugg-i img,.sugg-noimg{flex:none;width:36px;height:54px;border-radius:6px;object-fit:cover;background:var(--soft);display:grid;place-items:center}
+.sugg-t{display:flex;flex-direction:column;min-width:0}
+.sugg-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sugg-t small,.sugg-note{color:var(--muted);font-size:13px}
+.sugg-note{margin:4px 8px}
+.tmdb-box{position:relative;display:flex;gap:12px;align-items:flex-start;padding:10px;margin:0 0 12px;border:1px solid color-mix(in srgb,var(--watch) 40%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--watch) 8%,var(--card))}
+.tmdb-box img{flex:none;width:64px;height:96px;object-fit:cover;border-radius:8px;background:var(--soft)}
+.tmdb-info{display:flex;flex-direction:column;gap:3px;min-width:0;padding-right:30px}
+.tmdb-info small{font-size:13px}
+.tmdb-info .tmdb-note{color:var(--muted);font-size:11px;margin-top:4px;line-height:1.35}
+.tmdb-x{position:absolute;top:6px;right:6px;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;font-size:16px}
+.tmdb-x:hover{background:var(--soft)}

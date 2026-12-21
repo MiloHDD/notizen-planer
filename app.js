@@ -267,12 +267,12 @@ function itemHtml(e, today, dayKey) {
       <div class="meta">
         ${isEv ? `<span class="pill cat ev">${esc(ev.t.label)}${ev.extra ? ` · ${esc(ev.extra)}` : ''}</span>${e.event_time ? `<span class="pill">${esc(e.event_time.slice(0, 5))} Uhr</span>` : ''}${e.repeat_yearly ? '<span class="pill">jährlich</span>' : ''}` : state.tab === 'cal' ? `<span class="pill cat">${esc(cat.label)}</span>` : ''}
         ${e.due_date && state.tab !== 'cal' ? `<span class="pill${late ? ' late' : ''}">${e.due_date === today ? 'Heute' : esc(fmtDate(e.due_date))}</span>` : ''}
-        ${isW ? `<span class="pill cat w">${kindOf(e).icon} ${esc(kindOf(e).label)}</span>${e.watch_platform ? `<span class="pill">${esc(e.watch_platform)}</span>` : ''}${e.watch_progress && !e.done ? `<span class="pill">${esc(e.watch_progress)}</span>` : ''}${e.rating ? `<span class="pill stars" aria-label="${e.rating} von 5 Sternen">${starsTxt(e.rating)}</span>` : ''}` : ''}
+        ${isW ? `<span class="pill cat w">${kindOf(e).icon} ${esc(kindOf(e).label)}</span>${e.watch_platform ? `<span class="pill">${esc(e.watch_platform)}</span>` : ''}${e.watch_progress && !e.done ? `<span class="pill">${esc(e.watch_progress)}</span>` : ''}${e.rating ? `<span class="pill stars" aria-label="${e.rating} von 5 Sternen">${starsTxt(e.rating)}</span>` : ''}${e.tmdb?.genres?.[0] ? `<span class="pill">${esc(e.tmdb.genres[0])}</span>` : ''}${e.tmdb?.vote ? `<span class="pill" title="TMDB-Bewertung">TMDB ${esc(String(e.tmdb.vote).replace('.', ','))}</span>` : ''}` : ''}
         ${forWhom(e)}
         <span>von ${esc(e.created_by_name || 'jemandem')} · ${esc(fmtWhen(e.created_at))}${edited ? ' · bearbeitet' : ''}</span>
       </div>
     </div>
-    ${e.image_path ? `<button type="button" class="ev-thumb${isW ? ' poster' : ''}" aria-label="Bild ansehen" ${imgAttr(e.image_path)}></button>` : ''}
+    ${e.image_path ? `<button type="button" class="ev-thumb${isW ? ' poster' : ''}" aria-label="Bild ansehen" ${imgAttr(e.image_path)}></button>` : isW && TMDB_IMG(e.tmdb?.poster) ? `<button type="button" class="ev-thumb poster" aria-label="Poster ansehen" style="background-image:url('${esc(TMDB_IMG(e.tmdb.poster))}')"></button>` : ''}
     ${e.pinned ? '<span class="pin-badge" title="Hervorgehoben" aria-label="Hervorgehoben"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.1-.6L12 2 9.1 8.7 2 9.3l5.4 4.7-1.6 7z"/></svg></span>' : ''}
     <button class="more" type="button" aria-label="Aktionen für ${esc(e.title)}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg></button>
   </div>
@@ -292,7 +292,7 @@ function render() {
   let rows = state.entries.filter(e => e.category === cat.id);
   if (state.hideDone) rows = rows.filter(e => !e.done);
   if (state.onlyMe) rows = rows.filter(e => e.assigned_to === state.user.id);
-  if (q) rows = rows.filter(e => (e.title + ' ' + e.body + ' ' + (e.watch_platform || '')).toLowerCase().includes(q));
+  if (q) rows = rows.filter(e => (e.title + ' ' + e.body + ' ' + (e.watch_platform || '') + ' ' + (e.tmdb?.genres || []).join(' ')).toLowerCase().includes(q));
   rows.sort(byDue);
   const today = todayStr();
   $('list').innerHTML = rows.map(e => itemHtml(e, today)).join('');
@@ -599,9 +599,87 @@ $('e-stars').innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" data-r=
 function paintStars() { for (const b of $('e-stars').children) b.classList.toggle('on', +b.dataset.r <= (state.rating || 0)); $('e-stars').dataset.r = state.rating || 0; }
 $('e-stars').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; state.rating = state.rating === +b.dataset.r ? 0 : +b.dataset.r; paintStars(); });
 $('e-wk').addEventListener('change', () => syncDateField());
+/* ---------- TMDB search (watchlist) ---------- */
+const TMDB_IMG = (p, w = 'w185') => typeof p === 'string' && /^\/[\w.-]+$/.test(p) ? `https://image.tmdb.org/t/p/${w}${p}` : '';
+const TMDB_NOTE = 'Daten von TMDB. Diese App nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert. Streaming-Infos: JustWatch.';
+const PLAT_MAP = [[/netflix/i, 'Netflix'], [/amazon|prime video/i, 'Prime Video'], [/disney/i, 'Disney+'], [/apple tv/i, 'Apple TV+'], [/^wow|sky/i, 'WOW'], [/paramount/i, 'Paramount+'], [/joyn/i, 'Joyn'], [/rtl/i, 'RTL+'], [/\bard\b|zdf/i, 'ARD/ZDF Mediathek'], [/crunchyroll/i, 'Crunchyroll'], [/youtube/i, 'YouTube']];
+const platName = n => String((PLAT_MAP.find(([r]) => r.test(n)) || [0, n])[1]).slice(0, 30);
+const tm = { timer: 0, seq: 0, off: false, results: [] };
+async function tmdbCall(body) {
+  const { data, error } = await sb.functions.invoke('np-tmdb', { body });
+  if (error) { let code = ''; try { code = (await error.context.json()).error; } catch {} throw new Error(code || 'fehler'); }
+  return data;
+}
+function hideSugg() { $('e-sugg').hidden = true; $('e-sugg').innerHTML = ''; tm.results = []; }
+async function searchTmdb(q) {
+  const my = ++tm.seq;
+  try {
+    const { results } = await tmdbCall({ action: 'search', q });
+    if (my !== tm.seq || $('e-title').value.trim() !== q || $('e-cat').value !== 'watch') return;
+    tm.results = results || [];
+    if (!tm.results.length) return hideSugg();
+    $('e-sugg').innerHTML = tm.results.map((r, i) => {
+      const img = TMDB_IMG(r.poster, 'w92');
+      const sub = [r.type === 'tv' ? 'Serie' : 'Film', r.year, r.original && r.original !== r.title ? r.original : ''].filter(Boolean).join(' · ');
+      return `<button type="button" class="sugg-i" data-i="${i}" role="option">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="sugg-noimg" aria-hidden="true">🎬</span>'}<span class="sugg-t"><b>${esc(r.title)}</b><small>${esc(sub)}</small></span></button>`;
+    }).join('') + '<p class="sugg-note">Vorschläge von TMDB. Antippen übernimmt Poster, Genre und Streamingdienst.</p>';
+    $('e-sugg').hidden = false;
+  } catch (err) {
+    if (my !== tm.seq) return;
+    hideSugg();
+    if (err.message === 'not_configured' || err.message === 'unauthorized') tm.off = true;
+  }
+}
+$('e-title').addEventListener('input', () => {
+  clearTimeout(tm.timer);
+  if ($('e-cat').value !== 'watch' || tm.off) return hideSugg();
+  const q = $('e-title').value.trim();
+  if (q.length < 2) { tm.seq++; return hideSugg(); }
+  tm.timer = setTimeout(() => searchTmdb(q), 350);
+});
+$('e-title').addEventListener('keydown', e => { if (e.key === 'Escape' && !$('e-sugg').hidden) { e.preventDefault(); e.stopPropagation(); tm.seq++; hideSugg(); } });
+$('e-title').addEventListener('focusout', () => setTimeout(() => { if (!$('e-sugg').contains(document.activeElement) && document.activeElement !== $('e-title')) { tm.seq++; hideSugg(); } }, 250));
+$('e-sugg').addEventListener('click', async e => {
+  const b = e.target.closest('.sugg-i'); if (!b) return;
+  const r = tm.results[+b.dataset.i]; if (!r) return;
+  clearTimeout(tm.timer); tm.seq++; hideSugg();
+  $('e-title').value = r.title;
+  const base = { id: r.id, type: r.type, year: r.year, poster: r.poster };
+  state.tmdb = base; renderTmdb({ ...base, loading: true });
+  const editing = state.editing;
+  try {
+    const d = await tmdbCall({ action: 'details', type: r.type, id: r.id });
+    if (!$('d-edit').open || state.editing !== editing || state.tmdb !== base) return;
+    applyTmdb(d);
+  } catch { if (state.tmdb === base) { renderTmdb(base); toast('Details von TMDB konnten nicht geladen werden'); } }
+});
+function applyTmdb(d) {
+  const g = d.genre_ids || [];
+  const kind = g.includes(99) ? 'doku' : g.includes(16) && (d.country || []).includes('JP') ? 'anime' : d.type === 'tv' ? 'serie' : 'film';
+  document.querySelector(`input[name=wkind][value="${kind}"]`).checked = true;
+  const flat = (d.providers?.flatrate || []).map(p => platName(p.name)).filter((v, i, a) => v && a.indexOf(v) === i);
+  if (flat.length && !$('e-plat').value.trim()) $('e-plat').value = flat[0];
+  if (d.overview && !$('e-body').value.trim()) $('e-body').value = d.overview;
+  state.tmdb = { id: d.id, type: d.type, year: d.year, poster: d.poster, genres: (d.genres || []).slice(0, 3), vote: d.vote, runtime: d.runtime, seasons: d.seasons,
+    providers: flat.slice(0, 6), rent: !!(d.providers?.rent || d.providers?.buy), fetched: d.fetched };
+  renderTmdb(state.tmdb); syncDateField();
+}
+function renderTmdb(t) {
+  const box = $('e-tmdb');
+  box.hidden = !t || $('e-cat').value !== 'watch';
+  if (!t) { box.innerHTML = ''; return; }
+  const img = TMDB_IMG(t.poster, 'w154');
+  const facts = [t.type === 'tv' ? 'Serie' : 'Film', t.year, ...(t.genres || []), t.runtime ? (t.type === 'tv' ? `ca. ${t.runtime} Min. pro Folge` : `${t.runtime} Min.`) : '', t.seasons ? `${t.seasons} Staffel${t.seasons === 1 ? '' : 'n'}` : ''].filter(Boolean);
+  const where = t.loading ? '' : t.providers?.length ? 'Im Abo bei: ' + t.providers.join(', ') : t.rent ? 'Zum Leihen oder Kaufen' : t.fetched ? 'Gerade bei keinem Streamingdienst in Deutschland' : '';
+  box.innerHTML = `${img ? `<img src="${esc(img)}" alt="">` : ''}<div class="tmdb-info"><b>${t.loading ? 'Lade Infos von TMDB…' : 'Mit TMDB verknüpft'}</b><small>${esc(facts.join(' · '))}</small>${t.vote ? `<small>TMDB-Bewertung: ${esc(String(t.vote).replace('.', ','))} / 10</small>` : ''}${where ? `<small>${esc(where)}</small>` : ''}<small class="tmdb-note">${TMDB_NOTE}</small></div><button type="button" class="tmdb-x" id="e-tmdb-x" aria-label="Verknüpfung mit TMDB lösen" title="Verknüpfung lösen">✕</button>`;
+}
+$('e-tmdb').addEventListener('click', e => { if (e.target.closest('#e-tmdb-x')) { state.tmdb = null; renderTmdb(null); } });
+
 function syncDateField() {
   const v = $('e-cat').value, c = catOf(v), ev = v === 'event', w = v === 'watch';
   $('e-watch').hidden = !w;
+  $('e-tmdb').hidden = !(w && state.tmdb);
+  if (!w) hideSugg();
   $('e-prog-l').hidden = !(w && ['serie', 'anime'].includes(wKind()));
   $('e-date-l').hidden = !c.date;
   $('e-date-l').firstChild.textContent = c.dateLabel || 'Datum';
@@ -724,8 +802,8 @@ $('e-img').addEventListener('change', async e => {
 });
 $('e-img-rm').onclick = () => { state.imgNew = null; state.imgRemove = true; setImgPreview(''); };
 async function showImage(entry) {
-  await imgUrls([entry.image_path]).catch(() => {});
-  const u = imgUrl(entry.image_path); if (!u) return toast('Bild konnte nicht geladen werden');
+  if (entry.image_path) await imgUrls([entry.image_path]).catch(() => {});
+  const u = entry.image_path ? imgUrl(entry.image_path) : TMDB_IMG(entry.tmdb?.poster, 'w780'); if (!u) return toast('Bild konnte nicht geladen werden');
   $('img-full').src = u; $('img-full').alt = entry.title; $('img-cap').textContent = entry.title; $('d-img').showModal();
 }
 $('d-img').onclick = () => $('d-img').close();
@@ -752,6 +830,7 @@ function openEditor(entry) {
   document.querySelector(`input[name=wkind][value="${wk}"]`).checked = true;
   $('e-plat').value = entry?.watch_platform || ''; $('e-prog').value = entry?.watch_progress || '';
   state.rating = entry?.rating || 0; paintStars();
+  state.tmdb = entry?.tmdb || null; tm.off = false; tm.seq++; hideSugg(); renderTmdb(state.tmdb);
   if (entry?.image_path) imgUrls([entry.image_path]).then(() => { if (state.editing === entry && !state.imgNew && !state.imgRemove) setImgPreview(imgUrl(entry.image_path)); }).catch(() => {});
   syncDateField();
   $('d-edit').showModal();
@@ -779,7 +858,7 @@ $('f-edit').addEventListener('submit', async e => {
   const isEv = category === 'event', isW = category === 'watch';
   if (isEv && !row.due_date) return $('e-date').focus();
   Object.assign(row, { watch_kind: isW ? wKind() : null, watch_platform: isW && $('e-plat').value.trim() ? $('e-plat').value.trim().slice(0, 30) : null,
-    watch_progress: isW && ['serie', 'anime'].includes(wKind()) && $('e-prog').value.trim() ? $('e-prog').value.trim().slice(0, 20) : null, rating: isW && state.rating ? state.rating : null });
+    watch_progress: isW && ['serie', 'anime'].includes(wKind()) && $('e-prog').value.trim() ? $('e-prog').value.trim().slice(0, 20) : null, rating: isW && state.rating ? state.rating : null, tmdb: isW && state.tmdb ? state.tmdb : null });
   Object.assign(row, { event_type: isEv ? evType() : null, event_time: isEv && $('e-time').value ? $('e-time').value : null, repeat_yearly: isEv && $('e-yearly').checked });
   $('e-save').disabled = true;
   if ((isEv || isW) && state.imgNew) {
@@ -863,7 +942,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-21.9'; // must match the newest version in changelog.json
+const BUILD = '2026-12-21.10'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
@@ -1084,7 +1163,7 @@ for (const d of document.querySelectorAll('dialog')) {
   d.addEventListener('click', e => { if (downOut && e.target === d && outside(e)) requestClose(d); downOut = false; });
 }
 // Editor: ask before throwing away typed text
-const editSnap = () => [...$('f-edit').querySelectorAll('input,textarea,select')].map(el => el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.type === 'file' ? '' : el.value).join('\u0001') + (state.imgNew ? '|img' : '') + (state.imgRemove ? '|rm' : '') + '|r' + (state.rating || 0);
+const editSnap = () => [...$('f-edit').querySelectorAll('input,textarea,select')].map(el => el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.type === 'file' ? '' : el.value).join('\u0001') + (state.imgNew ? '|img' : '') + (state.imgRemove ? '|rm' : '') + '|r' + (state.rating || 0) + '|t' + (state.tmdb?.id || '');
 $('d-edit').addEventListener('cancel', async e => {
   if (editSnap() === state.editSnap) return;
   e.preventDefault();
