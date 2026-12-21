@@ -316,7 +316,7 @@ function itemHtml(e, today, dayKey) {
     ${isEv ? `<span class="ev-ico" aria-hidden="true">${esc(ev.t.icon)}</span>` : `<button class="check" type="button" aria-label="${e.done ? 'Als offen markieren' : 'Abhaken'}" aria-pressed="${e.done}"><span>${e.done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''}</span></button>`}
     <div class="body" role="button" tabindex="0" aria-label="Bearbeiten: ${esc(e.title)}">
       <div class="t">${esc(e.title)}</div>
-      ${e.body ? `<div class="d">${esc(e.body)}</div>` : ''}
+      ${e.body ? `<div class="d">${esc(e.body)}</div><button type="button" class="d-more" hidden>mehr anzeigen</button>` : ''}
       <div class="meta">
         ${isEv ? `<span class="pill cat ev">${esc(ev.t.label)}${ev.extra ? ` · ${esc(ev.extra)}` : ''}</span>${e.event_time ? `<span class="pill">${esc(e.event_time.slice(0, 5))} Uhr</span>` : ''}${e.repeat_yearly ? '<span class="pill">jährlich</span>' : ''}` : state.tab === 'cal' ? `<span class="pill cat">${esc(cat.label)}</span>` : ''}
         ${e.due_date && state.tab !== 'cal' ? `<span class="pill${late ? ' late' : ''}">${e.due_date === today ? 'Heute' : esc(fmtDate(e.due_date))}</span>` : ''}
@@ -354,6 +354,7 @@ function render() {
   const today = todayStr();
   $('list').innerHTML = rows.map(e => itemHtml(e, today)).join('');
   hydrateImages($('list'));
+  markLong($('list'));
   const none = rows.length === 0;
   $('empty').hidden = !none;
   if (none) $('empty').innerHTML = q ? `<b>Nichts gefunden</b>Keine Treffer für „${esc(state.q)}“.` : `<b>${cat.empty}</b>${cat.hint}<br>Tipp auf + für den ersten Eintrag.`;
@@ -409,6 +410,7 @@ function renderCal() {
   const [sy, sm, sd] = state.calDay.split('-').map(Number);
   $('cal-day-title').textContent = state.calDay === today ? 'Heute' : new Date(sy, sm - 1, sd).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   $('cal-list').innerHTML = sel.map(e => itemHtml(e, today, state.calDay)).join('');
+  markLong($('cal-list'));
   $('cal-empty').hidden = sel.length > 0;
   if (!sel.length) $('cal-empty').innerHTML = '<b>Nichts geplant</b>Mit „+ Ereignis“ trägst du einen Geburtstag, Termin oder Jahrestag ein.';
   // Upcoming
@@ -443,6 +445,12 @@ $('hide-done').addEventListener('change', e => { state.hideDone = e.target.check
 $('only-me').checked = state.onlyMe;
 $('only-me').addEventListener('change', e => { state.onlyMe = e.target.checked; store.set('onlyMe', state.onlyMe); render(); });
 
+// Lange Beschreibungen: nach 3 Zeilen abschneiden, "mehr anzeigen" klappt auf
+function markLong(root) {
+  for (const d of root.querySelectorAll('.d')) { const b = d.nextElementSibling; if (b?.classList.contains('d-more')) b.hidden = !d.classList.contains('open') && d.scrollHeight <= d.clientHeight + 2; }
+}
+let longT = 0;
+addEventListener('resize', () => { clearTimeout(longT); longT = setTimeout(() => { markLong($('list')); markLong($('cal-list')); }, 200); });
 function onListClick(e) {
   const li = e.target.closest('.swipe'); if (!li) return;
   if (swipe.justSwiped) { e.preventDefault(); return; }
@@ -452,6 +460,8 @@ function onListClick(e) {
   if (li.classList.contains('open')) { closeSwipe(); return; }
   if (e.target.closest('.more')) return openActions(entry);
   if (e.target.closest('.ev-thumb')) return showImage(entry);
+  const dm = e.target.closest('.d-more');
+  if (dm) { const d = dm.previousElementSibling, open = d.classList.toggle('open'); dm.textContent = open ? 'weniger anzeigen' : 'mehr anzeigen'; return; }
   if (e.target.closest('.check')) toggleDone(entry);
   else if (e.target.closest('.body')) openEditor(entry);
 }

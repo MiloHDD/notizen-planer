@@ -606,3 +606,8 @@ button.pet-chip{cursor:pointer;padding:4px 8px}
 
 .more-n{margin-left:auto;font-size:13px;font-weight:600;background:var(--soft);border-radius:999px;padding:1px 9px}
 #more-list .sheet-btn .ico{color:var(--c)}
+
+/* Lange Beschreibungen kürzen */
+.item .d{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+.item .d.open{display:block;-webkit-line-clamp:unset;line-clamp:none;overflow:visible}
+.d-more{font:inherit;font-size:14px;font-weight:600;color:var(--c,var(--accent));background:none;border:0;padding:4px 0 0;cursor:pointer;min-height:28px}
