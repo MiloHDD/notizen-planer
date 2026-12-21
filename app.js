@@ -863,7 +863,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-21.8'; // must match the newest version in changelog.json
+const BUILD = '2026-12-21.9'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
@@ -949,6 +949,128 @@ if (neu) document.addEventListener('np:ready', () => {
   else if (neu === 'event') { state.tab = 'cal'; render(); openEditor(null); }
   history.replaceState(null, '', location.pathname);
 }, { once: true });
+/* ---------- Push-Erinnerungen ---------- */
+const VAPID_KEY = 'BALhbZ9f3RjTFgpu65UBlp10P9UmN_vF5yge61o5yNgK32mXwVzXRK0c_GfGDzijfQpzSJyXQKHg3gAh4w_4fNM';
+const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+const push = { sub: null, on: false, busy: false };
+async function swReg() {
+  return (await navigator.serviceWorker.getRegistration()) || navigator.serviceWorker.register('sw.js');
+}
+(() => { const h = $('p-hour'); for (let i = 5; i <= 22; i++) h.add(new Option(`${i}:00 Uhr`, i)); })();
+function pushPrefs() {
+  const vals = id => [...$(id).querySelectorAll('input:checked')].map(i => i.value);
+  return { hour: Number($('p-hour').value), leads: vals('p-leads').map(Number), kinds: vals('p-kinds') };
+}
+function setPushPrefs(p) {
+  $('p-hour').value = String(p.hour ?? 9);
+  for (const i of $('p-leads').querySelectorAll('input')) i.checked = (p.leads ?? [1, 0]).includes(Number(i.value));
+  for (const i of $('p-kinds').querySelectorAll('input')) i.checked = (p.kinds ?? ['event', 'todo', 'other']).includes(i.value);
+}
+async function savePush() {
+  const j = push.sub.toJSON(), p = pushPrefs();
+  let tz = 'Europe/Berlin'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch {}
+  const { error } = await sb.rpc('np_push_register', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_tz: tz, p_hour: p.hour, p_leads: p.leads, p_kinds: p.kinds });
+  if (error) throw error;
+}
+function renderPush() {
+  const st = $('p-status'), on = $('p-on');
+  $('p-opts').hidden = !push.on; on.hidden = push.on; on.disabled = push.busy;
+  if (!pushOk) {
+    on.hidden = true;
+    st.textContent = isIOS && !standalone
+      ? 'Auf dem iPhone klappt das nur in der installierten App: In Safari auf Teilen → „Zum Home-Bildschirm“ tippen, die App dann vom Home-Bildschirm öffnen und hier einschalten.'
+      : 'Dieser Browser kann leider keine Push-Nachrichten empfangen.';
+  } else if (Notification.permission === 'denied') {
+    on.hidden = true;
+    st.textContent = 'Mitteilungen sind für diese App blockiert. Erlaube sie in den Einstellungen (Handy: Einstellungen → Mitteilungen → Planer), dann hier einschalten.';
+  } else if (push.on) {
+    st.textContent = 'An auf diesem Gerät. Änderungen werden sofort gespeichert.';
+  } else {
+    st.textContent = 'Das Handy meldet sich vor Geburtstagen, Terminen und fälligen To-dos, zum Beispiel einen Tag vorher. Gilt nur für dieses Gerät, jede/r schaltet es auf dem eigenen Handy ein.';
+  }
+}
+async function openPush() {
+  $('d-set').close();
+  push.on = false; push.sub = null; setPushPrefs({});
+  if (pushOk) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      push.sub = await reg?.pushManager.getSubscription() || null;
+      if (push.sub && Notification.permission === 'granted') {
+        const { data } = await sb.from('np_push_subs').select('hour,leads,kinds').eq('endpoint', push.sub.endpoint).maybeSingle();
+        if (data) { push.on = true; setPushPrefs(data); }
+      }
+    } catch {}
+  }
+  renderPush();
+  $('d-push').showModal();
+}
+$('st-push').onclick = openPush;
+$('p-close').onclick = () => $('d-push').close();
+$('p-on').onclick = async () => {
+  push.busy = true; renderPush();
+  try {
+    const perm = await Notification.requestPermission(); // muss direkt nach dem Tippen kommen (iPhone)
+    if (perm !== 'granted') { toast('Ohne Erlaubnis für Mitteilungen geht es leider nicht.'); return; }
+    const reg = await swReg();
+    let sub = await reg.pushManager.getSubscription();
+    const key = b64u(VAPID_KEY);
+    const old = sub?.options?.applicationServerKey;
+    if (sub && old && new Uint8Array(old).join() !== key.join()) { await sub.unsubscribe(); sub = null; }
+    push.sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await savePush();
+    push.on = true; toast('Erinnerungen sind an');
+  } catch (e) {
+    toast('Einschalten ging nicht' + (e?.message ? ': ' + e.message : ''));
+  } finally { push.busy = false; renderPush(); }
+};
+let pushSaveT = 0;
+for (const id of ['p-leads', 'p-kinds', 'p-hour']) $(id).addEventListener('change', () => {
+  clearTimeout(pushSaveT);
+  pushSaveT = setTimeout(async () => {
+    const p = pushPrefs();
+    if (!p.leads.length || !p.kinds.length) return toast(!p.leads.length ? 'Wähle mindestens einen Zeitpunkt.' : 'Wähle mindestens eine Art.');
+    try { await savePush(); toast('Gespeichert'); } catch (e) { toast(errText(e)); }
+  }, 400);
+});
+$('p-off').onclick = async () => {
+  if (!(await confirmBox('Erinnerungen auf diesem Gerät ausschalten?', 'Ausschalten'))) return;
+  const ep = push.sub?.endpoint;
+  try { await push.sub?.unsubscribe(); } catch {}
+  if (ep) await sb.from('np_push_subs').delete().eq('endpoint', ep);
+  push.on = false; push.sub = null; renderPush(); toast('Erinnerungen sind aus');
+};
+$('p-test').onclick = async () => {
+  $('p-test').disabled = true;
+  try {
+    const { data, error } = await sb.functions.invoke('np-push', { body: { action: 'test' } });
+    if (error || !data?.sent) throw error || new Error('nicht zugestellt');
+    toast('Test ist unterwegs. Kommt gleich an.');
+  } catch { toast('Test ging nicht raus. Schalte die Erinnerungen aus und wieder ein.'); }
+  finally { $('p-test').disabled = false; }
+};
+// Tippen auf eine Erinnerung: Eintrag öffnen
+function openFromLink(url) {
+  const q = new URL(url, location.href).searchParams;
+  const id = q.get('eintrag');
+  const e = id && state.entries.find(x => x.id === id);
+  if (e) {
+    state.tab = e.category === 'event' ? 'cal' : e.category;
+    if (e.category === 'event' && e.due_date) {
+      const day = nextOcc(e, todayStr()) || e.due_date;
+      state.calDay = day; state.calMonth = { y: +day.slice(0, 4), m: +day.slice(5, 7) - 1 };
+    }
+    render(); openEditor(e);
+  } else if (q.get('tab') === 'cal' || id) { state.tab = 'cal'; render(); }
+}
+if (/[?&](eintrag|tab)=/.test(location.search)) document.addEventListener('np:ready', () => {
+  openFromLink(location.href);
+  history.replaceState(null, '', location.pathname);
+}, { once: true });
+navigator.serviceWorker?.addEventListener('message', ev => {
+  if (ev.data?.type === 'open' && state.me) { for (const d of document.querySelectorAll('dialog[open]')) d.close(); openFromLink(ev.data.url); }
+});
 /* ---------- Dialogs: X top right, tap outside closes ---------- */
 function requestClose(d) { if (d.open && d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close(); }
 for (const d of document.querySelectorAll('dialog')) {

@@ -450,3 +450,10 @@ dialog #f-type{padding:0;margin-top:6px}
 /* six tabs in the phone bottom bar */
 @media (max-width:640px){.tab .short{font-size:10.5px}}
 @media (max-width:374px){.tab .short{font-size:9.5px;letter-spacing:-.2px}.tab .ico{width:20px;height:20px}}
+/* Push-Erinnerungen */
+#d-push .p-h{font-size:16px;margin:16px 0 8px}
+#d-push .p-on{margin:10px 0 4px}
+#d-push label:has(select){margin-top:14px}
+#d-push .p-note{margin-top:12px}
+.p-chips input:checked+span{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+.p-chips input:focus-visible+span{outline-color:var(--accent)}

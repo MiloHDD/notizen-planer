@@ -219,6 +219,7 @@
     <div class="code-row"><code id="st-code"></code><button class="btn" id="st-copy" type="button">Kopieren</button></div>
     <p class="muted small" id="st-members"></p>
     <label>Dein Name<input id="st-name" maxlength="40"></label>
+    <button class="link" id="st-push" type="button">🔔 Erinnerungen aufs Handy</button>
     <button class="link" id="st-types" type="button">Ereignis-Arten verwalten</button>
     <button class="link" id="st-news" type="button">Was ist neu?</button>
     <button class="btn admin-btn" id="st-admin" type="button" hidden>Admin-Bereich öffnen</button>
@@ -281,6 +282,33 @@
     <h3 class="types-h">Alle Arten</h3>
     <ul class="type-list" id="t-list"></ul>
     <div class="row"><span class="grow"></span><button class="btn" type="button" id="t-close">Fertig</button></div>
+  </div>
+</dialog>
+
+<dialog id="d-push">
+  <div class="set">
+    <h2>Erinnerungen</h2>
+    <p class="muted small" id="p-status"></p>
+    <button class="btn primary wide p-on" id="p-on" type="button">Erinnerungen einschalten</button>
+    <div id="p-opts" hidden>
+      <h3 class="p-h">Wann?</h3>
+      <div class="ev-types p-chips" id="p-leads">
+        <label><input type="checkbox" value="7"><span>1 Woche vorher</span></label>
+        <label><input type="checkbox" value="3"><span>3 Tage vorher</span></label>
+        <label><input type="checkbox" value="1"><span>1 Tag vorher</span></label>
+        <label><input type="checkbox" value="0"><span>Am Tag selbst</span></label>
+      </div>
+      <label>Um wie viel Uhr?<select id="p-hour"></select></label>
+      <h3 class="p-h">Wofür?</h3>
+      <div class="ev-types p-chips" id="p-kinds">
+        <label><input type="checkbox" value="event"><span>🎂 Geburtstage &amp; Termine</span></label>
+        <label><input type="checkbox" value="todo"><span>✅ To-dos</span></label>
+        <label><input type="checkbox" value="other"><span>📝 Andere Einträge mit Datum</span></label>
+      </div>
+      <p class="muted small p-note">Gilt nur für dieses Gerät. Erledigte To-dos und Einträge, die nur für den anderen sind, melden sich nicht.</p>
+      <div class="row"><button class="btn danger" id="p-off" type="button">Ausschalten</button><span class="grow"></span><button class="btn" id="p-test" type="button">Test senden</button></div>
+    </div>
+    <div class="row"><span class="grow"></span><button class="btn" type="button" id="p-close">Fertig</button></div>
   </div>
 </dialog>
 
