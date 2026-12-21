@@ -7,6 +7,7 @@ const CATS = [
   { id: 'notiz', label: 'Notizen', short: 'Notizen', neu: 'Neue Notiz', color: 'var(--notiz)', empty: 'Noch keine Notizen', hint: 'Alles, was ihr euch merken wollt.', date: true, dateLabel: 'Datum (optional)' },
   { id: 'date', label: 'Date-Ideen', short: 'Dates', neu: 'Neue Date-Idee', color: 'var(--date)', empty: 'Noch keine Date-Ideen', hint: 'Restaurant, Ausflug, Film … sammelt hier eure Ideen.', date: true, dateLabel: 'Wann (optional)' },
   { id: 'todo', label: 'To-dos', short: 'To-dos', neu: 'Neues To-do', color: 'var(--todo)', empty: 'Nichts zu tun', hint: 'Einkaufen, Geschenke, Erledigungen.', date: true, dateLabel: 'Fällig am (optional)' },
+  { id: 'watch', label: 'Watchlist', short: 'Watchlist', neu: 'Film oder Serie', color: 'var(--watch)', empty: 'Noch nichts auf der Watchlist', hint: 'Filme, Serien und Dokus, die ihr zusammen schauen wollt.', date: true, dateLabel: 'Wann schauen? (optional)' },
   { id: 'sonstiges', label: 'Sonstiges', short: 'Sonstiges', neu: 'Neuer Eintrag', color: 'var(--sonst)', empty: 'Noch nichts hier', hint: 'Für alles andere.', date: true, dateLabel: 'Datum (optional)' },
 ];
 const svg = d => `<svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
@@ -15,11 +16,12 @@ const ICONS = {
   date: svg('M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.1 4.3 2.5.7-1.4 2.2-2.5 4.3-2.5 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21Z'),
   todo: svg('M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm-8.6 14L6 12.6l1.4-1.4 3 3 6.2-6.2L18 9.4 10.4 17Z'),
   sonstiges: svg('M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z'),
+  watch: svg('M21 6h-7.6l3.3-3.3-.7-.7L12 5.3 8 1.3l-.7.7L10.6 6H3a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2Zm0 13H3V8h18v11ZM10 10v7l6-3.5-6-3.5Z'),
   cal: svg('M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V9h14v11ZM7 11h5v5H7v-5Z'),
 };
 const DEFAULTS = { title: 'Unser Planer', labels: Object.fromEntries(CATS.map(c => [c.id, c.label])), shorts: Object.fromEntries(CATS.map(c => [c.id, c.short])),
-  colors: { notiz: '#e2483d', date: '#c2367a', todo: '#2f7d6d', sonstiges: '#6b5bd6', accent: '#e2483d' } };
-const COLOR_VAR = { notiz: '--notiz', date: '--date', todo: '--todo', sonstiges: '--sonst', accent: '--accent' };
+  colors: { notiz: '#e2483d', date: '#c2367a', todo: '#2f7d6d', watch: '#0e8fa8', sonstiges: '#6b5bd6', accent: '#e2483d' } };
+const COLOR_VAR = { notiz: '--notiz', date: '--date', todo: '--todo', watch: '--watch', sonstiges: '--sonst', accent: '--accent' };
 function applySettings(st) {
   st = st || {};
   const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -48,6 +50,9 @@ function typeOf(k) {
   return c ? { label: c.label, icon: c.icon, yearly: c.yearly, ph: 'Was steht an?', custom: true } : EVENT_TYPES.sonstiges;
 }
 const evOf = e => typeOf(e.event_type);
+const WATCH_KINDS = { film: { label: 'Film', icon: '🎬' }, serie: { label: 'Serie', icon: '📺' }, doku: { label: 'Doku', icon: '🎞️' }, anime: { label: 'Anime', icon: '🍥' }, sonstiges: { label: 'Sonstiges', icon: '🍿' } };
+const kindOf = e => WATCH_KINDS[e.watch_kind] || WATCH_KINDS.film;
+const starsTxt = r => '★'.repeat(r) + '☆'.repeat(5 - r);
 const catOf = id => id === 'event' ? EVENT : CATS.find(c => c.id === id) || CATS[0];
 
 const $ = id => document.getElementById(id);
@@ -247,12 +252,12 @@ function evMeta(e, key) {
 }
 const imgAttr = p => { const u = imgUrl(p); return `data-img="${esc(p)}"${u ? ` style="background-image:url('${esc(u)}')"` : ''}`; };
 function itemHtml(e, today, dayKey) {
-  const cat = catOf(e.category), isEv = e.category === 'event';
+  const cat = catOf(e.category), isEv = e.category === 'event', isW = e.category === 'watch';
   const ev = isEv ? evMeta(e, dayKey || (e.due_date && nextOcc(e, today))) : null;
   const late = e.due_date && !e.done && e.due_date < today && e.category === 'todo';
   const edited = e.updated_at && new Date(e.updated_at) - new Date(e.created_at) > 60000;
   return `<li class="swipe" data-id="${esc(e.id)}">
-  ${isEv ? '' : `<div class="acts acts-l"><button type="button" class="act act-done" data-act="done" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg><span>${e.done ? 'Offen' : 'Erledigt'}</span></button></div>`}
+  ${isEv ? '' : `<div class="acts acts-l"><button type="button" class="act act-done" data-act="done" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg><span>${isW ? (e.done ? 'Ungesehen' : 'Gesehen') : e.done ? 'Offen' : 'Erledigt'}</span></button></div>`}
   <div class="acts acts-r"><button type="button" class="act act-pin" data-act="pin" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.1-.6L12 2 9.1 8.7 2 9.3l5.4 4.7-1.6 7z"/></svg><span>${e.pinned ? 'Normal' : 'Hervorheben'}</span></button><button type="button" class="act act-move" data-act="move" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 4h7l2 2h7v4H4V4Zm0 8h16v8H4v-8Zm9 1v2H8v2h5v2l3-3-3-3Z"/></svg><span>Verschieben</span></button><button type="button" class="act act-del" data-act="del" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Z"/></svg><span>Löschen</span></button></div>
   <div class="item${e.done ? ' done' : ''}${e.pinned ? ' pinned' : ''}${isEv ? ' event' : ''}" style="--c:${cat.color}">
     ${isEv ? `<span class="ev-ico" aria-hidden="true">${ev.t.icon}</span>` : `<button class="check" type="button" aria-label="${e.done ? 'Als offen markieren' : 'Abhaken'}" aria-pressed="${e.done}"><span>${e.done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''}</span></button>`}
@@ -262,11 +267,12 @@ function itemHtml(e, today, dayKey) {
       <div class="meta">
         ${isEv ? `<span class="pill cat ev">${esc(ev.t.label)}${ev.extra ? ` · ${esc(ev.extra)}` : ''}</span>${e.event_time ? `<span class="pill">${esc(e.event_time.slice(0, 5))} Uhr</span>` : ''}${e.repeat_yearly ? '<span class="pill">jährlich</span>' : ''}` : state.tab === 'cal' ? `<span class="pill cat">${esc(cat.label)}</span>` : ''}
         ${e.due_date && state.tab !== 'cal' ? `<span class="pill${late ? ' late' : ''}">${e.due_date === today ? 'Heute' : esc(fmtDate(e.due_date))}</span>` : ''}
+        ${isW ? `<span class="pill cat w">${kindOf(e).icon} ${esc(kindOf(e).label)}</span>${e.watch_platform ? `<span class="pill">${esc(e.watch_platform)}</span>` : ''}${e.watch_progress && !e.done ? `<span class="pill">${esc(e.watch_progress)}</span>` : ''}${e.rating ? `<span class="pill stars" aria-label="${e.rating} von 5 Sternen">${starsTxt(e.rating)}</span>` : ''}` : ''}
         ${forWhom(e)}
         <span>von ${esc(e.created_by_name || 'jemandem')} · ${esc(fmtWhen(e.created_at))}${edited ? ' · bearbeitet' : ''}</span>
       </div>
     </div>
-    ${e.image_path ? `<button type="button" class="ev-thumb" aria-label="Bild ansehen" ${imgAttr(e.image_path)}></button>` : ''}
+    ${e.image_path ? `<button type="button" class="ev-thumb${isW ? ' poster' : ''}" aria-label="Bild ansehen" ${imgAttr(e.image_path)}></button>` : ''}
     ${e.pinned ? '<span class="pin-badge" title="Hervorgehoben" aria-label="Hervorgehoben"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.1-.6L12 2 9.1 8.7 2 9.3l5.4 4.7-1.6 7z"/></svg></span>' : ''}
     <button class="more" type="button" aria-label="Aktionen für ${esc(e.title)}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg></button>
   </div>
@@ -281,11 +287,12 @@ function render() {
   $('list').hidden = isCal;
   if (isCal) { $('empty').hidden = true; return renderCal(); }
   const cat = catOf(state.tab);
+  $('hide-done').nextSibling.textContent = cat.id === 'watch' ? ' Gesehene ausblenden' : ' Erledigte ausblenden';
   const q = state.q.toLowerCase();
   let rows = state.entries.filter(e => e.category === cat.id);
   if (state.hideDone) rows = rows.filter(e => !e.done);
   if (state.onlyMe) rows = rows.filter(e => e.assigned_to === state.user.id);
-  if (q) rows = rows.filter(e => (e.title + ' ' + e.body).toLowerCase().includes(q));
+  if (q) rows = rows.filter(e => (e.title + ' ' + e.body + ' ' + (e.watch_platform || '')).toLowerCase().includes(q));
   rows.sort(byDue);
   const today = todayStr();
   $('list').innerHTML = rows.map(e => itemHtml(e, today)).join('');
@@ -300,7 +307,7 @@ const byDue = (a, b) => (a.done - b.done) || ((b.pinned ? 1 : 0) - (a.pinned ? 1
 const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 state.calMonth = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; })();
 state.calDay = todayStr();
-const CAT_ORDER = ['event', 'date', 'todo', 'notiz', 'sonstiges'];
+const CAT_ORDER = ['event', 'date', 'todo', 'watch', 'notiz', 'sonstiges'];
 // Yearly events (birthdays …) repeat on the same day every year from their first date on
 const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 function occIn(e, y) {
@@ -318,7 +325,7 @@ function nextOcc(e, from) {
 }
 const onDay = (e, key) => occIn(e, +key.slice(0, 4)) === key;
 const byTime = (a, b) => ((a.category === 'event' ? 0 : 1) - (b.category === 'event' ? 0 : 1)) || (a.event_time || '99').localeCompare(b.event_time || '99') || byDue(a, b);
-const calLabel = e => (e.category === 'event' ? evOf(e).icon + ' ' : '') + esc(e.title);
+const calLabel = e => (e.category === 'event' ? evOf(e).icon + ' ' : e.category === 'watch' ? kindOf(e).icon + ' ' : '') + esc(e.title);
 
 function renderCal() {
   const { y, m } = state.calMonth;
@@ -519,7 +526,7 @@ function openActions(entry) {
   state.acting = entry;
   $('a-title').textContent = entry.title;
   $('a-done').hidden = entry.category === 'event';
-  $('a-done').lastElementChild.textContent = entry.done ? 'Als offen markieren' : 'Als erledigt markieren';
+  $('a-done').lastElementChild.textContent = entry.category === 'watch' ? (entry.done ? 'Wieder auf die Liste' : 'Als gesehen markieren') : entry.done ? 'Als offen markieren' : 'Als erledigt markieren';
   $('a-pin').lastElementChild.textContent = entry.pinned ? 'Nicht mehr hervorheben' : 'Hervorheben (oben anheften)';
   $('d-actions').showModal();
 }
@@ -552,7 +559,9 @@ async function runAction(act, entry, li) {
     state.entries = state.entries.filter(x => x.id !== entry.id); render(); toast('Gelöscht'); return true;
   }
   if (act === 'done') {
-    ok = await confirmBox(entry.done ? `${t} wieder als offen markieren?` : `${t} als erledigt markieren?`, entry.done ? 'Als offen markieren' : 'Erledigt', false);
+    ok = entry.category === 'watch'
+      ? await confirmBox(entry.done ? `${t} wieder auf die Watchlist setzen?` : `${t} als gesehen markieren?`, entry.done ? 'Wieder auf die Liste' : 'Gesehen', false)
+      : await confirmBox(entry.done ? `${t} wieder als offen markieren?` : `${t} als erledigt markieren?`, entry.done ? 'Als offen markieren' : 'Erledigt', false);
     if (ok) patch = { done: !entry.done };
   } else if (act === 'pin') {
     ok = await confirmBox(entry.pinned ? `${t} nicht mehr hervorheben?` : `${t} hervorheben? Er steht dann oben und ist markiert.`, entry.pinned ? 'Nicht mehr hervorheben' : 'Hervorheben', false);
@@ -566,7 +575,7 @@ async function runAction(act, entry, li) {
   const { data, error } = await sb.from('np_entries').update(patch).eq('id', entry.id).select().single();
   if (error) return toast(errText(error));
   upsertLocal(data); render();
-  toast(act === 'move' ? `Verschoben nach ${catOf(patch.category).label}` : act === 'pin' ? (patch.pinned ? 'Hervorgehoben' : 'Nicht mehr hervorgehoben') : (patch.done ? 'Erledigt' : 'Wieder offen'));
+  toast(act === 'move' ? `Verschoben nach ${catOf(patch.category).label}` : act === 'pin' ? (patch.pinned ? 'Hervorgehoben' : 'Nicht mehr hervorgehoben') : (entry.category === 'watch' ? (patch.done ? 'Gesehen' : 'Wieder auf der Watchlist') : patch.done ? 'Erledigt' : 'Wieder offen'));
 }
 function onListKey(e) {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('body')) { e.preventDefault(); e.target.click(); }
@@ -584,13 +593,23 @@ async function toggleDone(entry) {
 /* ---------- Editor ---------- */
 applySettings({});
 const evType = () => document.querySelector('input[name=evtype]:checked')?.value || 'termin';
+const wKind = () => document.querySelector('input[name=wkind]:checked')?.value || 'film';
+$('e-wk').innerHTML = Object.entries(WATCH_KINDS).map(([k, t]) => `<label><input type="radio" name="wkind" value="${k}"><span>${t.icon} ${t.label}</span></label>`).join('');
+$('e-stars').innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" data-r="${n}" aria-label="${n} von 5 Sternen">★</button>`).join('');
+function paintStars() { for (const b of $('e-stars').children) b.classList.toggle('on', +b.dataset.r <= (state.rating || 0)); $('e-stars').dataset.r = state.rating || 0; }
+$('e-stars').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; state.rating = state.rating === +b.dataset.r ? 0 : +b.dataset.r; paintStars(); });
+$('e-wk').addEventListener('change', () => syncDateField());
 function syncDateField() {
-  const v = $('e-cat').value, c = catOf(v), ev = v === 'event';
+  const v = $('e-cat').value, c = catOf(v), ev = v === 'event', w = v === 'watch';
+  $('e-watch').hidden = !w;
+  $('e-prog-l').hidden = !(w && ['serie', 'anime'].includes(wKind()));
   $('e-date-l').hidden = !c.date;
   $('e-date-l').firstChild.textContent = c.dateLabel || 'Datum';
   $('e-date').required = ev;
-  for (const id of ['e-ev-l', 'e-ev2', 'e-img-l']) $(id).hidden = !ev;
-  $('e-title').placeholder = ev ? typeOf(evType()).ph : '';
+  for (const id of ['e-ev-l', 'e-ev2']) $(id).hidden = !ev;
+  $('e-img-l').hidden = !(ev || w);
+  $('e-img-l').firstElementChild.textContent = w ? 'Poster / Bild (optional)' : 'Bild (optional)';
+  $('e-title').placeholder = ev ? typeOf(evType()).ph : w ? 'z. B. Dune oder Stranger Things' : '';
   $('e-age-hint').hidden = !(ev && ['geburtstag', 'jahrestag'].includes(evType()));
 }
 $('e-cat').addEventListener('change', syncDateField);
@@ -729,6 +748,10 @@ function openEditor(entry) {
   $('e-yearly').checked = entry?.category === 'event' ? !!entry.repeat_yearly : typeOf(et).yearly;
   state.yearlyTouched = entry?.category === 'event';
   state.imgNew = null; state.imgRemove = false; setImgPreview('');
+  const wk = entry?.watch_kind || 'film';
+  document.querySelector(`input[name=wkind][value="${wk}"]`).checked = true;
+  $('e-plat').value = entry?.watch_platform || ''; $('e-prog').value = entry?.watch_progress || '';
+  state.rating = entry?.rating || 0; paintStars();
   if (entry?.image_path) imgUrls([entry.image_path]).then(() => { if (state.editing === entry && !state.imgNew && !state.imgRemove) setImgPreview(imgUrl(entry.image_path)); }).catch(() => {});
   syncDateField();
   $('d-edit').showModal();
@@ -753,18 +776,20 @@ $('f-edit').addEventListener('submit', async e => {
   if (!title) return $('e-title').focus();
   const category = $('e-cat').value;
   const row = { category, title, body: $('e-body').value.trim(), due_date: catOf(category).date && $('e-date').value ? $('e-date').value : null, assigned_to: $('e-who').value || null };
-  const isEv = category === 'event';
+  const isEv = category === 'event', isW = category === 'watch';
   if (isEv && !row.due_date) return $('e-date').focus();
+  Object.assign(row, { watch_kind: isW ? wKind() : null, watch_platform: isW && $('e-plat').value.trim() ? $('e-plat').value.trim().slice(0, 30) : null,
+    watch_progress: isW && ['serie', 'anime'].includes(wKind()) && $('e-prog').value.trim() ? $('e-prog').value.trim().slice(0, 20) : null, rating: isW && state.rating ? state.rating : null });
   Object.assign(row, { event_type: isEv ? evType() : null, event_time: isEv && $('e-time').value ? $('e-time').value : null, repeat_yearly: isEv && $('e-yearly').checked });
   $('e-save').disabled = true;
-  if (isEv && state.imgNew) {
+  if ((isEv || isW) && state.imgNew) {
     $('e-save').textContent = 'Lädt Bild…';
     const path = `${state.me.space_id}/${crypto.randomUUID()}.jpg`;
     const up = await sb.storage.from(IMG_BUCKET).upload(path, state.imgNew, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
     $('e-save').textContent = 'Speichern';
     if (up.error) { $('e-save').disabled = false; return toast('Bild-Upload fehlgeschlagen: ' + errText(up.error)); }
     row.image_path = path;
-  } else if (isEv && state.imgRemove) row.image_path = null;
+  } else if ((isEv || isW) && state.imgRemove) row.image_path = null;
   let res;
   if (state.editing) res = await sb.from('np_entries').update(row).eq('id', state.editing.id).select().single();
   else res = await sb.from('np_entries').insert({ ...row, space_id: state.me.space_id }).select().single();
@@ -838,7 +863,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-21.6'; // must match the newest version in changelog.json
+const BUILD = '2026-12-21.7'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
@@ -937,7 +962,7 @@ for (const d of document.querySelectorAll('dialog')) {
   d.addEventListener('click', e => { if (downOut && e.target === d && outside(e)) requestClose(d); downOut = false; });
 }
 // Editor: ask before throwing away typed text
-const editSnap = () => [...$('f-edit').querySelectorAll('input,textarea,select')].map(el => el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.type === 'file' ? '' : el.value).join('\u0001') + (state.imgNew ? '|img' : '') + (state.imgRemove ? '|rm' : '');
+const editSnap = () => [...$('f-edit').querySelectorAll('input,textarea,select')].map(el => el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.type === 'file' ? '' : el.value).join('\u0001') + (state.imgNew ? '|img' : '') + (state.imgRemove ? '|rm' : '') + '|r' + (state.rating || 0);
 $('d-edit').addEventListener('cancel', async e => {
   if (editSnap() === state.editSnap) return;
   e.preventDefault();

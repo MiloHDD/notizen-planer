@@ -435,3 +435,18 @@ dialog #f-type{padding:0;margin-top:6px}
 @media (min-width:4400px){html{zoom:2.25}}
 @media (min-width:1700px){.grid .day{height:112px}}
 @media (max-width:640px){.ad-nav{flex-wrap:wrap;overflow:visible}}
+
+/* ---------- Watchlist ---------- */
+:root{--watch:#0e8fa8}
+.pill.cat.w{border-color:var(--watch);background:color-mix(in srgb,var(--watch) 12%,transparent)}
+.pill.stars{background:transparent;color:#d99a16;letter-spacing:1px;padding:1px 4px;font-size:13px}
+.ev-thumb.poster{width:52px;height:78px;border-radius:8px}
+@media (max-width:640px){.ev-thumb.poster{width:44px;height:66px}}
+.stars-pick{display:flex;gap:4px}
+.stars-pick button{width:44px;height:44px;border:0;background:none;font-size:30px;line-height:1;color:color-mix(in srgb,var(--muted) 45%,transparent);cursor:pointer;padding:0;transition:transform .12s ease,color .12s ease}
+.stars-pick button.on{color:#f2b51f}
+.stars-pick button:active{transform:scale(.88)}
+#e-watch{margin-bottom:0}
+/* six tabs in the phone bottom bar */
+@media (max-width:640px){.tab .short{font-size:10.5px}}
+@media (max-width:374px){.tab .short{font-size:9.5px;letter-spacing:-.2px}.tab .ico{width:20px;height:20px}}

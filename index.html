@@ -83,7 +83,7 @@
       </div>
       <div class="wd" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
       <div class="grid" id="cal-grid"></div>
-      <div class="legend"><span style="--c:var(--event)">Ereignisse</span><span style="--c:var(--date)">Dates</span><span style="--c:var(--todo)">To-dos</span><span style="--c:var(--notiz)">Notizen</span><span style="--c:var(--sonst)">Sonstiges</span></div>
+      <div class="legend"><span style="--c:var(--event)">Ereignisse</span><span style="--c:var(--date)">Dates</span><span style="--c:var(--todo)">To-dos</span><span style="--c:var(--notiz)">Notizen</span><span style="--c:var(--watch)">Watchlist</span><span style="--c:var(--sonst)">Sonstiges</span></div>
       </div>
       <div class="cal-side">
         <div class="day-head"><h3 class="day-title" id="cal-day-title"></h3><button class="btn small-btn ev-add" id="cal-add" type="button">+ Ereignis</button></div>
@@ -178,6 +178,13 @@
     </label>
     <div id="e-ev-l" class="ev-field" hidden><span class="lbl">Art</span><div class="ev-types" id="e-ev-types" role="radiogroup" aria-label="Art des Ereignisses"></div></div>
     <label>Titel<input id="e-title" maxlength="200" required autocapitalize="sentences" enterkeyhint="next" autocomplete="off"></label>
+    <div id="e-watch" hidden>
+      <div class="ev-field"><span class="lbl">Was ist es?</span><div class="ev-types" id="e-wk" role="radiogroup" aria-label="Art"></div></div>
+      <label>Wo schauen? (optional)<input id="e-plat" maxlength="30" list="plat-list" placeholder="z. B. Netflix, Kino" autocomplete="off"></label>
+      <datalist id="plat-list"><option value="Netflix"><option value="Prime Video"><option value="Disney+"><option value="Apple TV+"><option value="WOW"><option value="Paramount+"><option value="Joyn"><option value="RTL+"><option value="ARD/ZDF Mediathek"><option value="YouTube"><option value="Crunchyroll"><option value="Kino"><option value="DVD / Blu-ray"></datalist>
+      <label id="e-prog-l" hidden>Wo seid ihr gerade? (optional)<input id="e-prog" maxlength="20" placeholder="z. B. Staffel 2, Folge 5" autocomplete="off"></label>
+      <div class="ev-field"><span class="lbl">Bewertung (optional)</span><div class="stars-pick" id="e-stars" aria-label="Bewertung"></div></div>
+    </div>
     <label>Details<textarea id="e-body" rows="4" maxlength="5000" placeholder="Optional" autocapitalize="sentences"></textarea></label>
     <label id="e-date-l">Datum<input id="e-date" type="date"></label>
     <div id="e-ev2" hidden>
