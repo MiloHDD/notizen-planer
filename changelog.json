@@ -1,5 +1,15 @@
 [
   {
+    "version": "2026-12-21.13",
+    "date": "2026-12-21",
+    "title": "Aufgeräumte Leiste und kürzere Karten",
+    "items": [
+      "Auf dem Handy hat die Leiste unten nur noch Listen und Kalender, die Listen stehen als Knöpfe oben",
+      "Lange Beschreibungen werden nach 3 Zeilen gekürzt, „mehr anzeigen“ klappt sie auf",
+      "Gilt für Watchlist, Notizen und alle anderen Karten"
+    ]
+  },
+  {
     "version": "2026-12-21.12",
     "date": "2026-12-21",
     "title": "Darstellung nach deinem Geschmack",

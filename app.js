@@ -224,10 +224,29 @@ function renderTabs() {
     const n = state.entries.filter(e => e.category === c.id && !e.done).length;
     return `<button class="tab" role="tab" type="button" data-cat="${c.id}" style="--c:${c.color}" aria-selected="${c.id === state.tab}">${ICONS[c.id]}<span class="lbl">${esc(c.label)}</span><span class="short">${esc(c.short)}</span>${n ? `<span class="n">${n}</span>` : ''}</button>`;
   }).join('') + `<button class="tab" role="tab" type="button" data-cat="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span class="lbl">Kalender</span><span class="short">Kalender</span>${evToday ? `<span class="n">${evToday}</span>` : ''}</button>`;
+  renderBnav();
 }
+// Leiste unten auf dem Handy: Listen · Kalender (die Listen selbst stehen oben als Knöpfe)
+const LIST_ICO = svg('M4 5h2v2H4V5Zm4 0h12v2H8V5ZM4 11h2v2H4v-2Zm4 0h12v2H8v-2Zm-4 6h2v2H4v-2Zm4 0h12v2H8v-2Z');
+function renderBnav() {
+  const b = $('bnav'); if (!b || !state.me) return;
+  const todos = state.entries.filter(e => e.category === 'todo' && !e.done).length;
+  const evToday = state.entries.filter(e => e.category === 'event' && e.due_date && onDay(e, todayStr())).length;
+  const badge = n => n ? `<span class="n">${n}</span>` : '';
+  b.innerHTML = `<button type="button" data-go="list" aria-selected="${CATS.some(c => c.id === state.tab)}">${LIST_ICO}<span>Listen</span>${badge(todos)}</button>`
+    + `<button type="button" data-go="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span>Kalender</span>${badge(evToday)}</button>`;
+}
+$('bnav').addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'); if (!b) return;
+  const last = store.get('lastList', 'notiz');
+  state.tab = b.dataset.go === 'list' ? (CATS.some(c => c.id === last) ? last : 'notiz') : b.dataset.go;
+  store.set('tab', state.tab); render(); window.scrollTo({ top: 0 });
+});
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('.tab'); if (!b) return;
-  state.tab = b.dataset.cat; store.set('tab', state.tab); render();
+  state.tab = b.dataset.cat; store.set('tab', state.tab);
+  if (CATS.some(c => c.id === state.tab)) store.set('lastList', state.tab);
+  render();
   b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 });
 
@@ -263,7 +282,7 @@ function itemHtml(e, today, dayKey) {
     ${isEv ? `<span class="ev-ico" aria-hidden="true">${esc(ev.t.icon)}</span>` : `<button class="check" type="button" aria-label="${e.done ? 'Als offen markieren' : 'Abhaken'}" aria-pressed="${e.done}"><span>${e.done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''}</span></button>`}
     <div class="body" role="button" tabindex="0" aria-label="Bearbeiten: ${esc(e.title)}">
       <div class="t">${esc(e.title)}</div>
-      ${e.body ? `<div class="d">${esc(e.body)}</div>` : ''}
+      ${e.body ? `<div class="d">${esc(e.body)}</div><button type="button" class="d-more" hidden>mehr anzeigen</button>` : ''}
       <div class="meta">
         ${isEv ? `<span class="pill cat ev">${esc(ev.t.label)}${ev.extra ? ` · ${esc(ev.extra)}` : ''}</span>${e.event_time ? `<span class="pill">${esc(e.event_time.slice(0, 5))} Uhr</span>` : ''}${e.repeat_yearly ? '<span class="pill">jährlich</span>' : ''}` : state.tab === 'cal' ? `<span class="pill cat">${esc(cat.label)}</span>` : ''}
         ${e.due_date && state.tab !== 'cal' ? `<span class="pill${late ? ' late' : ''}">${e.due_date === today ? 'Heute' : esc(fmtDate(e.due_date))}</span>` : ''}
@@ -285,7 +304,9 @@ function render() {
   $('cal').hidden = !isCal;
   $('tools').hidden = isCal;
   $('list').hidden = isCal;
+  document.body.classList.toggle('on-cal', isCal);
   if (isCal) { $('empty').hidden = true; return renderCal(); }
+  store.set('lastList', state.tab);
   const cat = catOf(state.tab);
   $('hide-done').nextSibling.textContent = cat.id === 'watch' ? ' Gesehene ausblenden' : ' Erledigte ausblenden';
   const q = state.q.toLowerCase();
@@ -297,6 +318,7 @@ function render() {
   const today = todayStr();
   $('list').innerHTML = rows.map(e => itemHtml(e, today)).join('');
   hydrateImages($('list'));
+  markLong($('list'));
   const none = rows.length === 0;
   $('empty').hidden = !none;
   if (none) $('empty').innerHTML = q ? `<b>Nichts gefunden</b>Keine Treffer für „${esc(state.q)}“.` : `<b>${cat.empty}</b>${cat.hint}<br>Tipp auf + für den ersten Eintrag.`;
@@ -352,6 +374,7 @@ function renderCal() {
   const [sy, sm, sd] = state.calDay.split('-').map(Number);
   $('cal-day-title').textContent = state.calDay === today ? 'Heute' : new Date(sy, sm - 1, sd).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   $('cal-list').innerHTML = sel.map(e => itemHtml(e, today, state.calDay)).join('');
+  markLong($('cal-list'));
   $('cal-empty').hidden = sel.length > 0;
   if (!sel.length) $('cal-empty').innerHTML = '<b>Nichts geplant</b>Mit „+ Ereignis“ trägst du einen Geburtstag, Termin oder Jahrestag ein.';
   // Upcoming
@@ -386,6 +409,12 @@ $('hide-done').addEventListener('change', e => { state.hideDone = e.target.check
 $('only-me').checked = state.onlyMe;
 $('only-me').addEventListener('change', e => { state.onlyMe = e.target.checked; store.set('onlyMe', state.onlyMe); render(); });
 
+// Lange Beschreibungen: nach 3 Zeilen abschneiden, "mehr anzeigen" klappt auf
+function markLong(root) {
+  for (const d of root.querySelectorAll('.d')) { const b = d.nextElementSibling; if (b?.classList.contains('d-more')) b.hidden = !d.classList.contains('open') && d.scrollHeight <= d.clientHeight + 2; }
+}
+let longT = 0;
+addEventListener('resize', () => { clearTimeout(longT); longT = setTimeout(() => { markLong($('list')); markLong($('cal-list')); }, 200); });
 function onListClick(e) {
   const li = e.target.closest('.swipe'); if (!li) return;
   if (swipe.justSwiped) { e.preventDefault(); return; }
@@ -395,6 +424,8 @@ function onListClick(e) {
   if (li.classList.contains('open')) { closeSwipe(); return; }
   if (e.target.closest('.more')) return openActions(entry);
   if (e.target.closest('.ev-thumb')) return showImage(entry);
+  const dm = e.target.closest('.d-more');
+  if (dm) { const d = dm.previousElementSibling, open = d.classList.toggle('open'); dm.textContent = open ? 'weniger anzeigen' : 'mehr anzeigen'; return; }
   if (e.target.closest('.check')) toggleDone(entry);
   else if (e.target.closest('.body')) openEditor(entry);
 }
@@ -974,7 +1005,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-21.12'; // must match the newest version in changelog.json
+const BUILD = '2026-12-21.13'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
