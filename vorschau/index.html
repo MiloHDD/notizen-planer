@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://msbdquvnucydyktlonks.supabase.co https://image.tmdb.org; connect-src 'self' https://msbdquvnucydyktlonks.supabase.co wss://msbdquvnucydyktlonks.supabase.co https://api.github.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Unser Planer</title>
+<meta name="description" content="Gemeinsame Notizen, Date-Ideen und To-dos für zwei.">
+<meta name="theme-color" content="#fff6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1416" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Planer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Login -->
+<section id="v-auth" class="screen center" hidden>
+  <div class="card auth">
+    <div class="logo"><img src="icon.svg" alt="" width="64" height="64"></div>
+    <h1>Unser Planer</h1>
+    <p class="muted">Notizen, Date-Ideen und To-dos, nur für euch zwei.</p>
+    <form id="f-auth">
+      <label>E-Mail<input id="a-email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+      <label>Passwort<input id="a-pass" type="password" autocomplete="current-password" minlength="6" required></label>
+      <button class="btn primary" id="a-submit" type="submit">Einloggen</button>
+      <p class="msg" id="a-msg" role="status"></p>
+    </form>
+    <button class="link" id="a-toggle" type="button">Noch kein Konto? Registrieren</button>
+  </div>
+</section>
+
+<!-- Setup: create or join -->
+<section id="v-setup" class="screen center" hidden>
+  <div class="card auth">
+    <h1>Fast geschafft</h1>
+    <p class="muted">Wie sollen wir dich nennen? Dann legt einer von euch den gemeinsamen Bereich an, und der andere tritt mit dem Code bei.</p>
+    <label>Dein Name<input id="s-name" maxlength="40" autocomplete="given-name" placeholder="z. B. Milo"></label>
+    <button class="btn primary" id="s-create" type="button">Neuen gemeinsamen Bereich anlegen</button>
+    <div class="or">oder</div>
+    <label>Einladungscode<input id="s-code" maxlength="8" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="z. B. 4F7A2C9B"></label>
+    <button class="btn" id="s-join" type="button">Mit Code beitreten</button>
+    <p class="msg" id="s-msg" role="status"></p>
+    <button class="link" id="s-logout" type="button">Abmelden</button>
+  </div>
+</section>
+
+<!-- Main -->
+<section id="v-main" class="screen" hidden>
+  <div class="install" id="install" hidden>
+    <img src="icon.svg" alt="" width="40" height="40">
+    <div class="install-txt"><b>Als App installieren</b><span id="install-hint"></span></div>
+    <button class="btn primary" id="install-go" type="button" hidden>Installieren</button>
+    <button class="icon-btn" id="install-x" type="button" aria-label="Hinweis schließen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button>
+  </div>
+  <header class="top">
+    <div class="top-in">
+      <div class="brand"><img src="icon.svg" alt="" width="34" height="34"><div><h1 class="app-title">Unser Planer</h1><p class="muted small" id="who"></p></div></div>
+      <span class="preview-badge">Testversion</span>
+      <button class="btn primary add-top" id="b-add2" type="button">+ Neuer Eintrag</button>
+      <button class="pet-buddy" id="pet-buddy" type="button" aria-label="Haustier öffnen" hidden></button>
+      <button class="icon-btn" id="b-settings" type="button" aria-label="Einstellungen">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.8 1.7 1L11 21h4l.3-2.5c.6-.2 1.2-.6 1.7-1l2.4 1 2-3.4-2-1.6Z"/></svg>
+      </button>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist"></nav>
+  </header>
+
+  <main class="wrap">
+    <section id="cal" class="cal" hidden>
+      <div class="cal-main">
+      <div class="cal-head">
+        <button class="icon-btn" id="cal-prev" type="button" aria-label="Vorheriger Monat"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4-4.6-4.6z"/></svg></button>
+        <h2 id="cal-title"></h2>
+        <button class="icon-btn" id="cal-next-m" type="button" aria-label="Nächster Monat"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg></button>
+        <button class="btn small-btn" id="cal-today" type="button">Heute</button>
+      </div>
+      <div class="wd" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
+      <div class="grid" id="cal-grid"></div>
+      <div class="legend"><span style="--c:var(--event)">Ereignisse</span><span style="--c:var(--date)">Dates</span><span style="--c:var(--todo)">To-dos</span><span style="--c:var(--notiz)">Notizen</span><span style="--c:var(--watch)">Watchlist</span><span style="--c:var(--sonst)">Sonstiges</span></div>
+      </div>
+      <div class="cal-side">
+        <div class="day-head"><h3 class="day-title" id="cal-day-title"></h3><button class="btn small-btn ev-add" id="cal-add" type="button">+ Ereignis</button></div>
+        <ul id="cal-list" class="list"></ul>
+        <div id="cal-empty" class="empty small-empty" hidden></div>
+        <div class="cal-next" id="cal-next"></div>
+      </div>
+    </section>
+    <section id="pet" class="pet" hidden>
+      <div class="pet-room room-nacht" id="pet-room">
+        <div class="pet-head">
+          <div><h2 id="pet-name">Euer Ei</h2><p class="pet-sub" id="pet-stage-lbl"></p></div>
+          <button class="pet-chip" id="pet-name-btn" type="button" aria-label="Namen ändern">✏️</button>
+          <span class="grow"></span>
+          <span class="pet-chip" title="Münzen">🪙 <b id="pet-coins">0</b></span>
+          <span class="pet-chip" id="pet-streak-w">🔥 <b id="pet-streak">0</b></span>
+        </div>
+        <div class="pet-say-wrap"><div class="pet-say" id="pet-say" aria-live="polite"></div></div>
+        <button class="pet-cat" id="pet-cat" type="button" aria-label="Streicheln"></button>
+        <div class="pet-zzz" id="pet-zzz" hidden aria-hidden="true"><span>z</span><span>z</span><span>Z</span></div>
+        <div class="pet-bowl" id="pet-bowl" hidden aria-hidden="true">🥣</div>
+        <div class="pet-fx" id="pet-fx" aria-hidden="true"></div>
+        <div class="pet-floor"></div>
+      </div>
+      <div class="pet-actions">
+        <button class="btn primary" id="pet-feed" type="button">🍽️ Füttern</button>
+        <button class="btn" id="pet-pat" type="button">🤚 Streicheln</button>
+        <button class="btn" id="pet-shop-btn" type="button">🛍️ Shop</button>
+        <button class="btn" id="pet-msg-btn" type="button">💌 Botschaft</button>
+      </div>
+      <div class="pet-msg" id="pet-msg" hidden></div>
+      <div class="pet-stats" id="pet-stats"></div>
+      <div class="pet-log-head"><h3>Tagebuch</h3><button class="link" id="pet-help-btn" type="button">Wie funktioniert das?</button></div>
+      <ul class="pet-log" id="pet-log"></ul>
+    </section>
+    <div class="tools" id="tools">
+      <input id="q" type="search" placeholder="Suchen…" aria-label="Suchen" enterkeyhint="search" autocomplete="off">
+      <label class="chk"><input id="hide-done" type="checkbox"> Erledigte ausblenden</label>
+      <label class="chk"><input id="only-me" type="checkbox"> Nur für mich</label>
+    </div>
+    <ul id="list" class="list"></ul>
+    <div id="empty" class="empty" hidden></div>
+  </main>
+
+  <button class="fab" id="b-add" type="button" aria-label="Neuer Eintrag">
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
+  </button>
+</section>
+
+<!-- Admin -->
+<section id="v-admin" class="screen" hidden>
+  <header class="top">
+    <div class="top-in">
+      <button class="icon-btn" id="ad-back" type="button" aria-label="Zurück"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+      <div class="brand"><div><h1>Admin-Bereich</h1><p class="muted small">Nur für dich sichtbar</p></div></div>
+    </div>
+    <nav class="ad-nav" id="ad-nav">
+      <a href="#ad-general">Allgemein</a><a href="#ad-members">Mitglieder</a><a href="#ad-backups">Backups</a><a href="#ad-versions">Website-Versionen</a>
+    </nav>
+  </header>
+  <main class="wrap admin">
+    <section class="panel" id="ad-general">
+      <h2>Allgemein</h2>
+      <label>Name der App<input id="ad-title" maxlength="40" placeholder="Unser Planer"></label>
+      <div class="ad-cats" id="ad-cats"></div>
+      <label class="color-row">Hauptfarbe (Knöpfe)<input type="color" id="ad-col-accent"></label>
+      <div class="row"><button class="btn" id="ad-reset" type="button">Standard wiederherstellen</button><span class="grow"></span><button class="btn primary" id="ad-save" type="button">Speichern</button></div>
+      <p class="muted small">Änderungen gelten für euch beide.</p>
+    </section>
+
+    <section class="panel" id="ad-members">
+      <h2>Mitglieder</h2>
+      <ul class="ad-list" id="ad-member-list"></ul>
+      <h3>Einladungscode</h3>
+      <div class="code-row"><code id="ad-code"></code><button class="btn" id="ad-newcode" type="button">Neuer Code</button></div>
+      <p class="muted small">Ein neuer Code macht den alten ungültig. Wer schon drin ist, bleibt drin.</p>
+      <h3>Registrierung</h3>
+      <p class="muted" id="ad-reg-status"></p>
+      <ul class="ad-list" id="ad-allow-list"></ul>
+      <div class="inline-form"><input id="ad-allow-email" type="email" placeholder="E-Mail freischalten" aria-label="E-Mail freischalten"><button class="btn" id="ad-allow-add" type="button">Freischalten</button></div>
+    </section>
+
+    <section class="panel" id="ad-backups">
+      <h2>Backups</h2>
+      <p class="muted">Einmal am Tag wird automatisch ein Backup gespeichert (die letzten 14 bleiben). Vor jeder Wiederherstellung sichere ich den aktuellen Stand zusätzlich.</p>
+      <div class="btn-wrap">
+        <button class="btn primary" id="ad-bk-create" type="button">Backup jetzt erstellen</button>
+        <button class="btn" id="ad-bk-download" type="button">Aktuellen Stand herunterladen</button>
+        <label class="btn file-btn">Backup-Datei hochladen<input type="file" id="ad-bk-file" accept=".json,application/json"></label>
+      </div>
+      <ul class="ad-list" id="ad-bk-list"></ul>
+    </section>
+
+    <section class="panel" id="ad-versions">
+      <h2>Website-Versionen</h2>
+      <p class="muted">Jedes Update der Webseite ist eine eigene Version. Wenn eines schiefgeht, schreib mir einfach: <b>„Setz die App auf die Version vom … zurück“</b>. Eure Einträge sind davon nicht betroffen.</p>
+      <p class="small muted" id="ad-app-version"></p>
+      <ul class="ad-list" id="ad-ver-list"></ul>
+    </section>
+  </main>
+</section>
+
+<dialog id="d-restore">
+  <div class="set">
+    <h2>Backup wiederherstellen</h2>
+    <p class="muted" id="r-info"></p>
+    <label class="radio"><input type="radio" name="r-mode" value="replace" checked> <span><b>Ersetzen</b><br><small class="muted">Alle aktuellen Einträge werden durch das Backup ersetzt.</small></span></label>
+    <label class="radio"><input type="radio" name="r-mode" value="merge"> <span><b>Ergänzen</b><br><small class="muted">Fehlende Einträge kommen dazu, vorhandene werden auf den Stand im Backup gesetzt.</small></span></label>
+    <div class="row"><span class="grow"></span><button class="btn" id="r-no" type="button">Abbrechen</button><button class="btn primary" id="r-yes" type="button">Wiederherstellen</button></div>
+  </div>
+</dialog>
+
+<!-- Entry editor -->
+<dialog id="d-edit">
+  <form id="f-edit" method="dialog">
+    <h2 id="e-head">Neuer Eintrag</h2>
+    <label>Bereich
+      <select id="e-cat"></select>
+    </label>
+    <div id="e-ev-l" class="ev-field" hidden><span class="lbl">Art</span><div class="ev-types" id="e-ev-types" role="radiogroup" aria-label="Art des Ereignisses"></div></div>
+    <label>Titel<input id="e-title" maxlength="200" required autocapitalize="sentences" enterkeyhint="next" autocomplete="off"></label>
+    <div id="e-sugg" class="sugg" hidden role="listbox" aria-label="Vorschläge von TMDB"></div>
+    <div id="e-tmdb" class="tmdb-box" hidden></div>
+    <div id="e-watch" hidden>
+      <div class="ev-field"><span class="lbl">Was ist es?</span><div class="ev-types" id="e-wk" role="radiogroup" aria-label="Art"></div></div>
+      <label>Wo schauen? (optional)<input id="e-plat" maxlength="30" list="plat-list" placeholder="z. B. Netflix, Kino" autocomplete="off"></label>
+      <datalist id="plat-list"><option value="Netflix"><option value="Prime Video"><option value="Disney+"><option value="Apple TV+"><option value="WOW"><option value="Paramount+"><option value="Joyn"><option value="RTL+"><option value="ARD/ZDF Mediathek"><option value="YouTube"><option value="Crunchyroll"><option value="Kino"><option value="DVD / Blu-ray"></datalist>
+      <label id="e-prog-l" hidden>Wo seid ihr gerade? (optional)<input id="e-prog" maxlength="20" placeholder="z. B. Staffel 2, Folge 5" autocomplete="off"></label>
+      <div class="ev-field"><span class="lbl">Bewertung (optional)</span><div class="stars-pick" id="e-stars" aria-label="Bewertung"></div></div>
+    </div>
+    <label>Details<textarea id="e-body" rows="4" maxlength="5000" placeholder="Optional" autocapitalize="sentences"></textarea></label>
+    <label id="e-date-l">Datum<input id="e-date" type="date"></label>
+    <div id="e-ev2" hidden>
+      <label>Uhrzeit (optional)<input id="e-time" type="time"></label>
+      <label class="chk ev-yearly"><input id="e-yearly" type="checkbox"> Jedes Jahr wiederholen</label>
+      <p class="muted small" id="e-age-hint" hidden>Tipp: Mit dem echten Jahr (z. B. Geburtsjahr) zeigt der Kalender an, wie alt jemand wird.</p>
+    </div>
+    <div id="e-img-l" class="img-field" hidden>
+      <span class="lbl">Bild (optional)</span>
+      <div class="img-box">
+        <img id="e-img-prev" alt="Vorschau" hidden>
+        <label class="btn img-pick" id="e-img-pick"><input id="e-img" type="file" accept="image/*"><span>Bild auswählen</span></label>
+        <button class="btn" id="e-img-rm" type="button" hidden>Entfernen</button>
+      </div>
+    </div>
+    <label>Für wen?<select id="e-who"></select></label>
+    <div class="row">
+      <button class="btn danger" id="e-del" type="button" hidden>Löschen</button>
+      <span class="grow"></span>
+      <button class="btn" id="e-cancel" type="button">Abbrechen</button>
+      <button class="btn primary" id="e-save" type="submit">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Settings -->
+<dialog id="d-set">
+  <div class="set">
+    <h2>Einstellungen</h2>
+    <p class="muted">Euer Einladungscode. Deine Freundin gibt ihn nach der Registrierung ein, dann seht ihr dieselben Einträge.</p>
+    <div class="code-row"><code id="st-code"></code><button class="btn" id="st-copy" type="button">Kopieren</button></div>
+    <p class="muted small" id="st-members"></p>
+    <label>Dein Name<input id="st-name" maxlength="40"></label>
+    <button class="link" id="st-push" type="button">🔔 Erinnerungen aufs Handy</button>
+    <button class="link" id="st-types" type="button">Ereignis-Arten verwalten</button>
+    <button class="link" id="st-news" type="button">Was ist neu?</button>
+    <button class="btn admin-btn" id="st-admin" type="button" hidden>Admin-Bereich öffnen</button>
+    <div class="row">
+      <button class="btn danger" id="st-logout" type="button">Abmelden</button>
+      <span class="grow"></span>
+      <button class="btn" id="st-close" type="button">Schließen</button>
+      <button class="btn primary" id="st-save" type="button">Speichern</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="d-img" class="img-dlg" aria-label="Bild">
+  <img id="img-full" alt="">
+  <p id="img-cap"></p>
+</dialog>
+
+<dialog id="d-news">
+  <div class="set">
+    <p class="news-kicker" id="n-kicker">Update</p>
+    <h2 id="n-title">Was ist neu</h2>
+    <div id="n-body" class="news"></div>
+    <div class="row"><span class="grow"></span><button class="btn" id="n-reload" type="button" hidden>Jetzt aktualisieren</button><button class="btn primary" id="n-ok" type="button">Alles klar</button></div>
+  </div>
+</dialog>
+
+<dialog id="d-actions" class="sheet">
+  <div class="set">
+    <h2 id="a-title" class="sheet-title"></h2>
+    <div class="sheet-list">
+      <button type="button" class="sheet-btn" data-act="edit"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 17.2V21h3.8L17.8 9.9l-3.7-3.7L3 17.2ZM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7L20.7 7Z"/></svg><span>Bearbeiten</span></button>
+      <button type="button" class="sheet-btn" id="a-done" data-act="done"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg><span>Als erledigt markieren</span></button>
+      <button type="button" class="sheet-btn" id="a-pin" data-act="pin"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.1-.6L12 2 9.1 8.7 2 9.3l5.4 4.7-1.6 7z"/></svg><span>Hervorheben</span></button>
+      <button type="button" class="sheet-btn" data-act="move"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 4h7l2 2h7v4H4V4Zm0 8h16v8H4v-8Zm9 1v2H8v2h5v2l3-3-3-3Z"/></svg><span>In anderen Bereich verschieben</span></button>
+      <button type="button" class="sheet-btn danger" data-act="del"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Z"/></svg><span>Löschen</span></button>
+    </div>
+    <button class="btn wide" id="a-cancel" type="button">Abbrechen</button>
+  </div>
+</dialog>
+
+<dialog id="d-move" class="sheet">
+  <div class="set">
+    <h2 class="sheet-title">Verschieben nach …</h2>
+    <div class="sheet-list" id="m-list"></div>
+    <button class="btn wide" id="m-cancel" type="button">Abbrechen</button>
+  </div>
+</dialog>
+
+<dialog id="d-types">
+  <div class="set">
+    <h2>Ereignis-Arten</h2>
+    <p class="muted small">Eigene Arten seht ihr beide. Die Standard-Arten bleiben immer da.</p>
+    <form id="f-type" class="type-form">
+      <h3>Neue Art</h3>
+      <div class="type-new"><input id="t-icon" maxlength="16" aria-label="Emoji" autocomplete="off"><input id="t-label" maxlength="24" placeholder="Name, z. B. Hochzeitstag" aria-label="Name der neuen Art" autocomplete="off" autocapitalize="sentences"></div>
+      <div class="emoji-pick" id="t-emojis"></div>
+      <label class="chk"><input type="checkbox" id="t-yearly"> Jedes Jahr wiederholen</label>
+      <div class="row"><span class="grow"></span><button class="btn primary" type="submit" id="t-add">Hinzufügen</button></div>
+    </form>
+    <h3 class="types-h">Alle Arten</h3>
+    <ul class="type-list" id="t-list"></ul>
+    <div class="row"><span class="grow"></span><button class="btn" type="button" id="t-close">Fertig</button></div>
+  </div>
+</dialog>
+
+<dialog id="d-push">
+  <div class="set">
+    <h2>Erinnerungen</h2>
+    <p class="muted small" id="p-status"></p>
+    <button class="btn primary wide p-on" id="p-on" type="button">Erinnerungen einschalten</button>
+    <div id="p-opts" hidden>
+      <h3 class="p-h">Wann?</h3>
+      <div class="ev-types p-chips" id="p-leads">
+        <label><input type="checkbox" value="7"><span>1 Woche vorher</span></label>
+        <label><input type="checkbox" value="3"><span>3 Tage vorher</span></label>
+        <label><input type="checkbox" value="1"><span>1 Tag vorher</span></label>
+        <label><input type="checkbox" value="0"><span>Am Tag selbst</span></label>
+      </div>
+      <label>Um wie viel Uhr?<select id="p-hour"></select></label>
+      <h3 class="p-h">Wofür?</h3>
+      <div class="ev-types p-chips" id="p-kinds">
+        <label><input type="checkbox" value="event"><span>🎂 Geburtstage &amp; Termine</span></label>
+        <label><input type="checkbox" value="todo"><span>✅ To-dos</span></label>
+        <label><input type="checkbox" value="other"><span>📝 Andere Einträge mit Datum</span></label>
+        <label><input type="checkbox" value="pet"><span>🐱 Haustier (Hunger, Füttern, Botschaften)</span></label>
+      </div>
+      <p class="muted small p-note">Gilt nur für dieses Gerät. Erledigte To-dos und Einträge, die nur für den anderen sind, melden sich nicht.</p>
+      <div class="row"><button class="btn danger" id="p-off" type="button">Ausschalten</button><span class="grow"></span><button class="btn" id="p-test" type="button">Test senden</button></div>
+    </div>
+    <div class="row"><span class="grow"></span><button class="btn" type="button" id="p-close">Fertig</button></div>
+  </div>
+</dialog>
+
+<dialog id="d-confirm">
+  <div class="set">
+    <h2 id="c-text">Wirklich löschen?</h2>
+    <div class="row"><span class="grow"></span><button class="btn" id="c-no" type="button">Abbrechen</button><button class="btn danger" id="c-yes" type="button">Löschen</button></div>
+  </div>
+</dialog>
+
+<dialog id="d-pet-shop" class="pet-dlg">
+  <div class="set">
+    <div class="shop-top"><div id="shop-preview" class="shop-preview"></div><div><h2>Shop</h2><p class="muted small">Ihr habt <b>🪙 <span id="shop-coins">0</span></b> Münzen</p></div></div>
+    <div class="shop-tabs" id="shop-tabs"></div>
+    <ul class="shop-list" id="shop-list"></ul>
+    <p class="muted small" id="shop-note"></p>
+  </div>
+</dialog>
+<dialog id="d-pet-name" class="pet-dlg">
+  <div class="set">
+    <div id="pn-preview" class="pn-preview"></div>
+    <h2>Wie soll euer Kätzchen heißen?</h2>
+    <label>Name<input id="pn-input" maxlength="16" autocomplete="off" placeholder="z. B. Luna"></label>
+    <div class="row"><span class="grow"></span><button class="btn primary" id="pn-save" type="button">Speichern</button></div>
+  </div>
+</dialog>
+<dialog id="d-pet-msg" class="pet-dlg">
+  <div class="set">
+    <h2>💌 Botschaft</h2>
+    <p class="muted small" id="pm-hint"></p>
+    <label>Was soll ausgerichtet werden?<textarea id="pm-input" maxlength="140" rows="3" placeholder="Ich denk an dich 💜"></textarea></label>
+    <div class="row"><span class="grow"></span><button class="btn primary" id="pm-send" type="button">Mitgeben</button></div>
+  </div>
+</dialog>
+<dialog id="d-pet-help" class="pet-dlg">
+  <div class="set">
+    <h2>So funktioniert euer Kätzchen</h2>
+    <ul class="pet-help">
+      <li><b>🍽️ Einmal am Tag füttern.</b> Wer zuerst kommt, füttert. Am Anfang ist es ein Ei, das gewärmt werden will.</li>
+      <li><b>🐣 Wachsen:</b> Nach 2 Tagen Pflege schlüpft es, ab Tag 9 ist es ein Kind, ab Tag 29 groß. Nur Tage mit Futter zählen.</li>
+      <li><b>💜 Laune:</b> sinkt langsam. Streicheln, Snacks, abgehakte To-dos und neue Einträge machen es glücklich.</li>
+      <li><b>🥺 Vergessen?</b> Ohne Futter wird es hungrig, dann traurig, nach 3 Tagen kränklich. Sterben kann es nie, Füttern hilft sofort.</li>
+      <li><b>🪙 Münzen:</b> Füttern +3, Streicheln +1 pro Tag, To-do erledigt oder Film gesehen +5, neuer Eintrag +2 (höchstens 40 am Tag durch Einträge), ihr beide am selben Tag da +5.</li>
+      <li><b>🔥 Serie:</b> zählt die Tage in Folge, an denen ihr beide reingeschaut habt.</li>
+      <li><b>💌 Botschaft:</b> Das Kätzchen richtet dem anderen eine kurze Nachricht aus.</li>
+      <li><b>🌙 Nachts</b> (22 bis 7 Uhr) schläft es. Antippen weckt es kurz.</li>
+    </ul>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="supabase.js"></script>
+<script src="app.js"></script>
+<script src="admin.js"></script>
+<script src="pet.js"></script>
+</body>
+</html>
