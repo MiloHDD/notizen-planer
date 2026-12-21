@@ -1,5 +1,15 @@
 [
   {
+    "version": "2026-12-21.5",
+    "date": "2026-12-21",
+    "title": "Eigene Ereignis-Arten",
+    "items": [
+      "Beim Ereignis auf „+ Eigene Art“ tippen und eine neue Art mit Emoji anlegen, z. B. 💍 Hochzeitstag",
+      "Eigene Arten lassen sich unter Einstellungen → Ereignis-Arten wieder löschen",
+      "Ereignisse einer gelöschten Art werden zu „Sonstiges“, es geht nichts verloren"
+    ]
+  },
+  {
     "version": "2026-12-21.4",
     "date": "2026-12-21",
     "title": "Fenster leichter schließen",

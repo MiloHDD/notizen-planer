@@ -42,7 +42,12 @@ const EVENT_TYPES = {
   feiertag: { label: 'Feiertag', icon: '🎉', yearly: true, ph: 'z. B. Silvester' },
   sonstiges: { label: 'Sonstiges', icon: '⭐', yearly: false, ph: 'Was steht an?' },
 };
-const evOf = e => EVENT_TYPES[e.event_type] || EVENT_TYPES.sonstiges;
+function typeOf(k) {
+  if (EVENT_TYPES[k]) return EVENT_TYPES[k];
+  const c = typeof k === 'string' && k.startsWith('c:') && (state.evTypes || []).find(t => 'c:' + t.id === k);
+  return c ? { label: c.label, icon: c.icon, yearly: c.yearly, ph: 'Was steht an?', custom: true } : EVENT_TYPES.sonstiges;
+}
+const evOf = e => typeOf(e.event_type);
 const catOf = id => id === 'event' ? EVENT : CATS.find(c => c.id === id) || CATS[0];
 
 const $ = id => document.getElementById(id);
@@ -181,6 +186,7 @@ async function loadEntries() {
   const { data, error } = await sb.from('np_entries').select('*').eq('space_id', state.me.space_id).order('created_at', { ascending: false });
   if (error) { toast(errText(error)); return; }
   state.entries = data || [];
+  await loadTypes();
   render();
 }
 
@@ -584,13 +590,80 @@ function syncDateField() {
   $('e-date-l').firstChild.textContent = c.dateLabel || 'Datum';
   $('e-date').required = ev;
   for (const id of ['e-ev-l', 'e-ev2', 'e-img-l']) $(id).hidden = !ev;
-  $('e-title').placeholder = ev ? EVENT_TYPES[evType()].ph : '';
+  $('e-title').placeholder = ev ? typeOf(evType()).ph : '';
   $('e-age-hint').hidden = !(ev && ['geburtstag', 'jahrestag'].includes(evType()));
 }
 $('e-cat').addEventListener('change', syncDateField);
-$('e-ev-l').addEventListener('change', () => { if (!state.yearlyTouched) $('e-yearly').checked = EVENT_TYPES[evType()].yearly; syncDateField(); });
+$('e-ev-l').addEventListener('change', () => { if (!state.yearlyTouched) $('e-yearly').checked = typeOf(evType()).yearly; syncDateField(); });
 $('e-yearly').addEventListener('change', () => { state.yearlyTouched = true; });
-$('e-ev-types').innerHTML = Object.entries(EVENT_TYPES).map(([k, t]) => `<label><input type="radio" name="evtype" value="${k}"><span>${t.icon} ${t.label}</span></label>`).join('');
+function renderTypeChips(sel) {
+  const all = [...Object.entries(EVENT_TYPES), ...(state.evTypes || []).map(t => ['c:' + t.id, t])];
+  if (!all.some(([k]) => k === sel)) sel = 'sonstiges';
+  $('e-ev-types').innerHTML = all.map(([k, t]) => `<label><input type="radio" name="evtype" value="${esc(k)}"${k === sel ? ' checked' : ''}><span>${esc(t.icon)} ${esc(t.label)}</span></label>`).join('')
+    + '<button type="button" class="type-manage" id="e-types">+ Eigene Art</button>';
+}
+renderTypeChips('geburtstag');
+$('e-ev-l').addEventListener('click', e => { if (e.target.closest('#e-types')) openTypes(); });
+
+/* ---------- Custom event types ---------- */
+const EMOJIS = ['🎓', '💍', '👶', '🏖️', '✈️', '🎄', '🐣', '🎃', '🐶', '🏥', '💼', '🎵', '⚽', '🍽️', '🎁', '🏠', '❤️', '🌸', '🎮', '🚗'];
+async function loadTypes() {
+  if (!state.me) return;
+  const { data, error } = await sb.from('np_event_types').select('id,label,icon,yearly,created_at').eq('space_id', state.me.space_id).order('created_at');
+  if (!error && data) state.evTypes = [...data];
+}
+function refreshChips() {
+  const clean = $('d-edit').open && editSnap() === state.editSnap;
+  renderTypeChips(evType()); syncDateField();
+  if (clean) state.editSnap = editSnap();
+}
+function renderTypeList() {
+  const used = k => state.entries.filter(e => e.event_type === k).length;
+  $('t-list').innerHTML = (state.evTypes || []).map(t => { const n = used('c:' + t.id); return `<li><span class="ti">${esc(t.icon)}</span><span class="tl">${esc(t.label)}<small>Eigene Art${t.yearly ? ' · jährlich' : ''}${n ? ` · ${n} ${n === 1 ? 'Ereignis' : 'Ereignisse'}` : ''}</small></span><button type="button" class="btn small-btn t-del" data-del="${esc(t.id)}">Löschen</button></li>`; }).join('')
+    + Object.values(EVENT_TYPES).map(t => `<li><span class="ti">${t.icon}</span><span class="tl">${esc(t.label)}<small>Standard${t.yearly ? ' · jährlich' : ''}</small></span></li>`).join('');
+}
+async function openTypes() {
+  renderTypeList();
+  $('t-label').value = ''; $('t-icon').value = '🎓'; $('t-yearly').checked = false;
+  $('t-emojis').innerHTML = EMOJIS.map(x => `<button type="button" data-emoji="${x}" aria-label="${x}">${x}</button>`).join('');
+  $('d-types').showModal();
+  await loadTypes(); renderTypeList();
+}
+$('t-emojis').addEventListener('click', e => { const b = e.target.closest('[data-emoji]'); if (b) { $('t-icon').value = b.dataset.emoji; $('t-label').focus(); } });
+$('t-close').onclick = () => $('d-types').close();
+$('f-type').addEventListener('submit', async e => {
+  e.preventDefault();
+  const label = $('t-label').value.trim().slice(0, 24); if (!label) return $('t-label').focus();
+  let icon = $('t-icon').value.trim() || '⭐';
+  if (window.Intl?.Segmenter) icon = [...new Intl.Segmenter().segment(icon)][0]?.segment || '⭐';
+  const all = [...Object.values(EVENT_TYPES), ...(state.evTypes || [])];
+  if (all.some(t => t.label.toLowerCase() === label.toLowerCase())) return toast('Diese Art gibt es schon');
+  $('t-add').disabled = true;
+  const { data, error } = await sb.from('np_event_types').insert({ label, icon, yearly: $('t-yearly').checked, space_id: state.me.space_id }).select('id,label,icon,yearly,created_at').single();
+  $('t-add').disabled = false;
+  if (error) return toast(errText(error));
+  (state.evTypes ||= []).push(data);
+  $('t-label').value = ''; renderTypeList();
+  if ($('d-edit').open) {
+    renderTypeChips('c:' + data.id); if (!state.yearlyTouched) $('e-yearly').checked = data.yearly; syncDateField();
+    $('d-types').close();
+  }
+  toast(`„${label}“ hinzugefügt`);
+});
+$('t-list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const t = (state.evTypes || []).find(x => x.id === b.dataset.del); if (!t) return;
+  const k = 'c:' + t.id, n = state.entries.filter(x => x.event_type === k).length;
+  const ok = await confirmBox(n ? `„${t.label}“ löschen? ${n === 1 ? 'Ein Ereignis wird' : `${n} Ereignisse werden`} dann zu „Sonstiges“.` : `„${t.label}“ löschen?`);
+  if (!ok) return;
+  const { error } = await sb.from('np_event_types').delete().eq('id', t.id);
+  if (error) return toast(errText(error));
+  state.evTypes = state.evTypes.filter(x => x.id !== t.id);
+  for (const x of state.entries) if (x.event_type === k) x.event_type = 'sonstiges';
+  renderTypeList(); if ($('d-edit').open) refreshChips(); render();
+  toast('Gelöscht');
+});
+$('st-types').onclick = () => openTypes();
 
 /* ---------- Images on events ---------- */
 const IMG_BUCKET = 'np-images';
@@ -651,15 +724,16 @@ function openEditor(entry) {
   $('e-who').innerHTML = '<option value="">Beide / egal</option>' + state.members.map(m => `<option value="${esc(m.user_id)}">${esc(m.display_name)}${m.user_id === state.user.id ? ' (ich)' : ''}</option>`).join('');
   $('e-who').value = entry?.assigned_to || '';
   const et = entry?.event_type || 'geburtstag';
-  document.querySelector(`input[name=evtype][value="${et}"]`).checked = true;
+  renderTypeChips(et);
   $('e-time').value = entry?.event_time ? entry.event_time.slice(0, 5) : '';
-  $('e-yearly').checked = entry?.category === 'event' ? !!entry.repeat_yearly : EVENT_TYPES[et].yearly;
+  $('e-yearly').checked = entry?.category === 'event' ? !!entry.repeat_yearly : typeOf(et).yearly;
   state.yearlyTouched = entry?.category === 'event';
   state.imgNew = null; state.imgRemove = false; setImgPreview('');
   if (entry?.image_path) imgUrls([entry.image_path]).then(() => { if (state.editing === entry && !state.imgNew && !state.imgRemove) setImgPreview(imgUrl(entry.image_path)); }).catch(() => {});
   syncDateField();
   $('d-edit').showModal();
   state.editSnap = editSnap();
+  loadTypes().then(refreshChips);
   if (!entry) setTimeout(() => $('e-title').focus(), 50);
 }
 $('b-add').onclick = $('b-add2').onclick = () => openEditor(null);
@@ -764,7 +838,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-21.4'; // must match the newest version in changelog.json
+const BUILD = '2026-12-21.5'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {

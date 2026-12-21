@@ -211,6 +211,7 @@
     <div class="code-row"><code id="st-code"></code><button class="btn" id="st-copy" type="button">Kopieren</button></div>
     <p class="muted small" id="st-members"></p>
     <label>Dein Name<input id="st-name" maxlength="40"></label>
+    <button class="link" id="st-types" type="button">Ereignis-Arten verwalten</button>
     <button class="link" id="st-news" type="button">Was ist neu?</button>
     <button class="btn admin-btn" id="st-admin" type="button" hidden>Admin-Bereich öffnen</button>
     <div class="row">
@@ -255,6 +256,23 @@
     <h2 class="sheet-title">Verschieben nach …</h2>
     <div class="sheet-list" id="m-list"></div>
     <button class="btn wide" id="m-cancel" type="button">Abbrechen</button>
+  </div>
+</dialog>
+
+<dialog id="d-types">
+  <div class="set">
+    <h2>Ereignis-Arten</h2>
+    <p class="muted small">Eigene Arten seht ihr beide. Die Standard-Arten bleiben immer da.</p>
+    <form id="f-type" class="type-form">
+      <h3>Neue Art</h3>
+      <div class="type-new"><input id="t-icon" maxlength="16" aria-label="Emoji" autocomplete="off"><input id="t-label" maxlength="24" placeholder="Name, z. B. Hochzeitstag" aria-label="Name der neuen Art" autocomplete="off" autocapitalize="sentences"></div>
+      <div class="emoji-pick" id="t-emojis"></div>
+      <label class="chk"><input type="checkbox" id="t-yearly"> Jedes Jahr wiederholen</label>
+      <div class="row"><span class="grow"></span><button class="btn primary" type="submit" id="t-add">Hinzufügen</button></div>
+    </form>
+    <h3 class="types-h">Alle Arten</h3>
+    <ul class="type-list" id="t-list"></ul>
+    <div class="row"><span class="grow"></span><button class="btn" type="button" id="t-close">Fertig</button></div>
   </div>
 </dialog>
 

@@ -404,3 +404,23 @@ dialog#d-confirm{width:min(400px,calc(100% - 48px))}
   dialog#d-confirm{width:calc(100% - 48px)}
 }
 dialog.img-dlg{max-width:min(90vw,960px)}
+
+/* ---------- Custom event types ---------- */
+.type-manage{display:inline-flex;align-items:center;min-height:40px;padding:0 13px;border:1.5px dashed var(--event);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.type-list{list-style:none;margin:6px 0 16px;padding:0;display:grid;gap:6px}
+.type-list li{display:flex;align-items:center;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.type-list .ti{flex:none;width:32px;text-align:center;font-size:22px}
+.type-list .tl{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.type-list .tl small{display:block;font-weight:500;color:var(--muted);font-size:12.5px}
+.type-list .t-del{flex:none;color:#c62828;min-height:36px}
+.type-form h3{font-size:17px;margin:0 0 8px}
+.type-new{display:flex;gap:8px}
+.type-new input{margin:0}
+#t-icon{flex:none;width:60px;text-align:center;font-size:22px;padding:6px}
+#t-label{flex:1}
+.emoji-pick{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 6px}
+.emoji-pick button{width:40px;height:40px;border:0;border-radius:10px;background:var(--soft);font-size:20px;cursor:pointer;display:grid;place-items:center;padding:0}
+.emoji-pick button:hover{background:color-mix(in srgb,var(--event) 20%,var(--card))}
+#d-types .chk{color:var(--ink);margin-bottom:4px}
+dialog #f-type{padding:0;margin-top:6px}
+.types-h{font-size:17px;margin:18px 0 8px}
