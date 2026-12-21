@@ -1,5 +1,15 @@
 [
   {
+    "version": "2026-12-21.2",
+    "date": "2026-12-21",
+    "title": "Kalender aufgeräumt",
+    "items": [
+      "Alle Kalendertage sind jetzt gleich groß, auf dem Handy quadratisch",
+      "Auf Tablet und PC stehen die Einträge direkt im Tag, volle Tage zeigen „+2 mehr“",
+      "Bilder und Einträge im Kalender passen sauberer zusammen"
+    ]
+  },
+  {
     "version": "2026-12-21.1",
     "date": "2026-12-21",
     "title": "Ereignisse im Kalender",

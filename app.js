@@ -331,7 +331,7 @@ function renderCal() {
     const label = new Date(y, m, d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) + (list.length ? `, ${list.length} Einträge` : '');
     const pic = list.find(e => e.image_path);
     cells += `<button type="button" class="day${key === today ? ' today' : ''}${key === state.calDay ? ' sel' : ''}${list.length ? ' has' : ''}${pic ? ' pic' : ''}" data-day="${key}" aria-label="${esc(label)}" aria-pressed="${key === state.calDay}">
-      ${pic ? `<span class="cell-img" aria-hidden="true" ${imgAttr(pic.image_path)}></span>` : ''}<span class="num">${d}</span><span class="dots">${cats.map(c => `<i style="--c:${catOf(c).color}"></i>`).join('')}</span><span class="lbls">${list.slice().sort(byTime).slice(0, 3).map(e => `<em class="${e.done ? 'done' : ''}" style="--c:${catOf(e.category).color}">${calLabel(e)}</em>`).join('')}${list.length > 3 ? `<em class="more">+${list.length - 3} mehr</em>` : ''}</span></button>`;
+      ${pic ? `<span class="cell-img" aria-hidden="true" ${imgAttr(pic.image_path)}></span>` : ''}<span class="num">${d}</span><span class="dots">${cats.map(c => `<i style="--c:${catOf(c).color}"></i>`).join('')}</span><span class="lbls">${list.slice().sort(byTime).slice(0, list.length > 3 ? 2 : 3).map(e => `<em class="${e.done ? 'done' : ''}" style="--c:${catOf(e.category).color}">${calLabel(e)}</em>`).join('')}${list.length > 3 ? `<em class="more">+${list.length - 2} mehr</em>` : ''}</span></button>`;
   }
   $('cal-grid').innerHTML = cells;
   // Selected day
@@ -763,7 +763,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-21.1'; // must match the newest version in changelog.json
+const BUILD = '2026-12-21.2'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {

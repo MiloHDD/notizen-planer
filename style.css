@@ -351,3 +351,32 @@ dialog.sheet{width:min(440px,calc(100% - 16px))}
 dialog.img-dlg{width:auto;max-width:min(94vw,960px);background:#111;color:#fff;cursor:zoom-out;padding:0;overflow:hidden}
 .img-dlg img{display:block;max-width:100%;max-height:78vh;margin:auto}
 .img-dlg p{margin:0;padding:10px 14px;font-weight:600;text-align:center}
+
+/* ---------- Calendar proportions: same cell shape in every row and at every size ---------- */
+.grid .day{min-height:0;aspect-ratio:1/1;position:relative;overflow:hidden;padding:4px 2px;gap:3px}
+.grid .day .dots{position:absolute;left:2px;right:2px;bottom:5px}
+.grid .day.pic .dots{left:50%;right:auto;transform:translateX(-50%)}
+@media (max-width:359px){.grid .day .dots{bottom:3px;gap:2px}.dots i{width:5px;height:5px}.grid .day{padding-top:3px}}
+@media (min-width:600px){
+  .grid .day{aspect-ratio:auto;height:96px;align-items:stretch;padding:5px 6px;border-radius:12px}
+  .grid .day .num{align-self:flex-start;width:26px;height:26px;font-size:14px}
+  .grid .day .dots{display:none}
+  .lbls{display:flex;flex-direction:column;gap:3px;width:100%;min-width:0}
+  .lbls em{font-style:normal;font-size:11px;line-height:1.25;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 5px;border-radius:6px;background:color-mix(in srgb,var(--c) 16%,transparent);border-left:3px solid var(--c)}
+  .lbls em.done{opacity:.55;text-decoration:line-through}
+  .lbls em.more{background:none;border:0;color:var(--muted);padding:0 2px;font-size:10.5px;line-height:1.1;text-align:left;overflow:visible;width:auto;height:auto;margin:0;display:block;opacity:1}
+  .grid .day.pic .lbls em{background:color-mix(in srgb,var(--c) 16%,var(--card))}
+  .cell-img{inset:auto;top:5px;right:5px;width:28px;height:28px;border-radius:8px;opacity:1;box-shadow:0 0 0 1.5px var(--card)}
+  .grid .day.pic .lbls{position:relative;z-index:1}
+  .grid .day.pic:not(.today) .num{background:none;box-shadow:none}
+}
+
+/* Medium screens: calendar full width, day panel below */
+@media (min-width:960px) and (max-width:1199px){
+  .cal{display:block}
+  .cal-side{position:static}
+  .cal-side .list{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+}
+/* Event cards: calmer thumbnail */
+.ev-thumb{width:56px;height:56px;border-radius:12px}
+@media (max-width:640px){.ev-thumb{width:48px;height:48px;border-radius:10px}}
