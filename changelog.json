@@ -1,5 +1,15 @@
 [
   {
+    "version": "2026-12-21.15",
+    "date": "2026-12-21",
+    "title": "Kätzchen im Admin-Bereich",
+    "items": [
+      "Im Admin-Bereich gibt es jetzt den Punkt „Kätzchen“: Tagebuch-Einträge ändern, löschen oder hinzufügen",
+      "Name, Art, Wachstum, Münzen, Laune, Futter und Shop-Sachen lassen sich dort geradebiegen",
+      "Mit einem Knopf kann das Kätzchen wieder auf ein frisches Ei zurückgesetzt werden"
+    ]
+  },
+  {
     "version": "2026-12-21.14",
     "date": "2026-12-21",
     "title": "Neu: euer gemeinsames Kätzchen",
