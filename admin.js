@@ -15,6 +15,7 @@ async function openAdmin() {
   renderGeneral();
   await Promise.all([loadMembers(), loadBackups()]);
   loadVersions();
+  window.NPpet?.adminLoad();
 }
 function closeAdmin() {
   show('v-main');

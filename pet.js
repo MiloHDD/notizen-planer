@@ -449,5 +449,106 @@ $('pet-msg').addEventListener('click', async e => {
 $('pet-buddy').onclick = () => { state.tab = 'pet'; window.NP.store?.set('tab', 'pet'); window.NP.render(); window.scrollTo({ top: 0 }); };
 $('pet-help-btn').onclick = () => $('d-pet-help').showModal();
 
-window.NPpet = { tabHtml, bnavHtml, paint, catSvg, get row() { return pet.row; } };
+/* ---------- Admin: Kätzchen bearbeiten (nur Admin, im Admin-Bereich) ---------- */
+const ad = { row: null, log: [] };
+const STAGE_DAYS = { egg: 0, baby: 2, kind: 9, gross: 29 };
+async function adminLoad() {
+  const box = $('ad-pet-form');
+  if (!box) return;
+  box.innerHTML = '<p class="muted small">Lade Kätzchen …</p>';
+  try { ad.row = await rpc('np_admin_pet'); } catch (e) { box.innerHTML = `<p class="muted small">${esc(petErr(e))}</p>`; return; }
+  if (!ad.row) { box.innerHTML = '<p class="muted small">Noch kein Kätzchen da. Es entsteht, sobald jemand den Kätzchen-Tab öffnet.</p>'; return; }
+  adminRender(ad.row);
+}
+function adminRender(r) {
+  ad.log = (r.log || []).map(l => ({ at: l.at, txt: l.txt }));
+  const st = status(r), worn = r.worn || {}, owned = r.owned || [];
+  const wear = ITEMS.filter(i => i.slot !== 'snack');
+  $('ad-pet-form').innerHTML = `
+    <div class="adp-top"><div class="adp-prev" id="adp-prev"></div><div><b id="adp-title"></b><p class="muted small" id="adp-sub"></p></div></div>
+    <div class="adp-grid">
+      <label>Name<input id="adp-name" maxlength="16" placeholder="(noch kein Name)" value="${esc(r.name || '')}"></label>
+      <label>Art<select id="adp-species">${Object.entries(SPECIES).map(([k, v]) => `<option value="${k}"${k === r.species ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
+      <label>Wachstum<select id="adp-stage">${STAGES.map(s => `<option value="${s.id}"${s.id === st.stage.id ? ' selected' : ''}>${s.label}</option>`).join('')}</select></label>
+      <label>Umsorgte Tage<input id="adp-days" type="number" min="0" max="999" inputmode="numeric" value="${r.care_days}"></label>
+      <label>Münzen 🪙<input id="adp-coins" type="number" min="0" max="99999" inputmode="numeric" value="${r.coins}"></label>
+      <label>Tage am Stück 🔥<input id="adp-streak" type="number" min="0" max="999" inputmode="numeric" value="${r.streak}"></label>
+    </div>
+    <label>Laune: <b id="adp-happy-v">${r.happy_now}</b> von 100<input id="adp-happy" type="range" min="0" max="100" value="${r.happy_now}"></label>
+    <label class="chk adp-check"><input type="checkbox" id="adp-fed"${r.last_fed_day === r.today ? ' checked' : ''}> Heute schon ${st.stage.id === 'egg' ? 'gewärmt' : 'gefüttert'}</label>
+    ${r.msg ? `<div class="adp-msg"><span>💌 Botschaft: „${esc(r.msg)}“</span><label class="chk adp-check"><input type="checkbox" id="adp-clearmsg"> löschen</label></div>` : ''}
+    <h3>Shop-Sachen</h3>
+    <p class="muted small">Haken = gekauft. Stern = trägt es gerade.</p>
+    <ul class="ad-list adp-items">${wear.map(i => `
+      <li data-id="${i.id}" data-slot="${i.slot}"><label class="chk"><input type="checkbox" class="adp-own"${owned.includes(i.id) ? ' checked' : ''}><span>${i.icon} ${esc(i.name)}</span></label><span class="grow"></span>
+      <button type="button" class="adp-wear${worn[i.slot] === i.id ? ' on' : ''}" aria-pressed="${worn[i.slot] === i.id}" title="trägt es gerade">★</button></li>`).join('')}</ul>
+    <h3>Tagebuch</h3>
+    <p class="muted small">Text antippen zum Ändern, ✕ löscht. Höchstens 20 Einträge, der oberste ist der neueste.</p>
+    <ul class="ad-list adp-log" id="adp-log"></ul>
+    <button class="btn" id="adp-log-add" type="button">+ Eintrag hinzufügen</button>
+    <div class="row adp-actions"><button class="btn danger" id="adp-reset" type="button">Auf frisches Ei zurücksetzen</button><span class="grow"></span><button class="btn primary" id="adp-save" type="button">Speichern</button></div>
+    <p class="muted small">Änderungen sieht ihr beide sofort.</p>`;
+  adminLog();
+  adminPreview();
+}
+function adminLog() {
+  $('adp-log').innerHTML = ad.log.map((l, i) => `
+    <li data-i="${i}"><div class="adp-le"><span class="muted small">${esc(window.NP.fmtWhen(l.at))}</span><button class="adp-del" data-act="del" type="button" aria-label="Eintrag löschen">✕</button></div>
+    <textarea class="adp-txt" maxlength="160" rows="2" aria-label="Eintrag">${esc(l.txt)}</textarea></li>`).join('') || '<li class="muted small">Tagebuch ist leer.</li>';
+}
+function adminRead() {
+  const v = id => $(id).value;
+  const owned = [...document.querySelectorAll('.adp-items li')].filter(li => li.querySelector('.adp-own').checked).map(li => li.dataset.id);
+  const worn = {};
+  document.querySelectorAll('.adp-items li').forEach(li => { if (li.querySelector('.adp-wear.on') && owned.includes(li.dataset.id)) worn[li.dataset.slot] = li.dataset.id; });
+  return {
+    name: v('adp-name').trim(), species: v('adp-species'),
+    care_days: +v('adp-days') || 0, coins: +v('adp-coins') || 0, streak: +v('adp-streak') || 0,
+    happy: +v('adp-happy'), fed_today: $('adp-fed').checked, clear_msg: !!$('adp-clearmsg')?.checked,
+    owned, worn, log: ad.log.filter(l => l.txt.trim()),
+  };
+}
+function adminPreview() {
+  const d = adminRead(), p = { ...ad.row, ...d, happy_now: d.happy, last_fed_day: d.fed_today ? ad.row.today : null };
+  const st = status(p);
+  $('adp-prev').innerHTML = catSvg(p, d.happy >= 60 ? 'happy' : d.happy < 30 ? 'sad' : 'ok', { size: 90 });
+  $('adp-title').textContent = petName(p);
+  $('adp-sub').textContent = `${SPECIES[p.species].name} · ${st.stage.label} · ${p.care_days} ${p.care_days === 1 ? 'Tag' : 'Tage'}`;
+  $('adp-happy-v').textContent = d.happy;
+}
+async function adminSave(data, msg) {
+  try { const r = await rpc('np_admin_pet_save', { p: data }); ad.row = r; setRow({ ...r }); adminRender(r); toast(msg); }
+  catch (e) { toast(petErr(e)); }
+}
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.closest?.('#ad-pet-form')) return;
+  if (t.classList.contains('adp-txt')) { ad.log[+t.closest('li').dataset.i].txt = t.value; return; }
+  if (t.id === 'adp-stage') $('adp-days').value = Math.max(STAGE_DAYS[t.value], Math.min(+$('adp-days').value || 0, (STAGES[STAGES.findIndex(s => s.id === t.value) + 1]?.from ?? 1000) - 1));
+  if (t.id === 'adp-days') $('adp-stage').value = stageOf(+t.value || 0).id;
+  adminPreview();
+});
+document.addEventListener('change', e => { if (e.target.closest?.('#ad-pet-form')) adminPreview(); });
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('#ad-pet-form button'); if (!b) return;
+  if (b.classList.contains('adp-wear')) {
+    const li = b.closest('li'), on = !b.classList.contains('on');
+    document.querySelectorAll(`.adp-items li[data-slot="${li.dataset.slot}"] .adp-wear`).forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+    if (on) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); li.querySelector('.adp-own').checked = true; }
+    adminPreview();
+  } else if (b.dataset.act === 'del') {
+    ad.log.splice(+b.closest('li').dataset.i, 1); adminLog();
+  } else if (b.id === 'adp-log-add') {
+    if (ad.log.length >= 20) return toast('Höchstens 20 Einträge.');
+    ad.log.unshift({ at: new Date().toISOString(), txt: '' }); adminLog();
+    document.querySelector('#adp-log .adp-txt')?.focus();
+  } else if (b.id === 'adp-save') {
+    if (!(await confirmBox('Änderungen am Kätzchen speichern? Ihr seht sie beide sofort.', 'Speichern', false))) return;
+    adminSave(adminRead(), 'Kätzchen gespeichert');
+  } else if (b.id === 'adp-reset') {
+    if (!(await confirmBox('Kätzchen auf ein frisches Ei zurücksetzen? Name, Münzen, Wachstum, Shop-Sachen und Tagebuch gehen verloren. Die Art bleibt.', 'Zurücksetzen'))) return;
+    adminSave({ name: '', care_days: 0, coins: 25, streak: 0, happy: 60, fed_today: false, clear_msg: true, owned: [], worn: {}, log: [] }, 'Zurückgesetzt: frisches Ei');
+  }
+});
+
+window.NPpet = { tabHtml, bnavHtml, paint, catSvg, adminLoad, get row() { return pet.row; } };
 }
