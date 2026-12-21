@@ -1,5 +1,5 @@
-const CACHE = 'planer-v28';
-const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'admin.js', 'look.js', 'supabase.js', 'icon.svg', 'manifest.webmanifest', 'changelog.json'];
+const CACHE = 'planer-v29';
+const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'admin.js', 'look.js', 'supabase.js', 'icon.svg', 'manifest.webmanifest', 'changelog.json', 'pet.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(a => new Request(a, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 // Network first for the app's own files, so updates arrive; cache as offline fallback.

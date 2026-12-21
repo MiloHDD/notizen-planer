@@ -1,4 +1,4 @@
-/* ---------- Haustier: das Mondkätzchen ---------- */
+/* ---------- Haustier: Mondkätzchen / Strawberry-Cheesecake-Katze ---------- */
 {
 const { sb, state, $, esc, toast, errText, confirmBox } = window.NP;
 
@@ -215,9 +215,9 @@ function setRow(r) {
   pet.row = r;
   const st = status();
   // Schlüpfen / Wachsen einmal pro Gerät feiern
-  const key = 'petStage_' + r.space_id, seen = localStorage.getItem('npv_' + key);
+  const key = 'petStage_' + r.space_id, seen = window.NP.store.get(key, '');
   if (seen && seen !== st.stage.id) celebrate(seen, st.stage.id);
-  localStorage.setItem('npv_' + key, st.stage.id);
+  window.NP.store.set(key, st.stage.id);
   paint();
 }
 async function load() {
@@ -231,6 +231,7 @@ async function load() {
   pet.ready = true;
 }
 document.addEventListener('np:ready', load);
+if (state.me) load(); // App war schneller fertig als dieses Skript
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.me) load(); });
 setInterval(() => { if (pet.row && !document.hidden) paint(); }, 60000);
 
@@ -324,7 +325,7 @@ function say(t, ms = 4000) { pet.said = t; $('pet-say').textContent = t; clearTi
 function notifyPartner(what) { sb.functions.invoke('np-push', { body: { action: 'pet', what } }).catch(() => {}); }
 
 async function feed() {
-  if (pet.busy) return;
+  if (pet.busy || !pet.row) return;
   const egg = stageOf(pet.row.care_days).id === 'egg';
   pet.busy = true; pet.wakeUntil = Date.now() + 120000; paint();
   try {
@@ -336,6 +337,7 @@ async function feed() {
 }
 let patT = 0;
 async function pat() {
+  if (!pet.row) return;
   pet.wakeUntil = Date.now() + 120000;
   const egg = stageOf(pet.row.care_days).id === 'egg';
   bounce(egg ? 'wobble' : 'squish', 700); fx(egg ? '✨' : '💜', 3);

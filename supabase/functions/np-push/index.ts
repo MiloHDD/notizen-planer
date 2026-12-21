@@ -2,6 +2,7 @@
 // action "key":  öffentlicher VAPID-Schlüssel (legt die Schlüssel beim ersten Aufruf selbst an)
 // action "test": Test-Nachricht an alle Geräte des angemeldeten Nutzers
 // action "run":  vom Cron-Job (alle 15 Min): fällige Erinnerungen verschicken
+// action "pet":  Haustier-Nachricht an den Partner ("hat gefüttert", "neue Botschaft")
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 
@@ -91,6 +92,48 @@ function reminder(e: Entry, occ: number, n: number, custom: Map<string, { label:
   return { title: `${CAT_ICON[e.category] ?? "📎"} ${what}: ${e.title}`, body: extra || `${CAT_LABEL[e.category] ?? "Eintrag"} · ${date}`, tag: `e-${e.id}`, url: `./?eintrag=${e.id}` };
 }
 
+/* ---------- Haustier ---------- */
+type Pet = { space_id: string; name: string; care_days: number; last_fed_day: string | null; last_fed_by: string | null; last_fed_at: string | null; msg_from: string | null; msg_at: string | null; created_at: string };
+const PET_HOUR = 18; // ab dann meldet sich das Kätzchen, wenn es noch nichts bekommen hat
+const petName = (p: Pet) => p.name || (p.care_days < 2 ? "Euer Ei" : "Euer Kätzchen");
+function petHunger(p: Pet, today: number): Msg | null {
+  const last = p.last_fed_day ? parseDay(p.last_fed_day) : null;
+  if (last === today) return null;
+  const days = last === null ? 1 : Math.round((today - last) / DAY);
+  const n = petName(p);
+  const url = "./?tab=pet";
+  if (p.care_days < 2) return { title: `🥚 ${n} wird kalt`, body: "Heute hat es noch keiner gewärmt. Schaust du kurz vorbei?", tag: "pet", url };
+  if (days >= 3) return { title: `🤒 ${n} fühlt sich nicht gut`, body: `Seit ${days} Tagen hat niemand gefüttert. Ein bisschen Futter hilft sofort.`, tag: "pet", url };
+  if (days >= 2) return { title: `🥺 ${n} ist traurig`, body: "Gestern gab es nichts zu essen. Bitte füttere mich heute.", tag: "pet", url };
+  return { title: `🌙 ${n} hat Hunger`, body: "Heute hat mich noch keiner gefüttert. Miau?", tag: "pet", url };
+}
+const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+async function petNotify(uid: string, what: string) {
+  const { data: me } = await db.from("np_members").select("space_id,display_name").eq("user_id", uid).maybeSingle();
+  if (!me) return { sent: 0 };
+  const { data: p } = await db.from("np_pet").select("*").eq("space_id", me.space_id).maybeSingle();
+  if (!p) return { sent: 0 };
+  const recent = (t: string | null) => !!t && Date.now() - new Date(t).getTime() < 3 * 60e3;
+  let msg: Msg, key: string;
+  const n = petName(p as Pet), who = me.display_name || "Jemand";
+  if (what === "fed" && p.last_fed_by === uid && recent(p.last_fed_at)) {
+    msg = { title: p.care_days <= 2 ? `🥚 ${who} hat das Ei gewärmt` : `🍽️ ${who} hat ${n} gefüttert`, body: p.care_days === 2 ? "Es tut sich was … schau mal rein!" : "Heute musst du nicht mehr füttern. Streicheln geht immer.", tag: "pet-fed", url: "./?tab=pet" };
+    key = `petfed|${p.last_fed_day}`;
+  } else if (what === "msg" && p.msg_from === uid && recent(p.msg_at)) {
+    msg = { title: `💌 ${n} hat eine Botschaft von ${who}`, body: "Öffne die App, um sie zu lesen.", tag: "pet-msg", url: "./?tab=pet" };
+    key = `petmsg|${p.msg_at}`;
+  } else return { sent: 0 };
+  const { data: subs } = await db.from("np_push_subs").select("*").eq("space_id", me.space_id).neq("user_id", uid).contains("kinds", ["pet"]);
+  let sent = 0;
+  for (const s of (subs ?? []) as Sub[]) {
+    const { error } = await db.from("np_push_sent").insert({ sub_id: s.id, key });
+    if (error) continue; // schon geschickt
+    if (await send(s, msg)) sent++;
+  }
+  return { sent };
+}
+
 async function run() {
   const { data: subs } = await db.from("np_push_subs").select("*");
   if (!subs?.length) return { subs: 0, sent: 0 };
@@ -100,6 +143,8 @@ async function run() {
     db.from("np_event_types").select("id,label,icon").in("space_id", spaces),
   ]);
   const custom = new Map((types ?? []).map((t: { id: string; label: string; icon: string }) => [t.id, t]));
+  const petSpaces = [...new Set((subs as Sub[]).filter(s => s.kinds.includes("pet")).map(s => s.space_id))];
+  const { data: pets } = petSpaces.length ? await db.from("np_pet").select("*").in("space_id", petSpaces) : { data: [] };
   let sent = 0;
   for (const sub of subs as Sub[]) {
     const { day: today, hour } = localNow(sub.tz);
@@ -114,6 +159,11 @@ async function run() {
       const n = Math.round((occ - today) / DAY);
       if (!sub.leads.includes(n)) continue;
       due.push({ key: `${e.id}|${new Date(occ).toISOString().slice(0, 10)}|${n}`, msg: reminder(e, occ, n, custom) });
+    }
+    if (sub.kinds.includes("pet") && hour >= PET_HOUR) {
+      const p = (pets ?? []).find((x: Pet) => x.space_id === sub.space_id) as Pet | undefined;
+      const m = p && petHunger(p, today);
+      if (m) due.push({ key: `pet|${isoDay(today)}`, msg: m });
     }
     if (!due.length) continue;
     const { data: done } = await db.from("np_push_sent").select("key").eq("sub_id", sub.id).in("key", due.map(d => d.key));
@@ -144,6 +194,12 @@ Deno.serve(async req => {
       const token = req.headers.get("x-cron-token");
       if (!token || token !== (await config()).cron_token) return json({ error: "forbidden" }, 403);
       return json(await run());
+    }
+    if (body.action === "pet") {
+      const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      const { data: u } = await db.auth.getUser(jwt);
+      if (!u?.user) return json({ error: "not logged in" }, 401);
+      return json(await petNotify(u.user.id, String((body as { what?: string }).what || "")));
     }
     if (body.action === "test") {
       const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");

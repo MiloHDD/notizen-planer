@@ -67,6 +67,7 @@
     <div class="top-in">
       <div class="brand"><img src="icon.svg" alt="" width="34" height="34"><div><h1 class="app-title">Unser Planer</h1><p class="muted small" id="who"></p></div></div>
       <button class="btn primary add-top" id="b-add2" type="button">+ Neuer Eintrag</button>
+      <button class="pet-buddy" id="pet-buddy" type="button" aria-label="Haustier öffnen" hidden></button>
       <button class="icon-btn" id="b-settings" type="button" aria-label="Einstellungen">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.8 1.7 1L11 21h4l.3-2.5c.6-.2 1.2-.6 1.7-1l2.4 1 2-3.4-2-1.6Z"/></svg>
       </button>
@@ -93,6 +94,33 @@
         <div id="cal-empty" class="empty small-empty" hidden></div>
         <div class="cal-next" id="cal-next"></div>
       </div>
+    </section>
+    <section id="pet" class="pet" hidden>
+      <div class="pet-room room-nacht" id="pet-room">
+        <div class="pet-head">
+          <div><h2 id="pet-name">Euer Ei</h2><p class="pet-sub" id="pet-stage-lbl"></p></div>
+          <button class="pet-chip" id="pet-name-btn" type="button" aria-label="Namen ändern">✏️</button>
+          <span class="grow"></span>
+          <span class="pet-chip" title="Münzen">🪙 <b id="pet-coins">0</b></span>
+          <span class="pet-chip" id="pet-streak-w">🔥 <b id="pet-streak">0</b></span>
+        </div>
+        <div class="pet-say-wrap"><div class="pet-say" id="pet-say" aria-live="polite"></div></div>
+        <button class="pet-cat" id="pet-cat" type="button" aria-label="Streicheln"></button>
+        <div class="pet-zzz" id="pet-zzz" hidden aria-hidden="true"><span>z</span><span>z</span><span>Z</span></div>
+        <div class="pet-bowl" id="pet-bowl" hidden aria-hidden="true">🥣</div>
+        <div class="pet-fx" id="pet-fx" aria-hidden="true"></div>
+        <div class="pet-floor"></div>
+      </div>
+      <div class="pet-actions">
+        <button class="btn primary" id="pet-feed" type="button">🍽️ Füttern</button>
+        <button class="btn" id="pet-pat" type="button">🤚 Streicheln</button>
+        <button class="btn" id="pet-shop-btn" type="button">🛍️ Shop</button>
+        <button class="btn" id="pet-msg-btn" type="button">💌 Botschaft</button>
+      </div>
+      <div class="pet-msg" id="pet-msg" hidden></div>
+      <div class="pet-stats" id="pet-stats"></div>
+      <div class="pet-log-head"><h3>Tagebuch</h3><button class="link" id="pet-help-btn" type="button">Wie funktioniert das?</button></div>
+      <ul class="pet-log" id="pet-log"></ul>
     </section>
     <div class="tools" id="tools">
       <input id="q" type="search" placeholder="Suchen…" aria-label="Suchen" enterkeyhint="search" autocomplete="off">
@@ -312,6 +340,7 @@
         <label><input type="checkbox" value="event"><span>🎂 Geburtstage &amp; Termine</span></label>
         <label><input type="checkbox" value="todo"><span>✅ To-dos</span></label>
         <label><input type="checkbox" value="other"><span>📝 Andere Einträge mit Datum</span></label>
+        <label><input type="checkbox" value="pet"><span>🐱 Kätzchen (Hunger, Füttern, Botschaften)</span></label>
       </div>
       <p class="muted small p-note">Gilt nur für dieses Gerät. Erledigte To-dos und Einträge, die nur für den anderen sind, melden sich nicht.</p>
       <div class="row"><button class="btn danger" id="p-off" type="button">Ausschalten</button><span class="grow"></span><button class="btn" id="p-test" type="button">Test senden</button></div>
@@ -327,10 +356,52 @@
   </div>
 </dialog>
 
+<dialog id="d-pet-shop" class="pet-dlg">
+  <div class="set">
+    <div class="shop-top"><div id="shop-preview" class="shop-preview"></div><div><h2>Shop</h2><p class="muted small">Ihr habt <b>🪙 <span id="shop-coins">0</span></b> Münzen</p></div></div>
+    <div class="shop-tabs" id="shop-tabs"></div>
+    <ul class="shop-list" id="shop-list"></ul>
+    <p class="muted small" id="shop-note"></p>
+  </div>
+</dialog>
+<dialog id="d-pet-name" class="pet-dlg">
+  <div class="set">
+    <div id="pn-preview" class="pn-preview"></div>
+    <h2>Welche Katze?</h2>
+    <div class="pn-species" id="pn-species"></div>
+    <h2>Wie soll euer Kätzchen heißen?</h2>
+    <label>Name<input id="pn-input" maxlength="16" autocomplete="off" placeholder="z. B. Luna"></label>
+    <div class="row"><span class="grow"></span><button class="btn primary" id="pn-save" type="button">Speichern</button></div>
+  </div>
+</dialog>
+<dialog id="d-pet-msg" class="pet-dlg">
+  <div class="set">
+    <h2>💌 Botschaft</h2>
+    <p class="muted small" id="pm-hint"></p>
+    <label>Was soll ausgerichtet werden?<textarea id="pm-input" maxlength="140" rows="3" placeholder="Ich denk an dich 💜"></textarea></label>
+    <div class="row"><span class="grow"></span><button class="btn primary" id="pm-send" type="button">Mitgeben</button></div>
+  </div>
+</dialog>
+<dialog id="d-pet-help" class="pet-dlg">  <div class="set">
+    <h2>So funktioniert euer Kätzchen</h2>
+    <ul class="pet-help">
+      <li><b>🍽️ Einmal am Tag füttern.</b> Wer zuerst kommt, füttert. Am Anfang ist es ein Ei, das gewärmt werden will.</li>
+      <li><b>🐣 Wachsen:</b> Nach 2 Tagen Pflege schlüpft es, ab Tag 9 ist es ein Kind, ab Tag 29 groß. Nur Tage mit Futter zählen.</li>
+      <li><b>💜 Laune:</b> sinkt langsam. Streicheln, Snacks, abgehakte To-dos und neue Einträge machen es glücklich.</li>
+      <li><b>🥺 Vergessen?</b> Ohne Futter wird es hungrig, dann traurig, nach 3 Tagen kränklich. Sterben kann es nie, Füttern hilft sofort.</li>
+      <li><b>🪙 Münzen:</b> Füttern +3, Streicheln +1 pro Tag, To-do erledigt oder Film gesehen +5, neuer Eintrag +2 (höchstens 40 am Tag durch Einträge), ihr beide am selben Tag da +5.</li>
+      <li><b>🔥 Serie:</b> zählt die Tage in Folge, an denen ihr beide reingeschaut habt.</li>
+      <li><b>💌 Botschaft:</b> Das Kätzchen richtet dem anderen eine kurze Nachricht aus.</li>
+      <li><b>🌙 Nachts</b> (22 bis 7 Uhr) schläft es. Antippen weckt es kurz.</li>
+    </ul>
+  </div>
+</dialog>
+
 <div id="toast" class="toast" role="status" hidden></div>
 
 <script src="supabase.js"></script>
 <script src="app.js"></script>
 <script src="admin.js"></script>
+<script src="pet.js"></script>
 </body>
 </html>

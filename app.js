@@ -218,15 +218,15 @@ function renderWho() {
   $('who').textContent = others.length ? `${state.me.display_name} & ${others.join(', ')}` : `${state.me.display_name} · warte auf deine Freundin`;
 }
 function renderTabs() {
-  if (state.tab !== 'cal' && !CATS.some(c => c.id === state.tab)) state.tab = 'notiz';
+  if (state.tab !== 'cal' && state.tab !== 'pet' && !CATS.some(c => c.id === state.tab)) state.tab = 'notiz';
   const today = todayStr(), evToday = state.entries.filter(e => e.category === 'event' && e.due_date && onDay(e, today)).length;
   $('tabs').innerHTML = CATS.map(c => {
     const n = state.entries.filter(e => e.category === c.id && !e.done).length;
     return `<button class="tab" role="tab" type="button" data-cat="${c.id}" style="--c:${c.color}" aria-selected="${c.id === state.tab}">${ICONS[c.id]}<span class="lbl">${esc(c.label)}</span><span class="short">${esc(c.short)}</span>${n ? `<span class="n">${n}</span>` : ''}</button>`;
-  }).join('') + `<button class="tab" role="tab" type="button" data-cat="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span class="lbl">Kalender</span><span class="short">Kalender</span>${evToday ? `<span class="n">${evToday}</span>` : ''}</button>`;
+  }).join('') + `<button class="tab" role="tab" type="button" data-cat="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span class="lbl">Kalender</span><span class="short">Kalender</span>${evToday ? `<span class="n">${evToday}</span>` : ''}</button>` + (window.NPpet?.tabHtml() || '');
   renderBnav();
 }
-// Leiste unten auf dem Handy: Listen · Kalender (die Listen selbst stehen oben als Knöpfe)
+// Leiste unten auf dem Handy: Listen · Kätzchen · Kalender (die Listen selbst stehen oben als Knöpfe)
 const LIST_ICO = svg('M4 5h2v2H4V5Zm4 0h12v2H8V5ZM4 11h2v2H4v-2Zm4 0h12v2H8v-2Zm-4 6h2v2H4v-2Zm4 0h12v2H8v-2Z');
 function renderBnav() {
   const b = $('bnav'); if (!b || !state.me) return;
@@ -234,6 +234,7 @@ function renderBnav() {
   const evToday = state.entries.filter(e => e.category === 'event' && e.due_date && onDay(e, todayStr())).length;
   const badge = n => n ? `<span class="n">${n}</span>` : '';
   b.innerHTML = `<button type="button" data-go="list" aria-selected="${CATS.some(c => c.id === state.tab)}">${LIST_ICO}<span>Listen</span>${badge(todos)}</button>`
+    + `<button type="button" data-go="pet" class="bnav-pet" aria-selected="${state.tab === 'pet'}">${window.NPpet?.bnavHtml() || '<span class="pet-circle"></span><span>Kätzchen</span>'}</button>`
     + `<button type="button" data-go="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span>Kalender</span>${badge(evToday)}</button>`;
 }
 $('bnav').addEventListener('click', e => {
@@ -300,11 +301,14 @@ function itemHtml(e, today, dayKey) {
 
 function render() {
   renderTabs();
-  const isCal = state.tab === 'cal';
+  const isCal = state.tab === 'cal', isPet = state.tab === 'pet';
   $('cal').hidden = !isCal;
-  $('tools').hidden = isCal;
-  $('list').hidden = isCal;
+  $('pet').hidden = !isPet;
+  $('tools').hidden = isCal || isPet;
+  $('list').hidden = isCal || isPet;
   document.body.classList.toggle('on-cal', isCal);
+  document.body.classList.toggle('on-pet', isPet);
+  if (isPet) { $('empty').hidden = true; return window.NPpet?.paint(); }
   if (isCal) { $('empty').hidden = true; return renderCal(); }
   store.set('lastList', state.tab);
   const cat = catOf(state.tab);
@@ -1005,7 +1009,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-21.13'; // must match the newest version in changelog.json
+const BUILD = '2026-12-21.14'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
@@ -1107,7 +1111,7 @@ function pushPrefs() {
 function setPushPrefs(p) {
   $('p-hour').value = String(p.hour ?? 9);
   for (const i of $('p-leads').querySelectorAll('input')) i.checked = (p.leads ?? [1, 0]).includes(Number(i.value));
-  for (const i of $('p-kinds').querySelectorAll('input')) i.checked = (p.kinds ?? ['event', 'todo', 'other']).includes(i.value);
+  for (const i of $('p-kinds').querySelectorAll('input')) i.checked = (p.kinds ?? ['event', 'todo', 'other', 'pet']).includes(i.value);
 }
 async function savePush() {
   const j = push.sub.toJSON(), p = pushPrefs();
@@ -1204,7 +1208,8 @@ function openFromLink(url) {
       state.calDay = day; state.calMonth = { y: +day.slice(0, 4), m: +day.slice(5, 7) - 1 };
     }
     render(); openEditor(e);
-  } else if (q.get('tab') === 'cal' || id) { state.tab = 'cal'; render(); }
+  } else if (q.get('tab') === 'pet') { state.tab = 'pet'; render(); }
+  else if (q.get('tab') === 'cal' || id) { state.tab = 'cal'; render(); }
 }
 if (/[?&](eintrag|tab)=/.test(location.search)) document.addEventListener('np:ready', () => {
   openFromLink(location.href);
@@ -1233,7 +1238,7 @@ $('d-edit').addEventListener('cancel', async e => {
   if (await confirmBox('Änderungen verwerfen?', 'Verwerfen')) $('d-edit').close();
 });
 
-window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen };
+window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen, store, renderBnav };
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
