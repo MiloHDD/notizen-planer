@@ -30,7 +30,23 @@ const STAGES = [
 const stageOf = days => [...STAGES].reverse().find(s => days >= s.from);
 
 /* ---------- Zeichnen ---------- */
-const INK = '#2a1a1d', KB = '#9a8ee0', KS = '#5d4fb0', KL = '#ece8ff';
+const INK = '#2a1a1d';
+// Arten: Farben und Besonderheiten. Neue Art = Eintrag hier + in np_pet_species erlauben
+const SPECIES = {
+  mond: { name: 'Mondkätzchen', b: '#9a8ee0', s: '#5d4fb0', l: '#ece8ff', i: '#f7b6d2', f: '#7c6fc9', egg: '#cfc8f5', w: '#5d4fb0' },
+  cheesecake: { name: 'Strawberry-Cheesecake-Katze', b: '#fff3d6', s: '#d6ad74', l: '', i: '#ffb3c1', f: '#b97a3e', egg: '#fff3d6', w: '#c9a27a' },
+};
+let SP = 'mond', KB, KS, KL, KI, KF, KW;
+function usePal(sp) { SP = SPECIES[sp] ? sp : 'mond'; ({ b: KB, s: KS, l: KL, i: KI, f: KF, w: KW } = SPECIES[SP]); }
+usePal('mond');
+let clipN = 0;
+// Erdbeersoße (läuft über die Kopfkante) und Keksboden, werden in den Körper geschnitten
+const drip = y => `<path d="M0 0 H200 V${y} q-8 0 -10 8 q-2 10 -8 10 q-6 0 -6 -10 q-2 -8 -12 -8 q-8 0 -10 14 q-2 12 -9 12 q-7 0 -8 -12 q-2 -14 -12 -14 q-10 0 -12 8 q-2 8 -8 8 q-6 0 -8 -8 q-2 -8 -12 -8 q-10 0 -11 16 q-1 10 -8 10 q-7 0 -8 -10 q-1 -16 -12 -16 q-8 0 -9 6 q-2 8 -8 8 q-6 0 -7 -8 q-1 -6 -6 -6 H0Z" fill="#e8455a"/><path d="M150 ${y - 14} q6 -4 10 2" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".55"/>`;
+const crust = (y, h = 40) => `<rect x="0" y="${y}" width="200" height="${h}" fill="#d49a5c"/><path d="M0 ${y} H200" stroke="#b97a3e" stroke-width="3"/>` + Array.from({ length: 17 }, (_, k) => { const x = 30 + k * 9; return `<circle cx="${x}" cy="${y + 8 + (x * 7) % 13}" r="${1.5 + (x % 3) * 0.5}" fill="#a86a32" opacity=".7"/>`; }).join('');
+function berry(x, y, s = 1, rot = 0) {
+  const seeds = [[-5, -2], [4, -3], [0, 4], [-6, 6], [6, 5], [0, -8]].map(([a, b]) => `<ellipse cx="${a}" cy="${b}" rx="1.3" ry="2" fill="#ffe680"/>`).join('');
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="M0 16 C-14 8 -14 -8 -9 -11 C-4 -14 4 -14 9 -11 C14 -8 14 8 0 16Z" fill="#e8455a" stroke="#b52a40" stroke-width="2" stroke-linejoin="round"/>${seeds}<path d="M-8 -11 l3 -6 4 4 1 -6 3 6 4 -4 1 6z" fill="#5fb878" stroke="#3d8a55" stroke-width="1.5" stroke-linejoin="round"/></g>`;
+}
 const sparkle = (x, y, s = 1, c = '#ffc94a') => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 -10l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="${c}"/>`;
 const moon = (x, y, s = 1) => `<path transform="translate(${x} ${y}) scale(${s})" d="M2 -9a9 9 0 1 0 7 15a7 7 0 1 1 -7 -15z" fill="#ffd34d"/>`;
 const heartPath = 'M50 92C50 92 4 64 4 32 4 15 17 4 31 4c9 0 16 5 19 12 3-7 10-12 19-12 14 0 27 11 27 28 0 32-46 60-46 60z';
@@ -57,7 +73,7 @@ function face(cx, cy, s, mood) {
   if (mood === 'sad') f += `<path d="M${cx - 16 * s} ${cy + 8 * s} q-3 6 0 9 q3 -3 0 -9z" fill="#7fc4ff"/>`;
   return f;
 }
-const whisk = (cx, cy, s) => [-1, 1].flatMap(d => [-1, 1].map(k => `<path d="M${cx + d * 20 * s} ${cy} l${d * 14 * s} ${k * 4 * s}" stroke="${KS}" stroke-width="2" stroke-linecap="round"/>`)).join('');
+const whisk = (cx, cy, s) => [-1, 1].flatMap(d => [-1, 1].map(k => `<path d="M${cx + d * 20 * s} ${cy} l${d * 14 * s} ${k * 4 * s}" stroke="${KW}" stroke-width="2" stroke-linecap="round"/>`)).join('');
 
 const GEO = {
   baby: { cx: 100, cy: 136, rx: 40, ry: 38, ear: 16, fy: 128, s: 0.9, wy: 138, my: 108, ms: 0.8, feet: 174, fr: 9,
@@ -71,8 +87,11 @@ function catBody(g) {
   const { cx, cy, rx, ry, ear } = g;
   const tail = `<path d="${g.tail}" stroke="${KS}" stroke-width="${g.tw}" fill="none" stroke-linecap="round"/><path d="${g.tail}" stroke="${KB}" stroke-width="${g.tw / 2}" fill="none" stroke-linecap="round"/>`;
   const ears = `<path d="M${cx - rx * 0.75} ${cy - ry * 0.55} L${cx - rx * 0.7} ${cy - ry - ear} L${cx - rx * 0.15} ${cy - ry * 0.85}Z M${cx + rx * 0.75} ${cy - ry * 0.55} L${cx + rx * 0.7} ${cy - ry - ear} L${cx + rx * 0.15} ${cy - ry * 0.85}Z" fill="${KB}" stroke="${KS}" stroke-width="4" stroke-linejoin="round"/>`
-    + `<path d="M${cx - rx * 0.62} ${cy - ry * 0.7} L${cx - rx * 0.62} ${cy - ry - ear * 0.6} L${cx - rx * 0.3} ${cy - ry * 0.85}Z M${cx + rx * 0.62} ${cy - ry * 0.7} L${cx + rx * 0.62} ${cy - ry - ear * 0.6} L${cx + rx * 0.3} ${cy - ry * 0.85}Z" fill="#f7b6d2"/>`;
-  return `<g class="pet-tail">${tail}</g>` + ears + `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${KB}" stroke="${KS}" stroke-width="4"/><ellipse cx="${cx}" cy="${cy + ry * 0.45}" rx="${rx * 0.55}" ry="${ry * 0.42}" fill="${KL}"/>`;
+    + `<path d="M${cx - rx * 0.62} ${cy - ry * 0.7} L${cx - rx * 0.62} ${cy - ry - ear * 0.6} L${cx - rx * 0.3} ${cy - ry * 0.85}Z M${cx + rx * 0.62} ${cy - ry * 0.7} L${cx + rx * 0.62} ${cy - ry - ear * 0.6} L${cx + rx * 0.3} ${cy - ry * 0.85}Z" fill="${KI}"/>`;
+  const body = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${KB}"/>`, line = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="${KS}" stroke-width="4"/>`;
+  let inside = KL ? `<ellipse cx="${cx}" cy="${cy + ry * 0.45}" rx="${rx * 0.55}" ry="${ry * 0.42}" fill="${KL}"/>` : '';
+  if (SP === 'cheesecake') { const id = 'pc' + (++clipN); inside = `<clipPath id="${id}"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/></clipPath><g clip-path="url(#${id})">${drip(cy - ry + ry * 0.42)}${crust(cy + ry * 0.62)}</g>`; }
+  return `<g class="pet-tail">${tail}</g>` + ears + body + inside + line;
 }
 
 /* Zubehör */
@@ -102,30 +121,37 @@ const EGG = 'M100 38C134 38 154 92 154 124C154 158 130 176 100 176C70 176 46 158
 const shadow = w => `<ellipse cx="100" cy="184" rx="${w}" ry="7" fill="#000" opacity=".12"/>`;
 function eggSvg(p, mood) {
   const cold = mood === 'sad' || mood === 'sick';
-  const fill = cold ? '#c9d6f2' : '#cfc8f5';
+  const fill = cold ? '#c9d6f2' : SPECIES[SP].egg;
   let cracks = '';
   if (p.care_days >= 1) cracks = `<path d="M72 92 l10 8 -6 8 10 6" stroke="${KS}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
   const frost = cold ? `<g opacity=".9"><path d="M118 70 v24 M106 82 h24 M110 74 l16 16 M126 74 l-16 16" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>` : '';
-  return shadow(44) + `<g class="pet-egg"><path d="${EGG}" fill="${fill}" stroke="${KS}" stroke-width="4"/>` + moon(100, 92, 1.6) + sparkle(76, 130, 0.8, '#fff') + sparkle(124, 142, 0.6, '#fff') + sparkle(118, 110, 0.5, '#fff')
+  const id = 'pe' + (++clipN);
+  const deco = SP === 'cheesecake'
+    ? `<clipPath id="${id}"><path d="${EGG}"/></clipPath><g clip-path="url(#${id})">${crust(146)}${[[80, 96], [118, 82], [122, 122], [84, 128], [100, 108]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="4.8" fill="#e8455a"/>`).join('')}</g><path d="${EGG}" fill="none" stroke="${KS}" stroke-width="4"/>`
+    : moon(100, 92, 1.6) + sparkle(76, 130, 0.8, '#fff') + sparkle(124, 142, 0.6, '#fff') + sparkle(118, 110, 0.5, '#fff');
+  return shadow(44) + `<g class="pet-egg"><path d="${EGG}" fill="${fill}" stroke="${KS}" stroke-width="4"/>` + deco
     + `<path d="M76 70c-8 10-12 22-12 32" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".6"/>` + cracks + frost + '</g>';
 }
 const ZIG = 'M46 118 L58 108 L70 120 L82 106 L94 120 L106 106 L118 120 L130 106 L142 120 L154 110';
-function hatchSvg() {
-  const head = `<path d="M78 82 L76 56 L94 70Z M122 82 L124 56 L106 70Z" fill="${KB}" stroke="${KS}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="100" cy="94" r="28" fill="${KB}" stroke="${KS}" stroke-width="4"/>` + face(100, 98, 0.8, 'happy') + moon(100, 76, 0.8);
-  const bottom = `<path d="${ZIG} C156 150 132 176 100 176 C68 176 44 152 46 118Z" fill="#cfc8f5" stroke="${KS}" stroke-width="4" stroke-linejoin="round"/>`;
-  const cap = `<g transform="rotate(-18 100 60)"><path d="M70 64 L80 52 L90 62 L100 50 L110 62 L120 52 L130 64 C128 40 116 28 100 28 C84 28 72 40 70 64Z" fill="#cfc8f5" stroke="${KS}" stroke-width="4" stroke-linejoin="round"/></g>`;
+function hatchSvg(sp) {
+  usePal(sp);
+  const head = `<path d="M78 82 L76 56 L94 70Z M122 82 L124 56 L106 70Z" fill="${KB}" stroke="${KS}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="100" cy="94" r="28" fill="${KB}" stroke="${KS}" stroke-width="4"/>` + (SP === 'cheesecake' ? (() => { const id = 'ph' + (++clipN); return `<clipPath id="${id}"><circle cx="100" cy="94" r="28"/></clipPath><g clip-path="url(#${id})">${drip(80)}</g><circle cx="100" cy="94" r="28" fill="none" stroke="${KS}" stroke-width="4"/>`; })() : '') + face(100, 98, 0.8, 'happy') + (SP === 'mond' ? moon(100, 76, 0.8) : '');
+  const bottom = `<path d="${ZIG} C156 150 132 176 100 176 C68 176 44 152 46 118Z" fill="${SPECIES[SP].egg}" stroke="${KS}" stroke-width="4" stroke-linejoin="round"/>`;
+  const cap = `<g transform="rotate(-18 100 60)"><path d="M70 64 L80 52 L90 62 L100 50 L110 62 L120 52 L130 64 C128 40 116 28 100 28 C84 28 72 40 70 64Z" fill="${SPECIES[SP].egg}" stroke="${KS}" stroke-width="4" stroke-linejoin="round"/></g>`;
   return shadow(48) + head + bottom + cap + sparkle(36, 70) + sparkle(166, 82) + sparkle(150, 40);
 }
 function catSvg(p, mood, { size = 200, cls = '' } = {}) {
+  usePal(p.species);
   const st = stageOf(p.care_days).id;
   let inner;
   if (st === 'egg') inner = eggSvg(p, mood);
   else {
     const g = GEO[st], worn = p.worn || {};
-    const cape = st === 'gross' ? `<path d="M58 92 Q100 108 142 92 L176 180 Q100 194 24 180Z" fill="#3f3a8a" opacity=".9"/>` + sparkle(38, 168, 0.6, '#ffd34d') + sparkle(164, 172, 0.6, '#ffd34d') + sparkle(48, 140, 0.4, '#fff') : '';
-    const feet = `<ellipse cx="${100 - g.fr * 1.6}" cy="${g.feet}" rx="${g.fr}" ry="${g.fr * 0.55}" fill="#7c6fc9"/><ellipse cx="${100 + g.fr * 1.6}" cy="${g.feet}" rx="${g.fr}" ry="${g.fr * 0.55}" fill="#7c6fc9"/>`;
+    const cape = st === 'gross' && SP === 'mond' ? `<path d="M58 92 Q100 108 142 92 L176 180 Q100 194 24 180Z" fill="#3f3a8a" opacity=".9"/>` + sparkle(38, 168, 0.6, '#ffd34d') + sparkle(164, 172, 0.6, '#ffd34d') + sparkle(48, 140, 0.4, '#fff') : '';
+    const feet = `<ellipse cx="${100 - g.fr * 1.6}" cy="${g.feet}" rx="${g.fr}" ry="${g.fr * 0.55}" fill="${KF}"/><ellipse cx="${100 + g.fr * 1.6}" cy="${g.feet}" rx="${g.fr}" ry="${g.fr * 0.55}" fill="${KF}"/>`;
+    const deco = SP === 'mond' ? moon(g.cx, g.my, g.ms) : !worn.hat ? berry(g.cx, g.cy - g.ry - 6, 1.1 * g.s) : '';
     const sick = mood === 'sick' ? `<g transform="translate(${g.cx + g.rx * 0.35} ${g.cy - g.ry * 0.62}) rotate(30)"><rect x="-13" y="-5" width="26" height="10" rx="5" fill="#ffd7b5" stroke="#d9a77d" stroke-width="1.5"/><path d="M-3 -2v4M3 -2v4" stroke="#d9a77d" stroke-width="1.5"/></g>` : '';
-    inner = shadow(g.rx + 4) + cape + `<g class="pet-body">` + catBody(g) + feet + face(g.cx, g.fy, g.s, mood) + whisk(g.cx, g.wy, g.s) + moon(g.cx, g.my, g.ms) + sick
+    inner = shadow(g.rx + 4) + cape + `<g class="pet-body">` + catBody(g) + feet + face(g.cx, g.fy, g.s, mood) + whisk(g.cx, g.wy, g.s) + deco + sick
       + wearNeck(worn.neck, g) + wearEyes(worn.eyes, g) + wearHat(worn.hat, g) + '</g>';
   }
   return `<svg class="pet-svg ${cls} mood-${mood}" viewBox="0 0 200 200" width="${size}" height="${size}" aria-hidden="true">${inner}</svg>`;
@@ -181,7 +207,7 @@ async function rpc(fn, args) {
   if (error) throw error;
   return data;
 }
-const PET_ERR = { pet_already_fed: 'Heute gab es schon Futter. Morgen wieder!', pet_coins: 'Dafür reichen die Münzen noch nicht.', pet_owned: 'Das habt ihr schon.', pet_egg: 'Snacks gibt es erst, wenn das Kätzchen geschlüpft ist.', pet_bad_name: 'Der Name darf 1 bis 16 Zeichen haben.', pet_bad_msg: 'Die Botschaft darf bis zu 140 Zeichen haben.' };
+const PET_ERR = { pet_already_fed: 'Heute gab es schon Futter. Morgen wieder!', pet_coins: 'Dafür reichen die Münzen noch nicht.', pet_owned: 'Das habt ihr schon.', pet_egg: 'Snacks gibt es erst, wenn das Kätzchen geschlüpft ist.', pet_bad_name: 'Der Name darf 1 bis 16 Zeichen haben.', pet_bad_msg: 'Die Botschaft darf bis zu 140 Zeichen haben.', pet_bad_species: 'Diese Katze gibt es nicht.' };
 const petErr = e => { const m = String(e?.message || ''); const k = Object.keys(PET_ERR).find(k => m.includes(k)); return k ? PET_ERR[k] : errText(e); };
 
 function setRow(r) {
@@ -355,9 +381,14 @@ async function shopClick(e) {
 }
 
 /* Name & Botschaft */
+function renderSpecies() {
+  const grown = { ...pet.row, care_days: Math.max(pet.row.care_days, 9) };
+  $('pn-species').innerHTML = Object.entries(SPECIES).map(([id, sp]) => `<button type="button" class="pn-sp${(pet.row.species || 'mond') === id ? ' on' : ''}" data-sp="${id}">${catSvg({ ...grown, species: id, worn: {} }, 'happy', { size: 90 })}<span>${esc(sp.name)}</span></button>`).join('');
+  $('pn-preview').innerHTML = catSvg({ ...pet.row, care_days: Math.max(pet.row.care_days, 2) }, 'happy', { size: 110 });
+}
 function openName() {
   $('pn-input').value = pet.row.name || '';
-  $('pn-preview').innerHTML = catSvg({ ...pet.row, care_days: Math.max(pet.row.care_days, 2) }, 'happy', { size: 110 });
+  renderSpecies();
   $('d-pet-name').showModal();
 }
 async function saveName() {
@@ -385,7 +416,7 @@ function celebrate(from, to) {
   if (to === 'baby') {
     c.innerHTML = catSvg({ ...pet.row, care_days: 1 }, 'ok', { size: 220, cls: 'big' });
     bounce('wobble', 1200);
-    setTimeout(() => { c.innerHTML = `<svg class="pet-svg big" viewBox="0 0 200 200" width="220" height="220">${hatchSvg()}</svg>`; bounce('pop', 700); fx('✨', 6); }, 1300);
+    setTimeout(() => { c.innerHTML = `<svg class="pet-svg big" viewBox="0 0 200 200" width="220" height="220">${hatchSvg(pet.row.species)}</svg>`; bounce('pop', 700); fx('✨', 6); }, 1300);
     setTimeout(() => { pet.anim = false; paint(); bounce('pop', 700); fx('💜', 6); say('Hallo! Ich bin da! 💜', 6000); if (!pet.row.name) setTimeout(openName, 1200); }, 3000);
   } else {
     bounce('pop', 700); fx('✨', 8);
@@ -403,6 +434,10 @@ $('pet-name-btn').onclick = openName;
 $('shop-list').addEventListener('click', shopClick);
 $('shop-tabs').addEventListener('click', shopClick);
 $('pn-save').onclick = saveName;
+$('pn-species').addEventListener('click', async e => {
+  const b = e.target.closest('[data-sp]'); if (!b || b.classList.contains('on')) return;
+  try { setRow(await rpc('np_pet_species', { p_species: b.dataset.sp })); renderSpecies(); } catch (err) { toast(petErr(err)); }
+});
 $('pn-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveName(); } });
 $('pm-send').onclick = sendMsg;
 $('pet-msg').addEventListener('click', async e => {
