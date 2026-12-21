@@ -231,7 +231,7 @@ function renderTabs() {
 // Leiste unten auf dem Handy. Testversion: A = Listen · Kätzchen · Kalender (Listen oben), B = Notizen · To-dos · Kätzchen · Kalender · Mehr
 const LIST_ICO = svg('M4 5h2v2H4V5Zm4 0h12v2H8V5ZM4 11h2v2H4v-2Zm4 0h12v2H8v-2Zm-4 6h2v2H4v-2Zm4 0h12v2H8v-2Z');
 const MORE_CATS = ['date', 'watch', 'sonstiges'];
-let navMode = store.get('navMode', 'b');
+let navMode = store.get('navMode', 'a');
 const applyNav = () => {
   document.documentElement.classList.toggle('nav-a', navMode === 'a');
   document.documentElement.classList.toggle('nav-b', navMode === 'b');
