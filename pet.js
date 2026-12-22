@@ -185,7 +185,7 @@ const memberName = id => state.members.find(m => m.user_id === id)?.display_name
 const LINES = {
   egg: ['*wackel wackel*', 'Hier drin ist es kuschelig.', '*tock tock*', 'Bald bin ich da!'],
   happy: ['Ich hab euch lieb!', 'Schnurr …', 'Was machen wir heute?', 'Heute ist ein schöner Tag!', 'Ihr seid die Besten!'],
-  ok: ['Miau?', 'Ein Leckerli wär schön.', 'Streichelst du mich?', 'Hab ihr heute schon was abgehakt?'],
+  ok: ['Miau?', 'Ein Leckerli wär schön.', 'Streichelst du mich?', 'Habt ihr heute schon was abgehakt?'],
   hungry: ['Ich hab Hunger …', 'Gibt es heute was zu essen?', 'Mein Bauch knurrt!'],
   sad: ['Mir ist so langweilig …', 'Habt ihr mich vergessen?', 'Ich vermisse euch …'],
   sick: ['Mir geht es nicht gut …', 'Etwas Futter würde helfen …'],

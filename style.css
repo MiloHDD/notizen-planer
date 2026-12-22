@@ -4,6 +4,8 @@
   --accent-ink:#ffffff;
   --date:#c2367a;--todo:#2f7d6d;--notiz:#e2483d;--sonst:#6b5bd6;
   --radius:16px;
+  --danger:light-dark(#c62828,#ff8f87);
+  --z:1;
 }
 :root[data-mode=light]{color-scheme:light}
 :root[data-mode=dark]{color-scheme:dark}
@@ -82,12 +84,12 @@ textarea{resize:vertical;min-height:90px}
 input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px;border-color:var(--accent)}
 .btn{font:inherit;font-weight:600;min-height:46px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.btn.danger{color:#c62828;border-color:light-dark(#f3c4c4,#5a2a2a)}
+.btn.danger{color:var(--danger);border-color:light-dark(#f3c4c4,#5a2a2a)}
 .auth .btn{width:100%}
 .btn:disabled{opacity:.6}
 .link{background:none;border:0;color:var(--accent);font:inherit;font-weight:500;padding:12px 0 0;cursor:pointer;min-height:44px}
 .msg{min-height:1.5em;font-size:14px;margin:10px 0 0;color:var(--muted)}
-.msg.err{color:#c62828}
+.msg.err{color:var(--danger)}
 .or{text-align:center;color:var(--muted);margin:16px 0;font-size:14px}
 
 .top{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line)}
@@ -255,7 +257,7 @@ select{-webkit-appearance:none;appearance:none;background-image:url("data:image/
 
 /* ---------- What's new ---------- */
 .news-kicker{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--accent)}
-.news{max-height:55vh;overflow:auto;margin-bottom:8px}
+.news{max-height:calc(55vh / var(--z));overflow:auto;margin-bottom:8px}
 .news section + section{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 .news h3{font-size:16px;margin:0}
 .news p{margin:2px 0 6px}
@@ -330,7 +332,7 @@ dialog.sheet{width:min(440px,calc(100% - 16px))}
 .sheet-list{display:grid;gap:6px;margin-bottom:12px}
 .sheet-btn{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:inherit;font-weight:600;text-align:start;cursor:pointer}
 .sheet-btn:hover{border-color:var(--c,var(--accent))}
-.sheet-btn.danger{color:#c62828}
+.sheet-btn.danger{color:var(--danger)}
 .sheet-btn .dot{width:14px;height:14px;border-radius:999px;background:var(--c)}
 .btn.wide{width:100%}
 @media (prefers-reduced-motion:reduce){.swipe .item{transition:none!important}}
@@ -454,7 +456,7 @@ dialog.img-dlg{max-width:min(90vw,960px)}
 .type-list .ti{flex:none;width:32px;text-align:center;font-size:22px}
 .type-list .tl{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .type-list .tl small{display:block;font-weight:500;color:var(--muted);font-size:12.5px}
-.type-list .t-del{flex:none;color:#c62828;min-height:36px}
+.type-list .t-del{flex:none;color:var(--danger);min-height:36px}
 .type-form h3{font-size:17px;margin:0 0 8px}
 .type-new{display:flex;gap:8px}
 .type-new input{margin:0}
@@ -471,10 +473,11 @@ dialog #f-type{padding:0;margin-top:6px}
 @media (min-width:1700px){
   .top-in,.tabs,.wrap,.ad-nav{max-width:1400px}
 }
-@media (min-width:2200px){html{zoom:1.25}}
-@media (min-width:2800px){html{zoom:1.5}}
-@media (min-width:3400px){html{zoom:1.75}}
-@media (min-width:4400px){html{zoom:2.25}}
+html{zoom:var(--z)}
+@media (min-width:2200px){:root{--z:1.25}}
+@media (min-width:2800px){:root{--z:1.5}}
+@media (min-width:3400px){:root{--z:1.75}}
+@media (min-width:4400px){:root{--z:2.25}}
 @media (min-width:1700px){.grid .day{height:112px}}
 @media (max-width:640px){.ad-nav{flex-wrap:wrap;overflow:visible}}
 
@@ -702,7 +705,67 @@ button.pet-chip{cursor:pointer;padding:4px 8px}
 .adp-wear.on{background:var(--pet);border-color:var(--pet);color:#fff}
 .ad-list.adp-log li{display:block;padding:6px 8px 8px 12px}
 .adp-le{display:flex;align-items:center;justify-content:space-between}
-.adp-del{border:0;background:none;color:#c62828;font-size:16px;width:36px;height:32px;cursor:pointer;border-radius:8px}
+.adp-del{border:0;background:none;color:var(--danger);font-size:16px;width:36px;height:32px;cursor:pointer;border-radius:8px}
 .adp-log .adp-txt{margin:2px 0 0;min-height:0;resize:vertical;padding:8px 10px;font-size:15px}
 #adp-log-add{margin-top:8px}
 .adp-actions{margin-top:20px}
+
+/* Dunkle Farbthemen haben helle Knöpfe: dunkle Schrift darauf ist besser lesbar */
+[data-theme=rose],[data-theme=ozean],[data-theme=wald],[data-theme=lavendel],[data-theme=winter]{--accent-ink:light-dark(#ffffff,#10151c)}
+.fab,.day.today .num{color:var(--accent-ink)}
+@media (max-width:640px){.bnav .n{color:var(--accent-ink)}}
+
+/* ---------- Feinschliff nach dem Test auf allen Geräten ---------- */
+/* Hinweis unten: liegt als Popover über offenen Fenstern */
+.toast[popover]{inset:auto;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));margin:0;border:0;width:max-content;pointer-events:none;box-shadow:0 6px 24px #0004}
+@media (max-width:640px){.toast[popover]{bottom:calc(150px + env(safe-area-inset-bottom))}}
+@media (min-width:960px){.toast[popover]{bottom:32px}}
+/* Großes Bild: Fenster so groß wie das Bild, ohne schwarze Balken, immer ganz sichtbar */
+dialog.img-dlg{width:fit-content}
+dialog.img-dlg[open]{display:flex;flex-direction:column}
+.img-dlg img{flex:0 1 auto;min-height:0;max-height:calc(100vh / var(--z) - 160px);object-fit:contain}
+.img-dlg p{flex:none}
+.img-dlg .x-wrap{flex:none}
+/* Abstände */
+.day-head{margin-bottom:10px}
+#d-set .link{display:block;padding:0;text-align:start}
+#st-members{margin-bottom:14px}
+.auth .msg:empty{display:none}
+#shop-note{margin-top:12px}
+/* Kalender am Handy: Punkte bleiben in einer Zeile, Bild verdeckt die Zahl nicht */
+@media (max-width:599px){
+  .grid .day .dots{flex-wrap:nowrap;gap:2px}
+  .dots i{flex:none;width:6px;height:6px}
+  .grid .day.pic .dots{padding:1px 3px;bottom:3px}
+  .grid .day.pic .num{width:24px;height:24px;font-size:14px}
+}
+/* Tablet und Handy quer: alle Bereiche passen nebeneinander */
+@media (min-width:641px) and (max-width:959px){
+  .tabs{gap:5px;padding-right:32px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+  .tab{font-size:14px;padding:0 10px;gap:4px}
+  .tab .lbl{display:none}
+  .tab .short{display:inline}
+  .tab .n{padding:0 6px}
+}
+@media (max-width:640px){.tabs{padding-right:32px}}
+/* Kätzchen: Kopfzeile bleibt einzeilig, Knöpfe nicht gequetscht */
+.pet-head{flex-wrap:nowrap}
+.pet-head h2,.pet-sub{overflow-wrap:anywhere}
+.pet-chip{flex:none}
+@media (max-width:360px){.pet-head{gap:5px}.pet-chip{font-size:13px;padding:3px 7px}.pet-head h2{font-size:19px}.pet-sub{font-size:12px}}
+@media (min-width:960px) and (max-width:1199px){.pet-actions{grid-template-columns:repeat(2,1fr)}}
+/* Sehr schmale Geräte (zugeklapptes Falt-Handy) */
+@media (max-width:340px){
+  .code-row{flex-wrap:wrap}
+  .code-row code{flex:1 1 100%;font-size:18px}
+  .code-row .btn{flex:1}
+  .cal-head h2{font-size:14.5px}
+  .cal-head .icon-btn{width:30px}
+  .seg button{font-size:12.5px;padding:0 2px}
+  .shop-preview{width:84px;height:84px}
+  .shop-preview svg{width:84px;height:84px}
+  .shop-item{gap:8px;padding:8px}
+  .shop-ico{width:28px;font-size:22px}
+  .shop-name{font-size:14px;hyphens:auto;-webkit-hyphens:auto}
+  .shop-item .btn{padding:0 9px;font-size:14px}
+}

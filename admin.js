@@ -1,6 +1,5 @@
 {
-const { sb, state, CATS, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, show } = window.NP;
-const APP_VERSION = '2026-12-21.7';
+const { sb, state, CATS, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, show, BUILD } = window.NP;
 const REPO = 'MiloHDD/notizen-planer';
 const KIND = { manual: 'Manuell', auto: 'Automatisch', 'before-restore': 'Vor Wiederherstellung' };
 
@@ -94,13 +93,14 @@ $('ad-member-list').addEventListener('click', async e => {
     const { error } = await sb.rpc('np_admin_rename_member', { p_user: id, p_name: name });
     if (error) return toast(errText(error));
     if (id === state.user.id) state.me.display_name = name;
+    const m = state.members.find(x => x.user_id === id); if (m) m.display_name = name;
     toast('Name gespeichert'); window.NP.renderWho();
   } else if (b.dataset.act === 'remove') {
     const name = li.querySelector('.name-in').value;
     if (!(await confirmBox(`${name} aus eurem Bereich entfernen? Die Person sieht dann keine Einträge mehr. Ihre Einträge bleiben erhalten.`, 'Entfernen'))) return;
     const { error } = await sb.rpc('np_admin_remove_member', { p_user: id });
     if (error) return toast(errText(error));
-    toast('Entfernt'); loadMembers(); window.NP.renderWho();
+    toast('Entfernt'); await loadMembers(); window.NP.renderWho();
   }
 });
 $('ad-newcode').onclick = async () => {
@@ -150,10 +150,13 @@ $('ad-bk-create').onclick = async () => {
   toast('Backup gespeichert'); loadBackups();
 };
 $('ad-bk-download').onclick = async () => {
-  const { data, error } = await sb.from('np_entries').select('*').eq('space_id', state.me.space_id).order('created_at');
-  if (error) return toast(errText(error));
+  const [{ data, error }, types] = await Promise.all([
+    sb.from('np_entries').select('*').eq('space_id', state.me.space_id).order('created_at'),
+    sb.from('np_event_types').select('id,label,icon,yearly').eq('space_id', state.me.space_id).order('created_at'),
+  ]);
+  if (error || types.error) return toast(errText(error || types.error));
   const entries = data.map(({ space_id, ...e }) => e);
-  downloadJson({ app: 'unser-planer', version: 1, exported_at: new Date().toISOString(), settings: state.space.settings || {}, entries }, `planer-backup_${stamp()}.json`);
+  downloadJson({ app: 'unser-planer', version: 1, exported_at: new Date().toISOString(), settings: state.space.settings || {}, event_types: types.data, entries }, `planer-backup_${stamp()}.json`);
 };
 
 function askRestore(info) {
@@ -213,7 +216,7 @@ $('ad-bk-file').addEventListener('change', async e => {
 
 /* ---------- Website versions (public GitHub history) ---------- */
 async function loadVersions() {
-  $('ad-app-version').textContent = 'Diese Version: ' + APP_VERSION;
+  $('ad-app-version').textContent = 'Diese Version: ' + BUILD;
   const list = $('ad-ver-list');
   list.innerHTML = '<li class="muted small">Lade Versionen …</li>';
   try {

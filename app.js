@@ -71,7 +71,9 @@ function show(view) {
 let toastT;
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
-  clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2600);
+  // Als Popover, damit der Hinweis auch über offenen Fenstern liegt und nicht dahinter verschwindet
+  if (t.showPopover) { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); }
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; if (t.hidePopover && t.matches(':popover-open')) t.hidePopover(); }, 2600);
 }
 function setMsg(el, text, err) { el.textContent = text || ''; el.classList.toggle('err', !!err); }
 
@@ -118,8 +120,8 @@ $('f-auth').addEventListener('submit', async e => {
       const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
       if (error) throw error;
       if (!data.session) {
+        signup = true; $('a-toggle').click(); // zurück zum Einloggen (leert die Meldung, darum erst danach setzen)
         setMsg($('a-msg'), 'Fast fertig: Wir haben dir eine E-Mail geschickt. Klick auf den Link darin und logge dich danach hier ein.');
-        signup = true; $('a-toggle').click();
         return;
       }
     } else {
@@ -225,6 +227,15 @@ function renderTabs() {
     return `<button class="tab" role="tab" type="button" data-cat="${c.id}" style="--c:${c.color}" aria-selected="${c.id === state.tab}">${ICONS[c.id]}<span class="lbl">${esc(c.label)}</span><span class="short">${esc(c.short)}</span>${n ? `<span class="n">${n}</span>` : ''}</button>`;
   }).join('') + `<button class="tab" role="tab" type="button" data-cat="cal" style="--c:var(--cal)" aria-selected="${state.tab === 'cal'}">${ICONS.cal}<span class="lbl">Kalender</span><span class="short">Kalender</span>${evToday ? `<span class="n">${evToday}</span>` : ''}</button>` + (window.NPpet?.tabHtml() || '');
   renderBnav();
+  // Gewählten Bereich ins Bild holen (nur beim Wechsel, nicht bei jedem Live-Update)
+  const key = state.tab + (state.entries.length ? '+' : '');
+  if (state.shownTab !== key) { state.shownTab = key; showSelectedTab(); }
+}
+function showSelectedTab() {
+  const box = $('tabs'), t = box.querySelector('[aria-selected=true]'); if (!t || !box.clientWidth) return;
+  const l = t.offsetLeft - box.offsetLeft, pad = 32;
+  if (l - pad < box.scrollLeft) box.scrollLeft = l - pad;
+  else if (l + t.offsetWidth + pad > box.scrollLeft + box.clientWidth) box.scrollLeft = l + t.offsetWidth + pad - box.clientWidth;
 }
 // Leiste unten auf dem Handy: Listen · Kätzchen · Kalender (die Listen selbst stehen oben als Knöpfe)
 const LIST_ICO = svg('M4 5h2v2H4V5Zm4 0h12v2H8V5ZM4 11h2v2H4v-2Zm4 0h12v2H8v-2Zm-4 6h2v2H4v-2Zm4 0h12v2H8v-2Z');
@@ -248,7 +259,6 @@ $('tabs').addEventListener('click', e => {
   state.tab = b.dataset.cat; store.set('tab', state.tab);
   if (CATS.some(c => c.id === state.tab)) store.set('lastList', state.tab);
   render();
-  b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 });
 
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -495,9 +505,11 @@ function move(cx, cy, ev) {
   if (full !== swipe.full) { swipe.full = full; swipe.li.classList.toggle('full', full); if (full) navigator.vibrate?.(12); }
   if (!swipe.raf) swipe.raf = requestAnimationFrame(() => { swipe.raf = 0; if (swipe.li) paint(swipe.li, swipe.x, 0); });
 }
-function end() {
+function end(ev) {
   clearTimeout(swipe.timer);
   const li = swipe.li; if (!li) return;
+  // Nach langem Drücken: der Klick beim Loslassen würde sonst das gerade geöffnete Menü treffen (und schließen)
+  if (swipe.mode === 'long' && ev?.type === 'touchend' && ev.cancelable) ev.preventDefault();
   cancelAnimationFrame(swipe.raf); swipe.raf = 0;
   li.classList.remove('dragging');
   if (swipe.mode === 'x' || swipe.mode === 'long') { swipe.justSwiped = true; setTimeout(() => (swipe.justSwiped = false), 300); }
@@ -529,7 +541,7 @@ for (const id of ['list', 'cal-list']) {
       start(li, e.touches[0].clientX, e.touches[0].clientY);
     }, { passive: true });
     el.addEventListener('touchmove', e => move(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
-    el.addEventListener('touchend', end);
+    el.addEventListener('touchend', end, { passive: false });
     el.addEventListener('touchcancel', end);
   } else {
     // pen / touch on hybrid devices without touch events
@@ -604,7 +616,8 @@ async function runAction(act, entry, li) {
   } else if (act === 'move') {
     const cat = await pickCategory(entry); if (!cat) return;
     ok = await confirmBox(`${t} nach „${catOf(cat).label}“ verschieben?`, 'Verschieben', false);
-    if (ok) patch = { category: cat };
+    // Ein verschobenes Ereignis ist keins mehr: sonst käme die Notiz jedes Jahr wieder
+    if (ok) patch = { category: cat, ...(entry.category === 'event' ? { event_type: null, event_time: null, repeat_yearly: false } : {}) };
   }
   if (!patch) return;
   const { data, error } = await sb.from('np_entries').update(patch).eq('id', entry.id).select().single();
@@ -880,7 +893,7 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || $('v-main').hidden || document.querySelector('dialog[open]')) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openEditor(null); }
-  else if (e.key === '/' && state.tab !== 'cal') { e.preventDefault(); $('q').focus(); }
+  else if (e.key === '/' && CATS.some(c => c.id === state.tab)) { e.preventDefault(); $('q').focus(); }
 });
 $('e-cancel').onclick = () => $('d-edit').close();
 
@@ -1009,7 +1022,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-21.15'; // must match the newest version in changelog.json
+const BUILD = '2026-12-22.1'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
@@ -1238,7 +1251,7 @@ $('d-edit').addEventListener('cancel', async e => {
   if (await confirmBox('Änderungen verwerfen?', 'Verwerfen')) $('d-edit').close();
 });
 
-window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen, store, renderBnav };
+window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen, store, renderBnav, BUILD };
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }

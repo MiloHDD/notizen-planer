@@ -1,5 +1,16 @@
 [
   {
+    "version": "2026-12-22.1",
+    "date": "2026-12-22",
+    "title": "Großer Test: alles geradegezogen",
+    "items": [
+      "Hinweise wie „Gespeichert“ oder „Keine Verbindung“ erscheinen jetzt vor offenen Fenstern statt dahinter",
+      "Lange auf einen Eintrag drücken: Das Menü bleibt jetzt auf allen Handys offen",
+      "Schöner auf kleinen Handys, Tablets und quer: Bereiche passen nebeneinander, Bilder ohne schwarze Balken, Kalender-Punkte verdecken keine Zahl mehr",
+      "Heruntergeladene Backups enthalten jetzt auch eure eigenen Ereignis-Arten"
+    ]
+  },
+  {
     "version": "2026-12-21.15",
     "date": "2026-12-21",
     "title": "Kätzchen im Admin-Bereich",
