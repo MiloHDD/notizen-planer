@@ -1022,10 +1022,26 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
 }
 /* Hinter dem Kätzchen: Baum, Sternenherz oder Lichterkette, dazu das kleine Bücherregal */
 .pet-wand{position:absolute;inset:0;z-index:0;pointer-events:none;--w:66px}
-.pet-wand[hidden]{display:none}
 .szene{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .szene [data-mem]{pointer-events:auto;cursor:pointer;outline-offset:2px}
 .sz-foto{transform:rotate(var(--r))}
+/* Sterne am hellen Himmel: kräftiger, damit man sie sieht */
+:is(.pet-room:not(.is-night),.shop-preview):not(.room-nacht){--st:#ffc531;--sl:#b87a10;--sp:#7a5a2a}
+.sz-stern path{fill:var(--st,#fff4c2);stroke:var(--sl,none);stroke-width:1}
+.sz-stern circle{fill:var(--st,#ffe28a)}
+.sz-linie{stroke:var(--sl,#ffe9a8)}
+.sz-umriss{stroke:var(--sp,#fff)}
+.sz-punkt{fill:var(--sp,#fff)}
+/* Deko im Shop: das Zimmer in klein, das Kätzchen davor */
+.shop-preview.mit-deko{--v:.4;position:relative;isolation:isolate;width:calc(350px*var(--v));height:calc(380px*var(--v))}
+.shop-deko{position:absolute;left:0;top:0;width:350px;height:380px;transform:scale(var(--v));transform-origin:0 0;z-index:0}
+.shop-deko .pet-wand{--w:66px}
+.shop-deko .szene{width:100%;height:100%}
+.shop-deko .kette{top:190px;padding:9px 12px 0}
+.shop-deko .kette+.kette{top:82px}
+.shop-deko .pet-regal{width:66px;height:80px;left:10px;padding:4px 5px 5px}
+.shop-preview.mit-deko>.pet-svg{position:absolute;left:50%;bottom:calc(20px*var(--v));z-index:1;width:calc(220px*var(--v));height:calc(220px*var(--v));margin-left:calc(-110px*var(--v))}
+@media (max-width:360px){.shop-preview.mit-deko{--v:.33}}
 .room-garten.is-night .szene{filter:brightness(.86)}
 .kette{position:absolute;left:0;right:0;top:190px;display:flex;justify-content:space-between;padding:9px 12px 0}
 /* zweite Reihe hängt oben, wo die Sprechblase sie auch mal verdeckt; das neueste Foto bleibt unten sichtbar */

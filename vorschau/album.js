@@ -99,7 +99,7 @@ function paint() {
       : `<p class="alb-leer">Schickt ${esc(P.row?.name || 'eurem Kätzchen')} ein Foto von eurem Treffen. ${esc(katze())} macht ein kleines Buch daraus, stellt es ins Regal und schreibt euch etwas Liebes dazu.</p>`);
 }
 
-/* ---------- Das Zimmer: Baum im Garten, Sternenherz in der Nacht, sonst eine Lichterkette ---------- */
+/* ---------- Das Zimmer: Bücherregal, dazu Lichterkette, Baum oder Sternenherz aus dem Shop ---------- */
 let zimmer = 'nacht', abend = false, probe = 0; // probe (nur Testversion): so sieht es mit so vielen Fotos aus
 const MUSTER = ['#f7a8b8,#7b6ad6', '#ffd08a,#d9573f', '#9fdcf5,#3f8f86'].map((f, i) => {
   const [a, b] = f.split(',');
@@ -146,41 +146,47 @@ const HERZ = (() => {
   return Array.from({ length: 24 }, (_, k) => q[l.findIndex(v => v >= l[N] * k / 24)]).map(([x, y]) => [175 + x * 8.6, 127 + y * 4.95]);
 })();
 function himmel(l, neu) {
-  const fertig = Math.floor((l.length - 1) / 24), jetzt = l.slice(fertig * 24), n = jetzt.length, voll = n === 24;
+  const fertig = Math.max(0, Math.floor((l.length - 1) / 24)), jetzt = l.slice(fertig * 24), n = jetzt.length, voll = n === 24;
   const weg = p => 'M' + p.map(q => q.map(v => v.toFixed(1)).join(' ')).join('L');
   let o = Array.from({ length: fertig }, (_, i) => `<path class="sz-herz" d="M0 7C-11 0-8-8-3-8-1-8 0-6 0-5 0-6 1-8 3-8 8-8 11 0 0 7z" transform="translate(${20 + i % 6 * 20} ${72 + Math.floor(i / 6) * 18})" fill="#ff9fc0"/>`).join('');
-  o += `<path d="${weg(HERZ)}Z" fill="${voll ? '#ff9fc02b' : 'none'}" stroke="#fff" stroke-dasharray="1 7" opacity="${voll ? 1 : 0.35}"/><path d="${weg(HERZ.slice(0, n))}${voll ? 'Z' : ''}" fill="none" stroke="#ffe9a8" stroke-width="1.600" opacity=".7" stroke-linejoin="round"/>`;
-  const [zx, zy] = HERZ[n - 1];
-  o += `<path d="M175 104L${zx.toFixed(1)} ${zy.toFixed(1)}" stroke="#ffe9a8" stroke-dasharray="2 5" opacity=".6"/>`;
+  o += `<path class="sz-umriss" d="${weg(HERZ)}Z" fill="${voll ? '#ff9fc02b' : 'none'}" stroke="#fff" stroke-dasharray="1 7" opacity="${voll ? 1 : 0.35}"/><path class="sz-linie" d="${n ? weg(HERZ.slice(0, n)) : ''}${voll ? 'Z' : ''}" fill="none" stroke="#ffe9a8" stroke-width="1.600" opacity=".7" stroke-linejoin="round"/>`;
+  const [zx, zy] = HERZ[n - 1] || HERZ[0];
+  if (n) o += `<path class="sz-linie" d="M175 104L${zx.toFixed(1)} ${zy.toFixed(1)}" stroke="#ffe9a8" stroke-dasharray="2 5" opacity=".6"/>`;
   o += HERZ.map(([x, y], i) => {
-    if (i >= n) return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.800" fill="#fff" opacity=".45"/>`;
+    if (i >= n) return `<circle class="sz-punkt" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.800" fill="#fff" opacity=".45"/>`;
     const m = jetzt[i], s = i === n - 1 ? 1.3 : 0.85 + i * 5 % 3 * 0.12;
     return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s})" class="sz-stern${m.id && m.id === neu ? ' neu' : ''}" ${knopf(m)}><circle r="${14 / s}" fill="#ffe28a" opacity=".16"/><circle r="8" fill="#ffe28a" opacity=".25"/><path style="--n:${i % 5}" d="M0-9l2.500 6.500L9 0 2.500 2.500 0 9-2.500 2.500-9 0-2.500-2.500z" fill="#fff4c2"/></g>`;
   }).join('');
-  return o + haengt(jetzt[n - 1], 175, 104, 58, -4, neu);
+  return o + (n ? haengt(jetzt[n - 1], 175, 104, 58, -4, neu) : '');
 }
 function kette(l, neu) {
   const vier = auswahl(l, 4);
   const foto = m => m ? `<button type="button" ${m.id ? `data-mem="${esc(m.id)}"` : 'tabindex="-1"'} class="${m.id && m.id === neu ? 'neu' : ''}" aria-label="Erinnerung „${esc(titel(m))}“ ansehen"><img src="${quelle(m)}" alt=""></button>` : '<i></i>';
   const schnur = '<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 1Q50 60 100 1" vector-effect="non-scaling-stroke"/></svg>';
   const lampen = [0.02, 0.27, 0.35, 0.43, 0.5, 0.57, 0.65, 0.73, 0.98].map((t, i) => `<b style="left:${t * 100}%;top:${(1 + 118 * t * (1 - t)).toFixed(1)}px;--n:${i % 4}" aria-hidden="true"></b>`).join('');
-  return [vier.slice(0, 2), vier.slice(2)].filter(r => r.length).map(r => `<div class="kette">${schnur}${lampen}${foto(r[0])}${foto(r[1])}</div>`).join('');
+  return [vier.slice(0, 2), vier.slice(2)].map(r => `<div class="kette">${schnur}${lampen}${foto(r[0])}${foto(r[1])}</div>`).join('');
 }
 // Kleines Regal neben dem Kätzchen, zeigt die neuesten zwölf Bücher
 function regalKlein(l, neu) {
   const b = l.slice(-12).reverse().map((m, i) => { const h = hash(m.id + i); return `<i class="${m.id && m.id === neu ? 'neu' : ''}" style="--c:${farbe(m)};--h:${66 + h % 34}%;--b:${8 + h % 4}"></i>`; });
   return `<button type="button" class="pet-regal" data-alb="alle" aria-label="Bücherregal mit ${alle.length} ${alle.length === 1 ? 'Erinnerung' : 'Erinnerungen'} öffnen"><span>${b.slice(0, 6).join('')}</span><span>${b.slice(6).join('')}</span></button>`;
 }
+// Deko gibt es im Shop (pet.js: ITEMS, Platz „deko“), das Regal steht immer da
+const SZENEN = { baum, sterne: himmel };
+const hinten = (id, l, neu) => SZENEN[id] ? `<svg class="szene" viewBox="0 0 350 380" preserveAspectRatio="xMidY${id === 'sterne' ? 'Mid' : 'Max'} meet">${SZENEN[id](l, neu)}</svg>` : id === 'kette' ? kette(l, neu) : '';
+let deko = '';
 function wand(neu) {
   const l = menge(), el = $('pet-wand');
-  el.hidden = !l.length;
-  if (!l.length) { el.innerHTML = ''; return; }
-  const szene = zimmer === 'garten' ? baum : zimmer === 'nacht' ? himmel : null;
   el.className = 'pet-wand' + (abend ? ' abend' : '');
-  el.innerHTML = (szene ? `<svg class="szene" viewBox="0 0 350 380" preserveAspectRatio="xMidY${zimmer === 'nacht' ? 'Mid' : 'Max'} meet">${szene(l, neu)}</svg>` : kette(l, neu)) + regalKlein(l, neu);
+  el.innerHTML = hinten(deko, l, neu) + regalKlein(l, neu);
 }
-// pet.js meldet bei jedem Zeichnen Zimmer und Uhrzeit
-function raum(id, dunkel) { if (id === zimmer && dunkel === abend) return; zimmer = id; abend = dunkel; wand(); }
+// pet.js meldet bei jedem Zeichnen Zimmer, Uhrzeit und Deko
+function raum(id, dunkel, d) { if (id === zimmer && dunkel === abend && d === deko) return; zimmer = id; abend = dunkel; deko = d; wand(); }
+// Kleines Bild für den Shop, mit euren Fotos oder Beispielen
+function vorschau(id) {
+  const l = menge(), voll = Array.from({ length: Math.max(l.length, 11) }, (_, i, q = l.length ? l : MUSTER) => q[i % q.length]);
+  return `<div class="shop-deko" inert><div class="pet-wand abend">${hinten(id, voll)}${regalKlein(voll)}</div></div>`;
+}
 
 const dlg = $('d-pet-album'), body = $('alb-body');
 let entwurf = null; // neues oder geändertes Erinnerungsstück im Formular
@@ -316,6 +322,7 @@ if (P.TEST) {
     P.testState({ worn }); P.paint(); $('pet-test-raum').textContent = `🏡 Zimmer: ${NAMEN[neu]}`;
   };
   $('pet-test-menge').onclick = () => { probe = ZAHL[(ZAHL.indexOf(probe) + 1) % ZAHL.length]; wand(); $('pet-test-menge').textContent = `🌱 Fotos: ${probe || 'echt'}`; };
+  $('pet-test-geld').onclick = () => { P.testState({ coins: P.row.coins + 200 }); P.paint(); };
 }
 $('pet-photo-btn').onclick = waehle;
 body.addEventListener('submit', e => { e.preventDefault(); speichere(); });
@@ -334,7 +341,7 @@ function spruch() {
   return aus(DENK, { t: titel(m), d: datum(m.date, { day: 'numeric', month: 'long' }) });
 }
 
-window.NPalbum = { paint, spruch, raum };
-paint(); if (state.tab === 'pet') P.paint();
+window.NPalbum = { paint, spruch, raum, vorschau };
+paint(); wand(); if (state.tab === 'pet') P.paint();
 speicher.all().then(r => { alle = r; sortiere(); paint(); wand(); }).catch(e => console.warn('album', e));
 }
