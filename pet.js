@@ -754,7 +754,7 @@ async function pat() {
 }
 
 /* Foto fürs Album: fliegt zum Kätzchen, das freut sich. Fertig, wenn es zu Ende geschaut hat */
-async function nimmFoto(url, text) {
+async function nimmFoto(url, text, aufhaengen) {
   if (meal.on) closeMeal();
   pet.wakeUntil = Date.now() + 120000; pet.fresh = false;
   paint(); stopAct(); hush(); actAt = Date.now() + 9000;
@@ -776,6 +776,7 @@ async function nimmFoto(url, text) {
   if (view().care_days >= 2) {
     try { const vor = view().coins, r = await rpc('np_pet_photo'); setRow(r); if (r.coins > vor) toast('+1 Münze für die Erinnerung'); } catch (e) { console.warn('photo', e); }
   }
+  aufhaengen?.();
   say(text); fx('💜', 6);
   if (!ruhig) { grimace('bliss', 1800); bounce('hops', 1500); }
   await new Promise(r => setTimeout(r, 2300));

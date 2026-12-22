@@ -89,6 +89,16 @@ function paint() {
     + (alle.length ? `<div class="alb-strip">${alle.slice(0, 3).map(m => polaroid(m)).join('')}</div>`
       : `<p class="alb-leer">Schickt ${esc(P.row?.name || 'eurem Kätzchen')} ein Foto von eurem Treffen. ${esc(name)} hebt es im Album auf und schreibt euch etwas Liebes dazu.</p>`);
 }
+// Vier Fotos hängen im Zimmer hinter dem Kätzchen: das neueste immer, die anderen wechseln jeden Tag
+function wand(neu) {
+  const mische = s => { let h = 7; for (const c of heute() + s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+  const neuestes = alle.reduce((a, m) => !a || m.at > a.at ? m : a, null);
+  const vier = neuestes ? [neuestes, ...alle.filter(m => m !== neuestes).sort((a, b) => mische(a.id) - mische(b.id)).slice(0, 3)] : [];
+  const foto = m => m ? `<button type="button" data-mem="${esc(m.id)}" class="${m.id === neu ? 'neu' : ''}" aria-label="Erinnerung „${esc(titel(m))}“ ansehen"><img src="${esc(bild(m))}" alt=""></button>` : '<i></i>';
+  const schnur = '<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 1Q50 60 100 1" vector-effect="non-scaling-stroke"/></svg>';
+  $('pet-wand').hidden = !vier.length;
+  $('pet-wand').innerHTML = [vier.slice(0, 2), vier.slice(2)].filter(r => r.length).map(r => `<div>${schnur}${foto(r[0])}${foto(r[1])}</div>`).join('');
+}
 const dlg = $('d-pet-album'), body = $('alb-body');
 let entwurf = null; // neues oder geändertes Erinnerungsstück im Formular
 function zeige(html) { body.innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
@@ -173,9 +183,9 @@ async function speichere() {
   alle = alle.filter(x => x.id !== m.id).concat(m); sortiere();
   if (getauscht) urls.set(m.id, url);
   entwurf = null; paint();
-  if (!neu) return zeigeSeite(m);
+  if (!neu) { wand(); return zeigeSeite(m); }
   dlg.close();
-  await P.nimmFoto(url, aus(DANKE));
+  await P.nimmFoto(url, aus(DANKE), () => wand(m.id));
   // Inzwischen woanders hingetippt? Dann nicht dazwischenplatzen
   if (state.tab === 'pet' && !document.querySelector('dialog[open]')) zeigeSeite(m, true);
 }
@@ -202,11 +212,12 @@ async function klick(e) {
       if (!(await confirmBox(`„${titel(m)}“ aus dem Album löschen? Das Foto ist dann weg.`))) return;
       try { await speicher.del(m.id); } catch { return toast('Das ging gerade nicht.'); }
       alle = alle.filter(x => x !== m); URL.revokeObjectURL(bild(m)); urls.delete(m.id);
-      paint(); zeigeAlle(); toast('Gelöscht');
+      paint(); wand(); zeigeAlle(); toast('Gelöscht');
   }
 }
 body.addEventListener('click', klick);
 $('pet-album').addEventListener('click', klick);
+$('pet-wand').addEventListener('click', klick);
 $('pet-photo-btn').onclick = waehle;
 body.addEventListener('submit', e => { e.preventDefault(); speichere(); });
 dlg.addEventListener('cancel', async e => {
@@ -226,5 +237,5 @@ function spruch() {
 
 window.NPalbum = { paint, spruch };
 paint();
-speicher.all().then(r => { alle = r; sortiere(); paint(); }).catch(e => console.warn('album', e));
+speicher.all().then(r => { alle = r; sortiere(); paint(); wand(); }).catch(e => console.warn('album', e));
 }
