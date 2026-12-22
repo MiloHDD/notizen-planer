@@ -10,7 +10,7 @@ const COINS = 2; // muss zu np_pet_play in der Datenbank passen
 const GAMES = [
   { id: 'fang', icon: '🐟', name: 'Leckerli fangen', how: 'Zieh {n} mit dem Finger hin und her und fang 30 Sekunden lang alles Leckere. Vorsicht vor Gurken!', keys: 'Am PC gehen auch die Pfeiltasten ← →.', unit: n => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}` },
   { id: 'versteck', icon: '📦', name: 'Versteckspiel', how: '{n} hüpft in einen Karton, dann wird gemischt. Tipp auf den richtigen Karton. Jede Runde wird schneller!', unit: n => `${n} ${n === 1 ? 'Runde' : 'Runden'}` },
-  { id: 'paare', icon: '🃏', name: 'Paare finden', how: 'Deck immer zwei Karten auf und finde alle sechs Katzen-Paare. Je weniger Züge, desto besser.', low: true, unit: n => `${n} Züge` },
+  { id: 'paare', icon: '🃏', name: 'Paare finden', how: 'Deck immer zwei Karten auf und finde alle sechs Paare. Jede Runde kommen andere Tiere. Je weniger Züge, desto besser.', low: true, unit: n => `${n} Züge` },
   { id: 'bad', icon: '🛁', name: 'Schaumbad', how: 'Rubbel alle Flecken weg, bis {n} glänzt.', keys: 'Am PC: mit gedrückter Maustaste rubbeln.', noScore: true },
 ];
 const game = id => GAMES.find(g => g.id === id);
@@ -49,11 +49,11 @@ function bestTxt(id) {
 async function save(id, score) {
   const g = game(id), { mine } = bests(id), record = !g.noScore && score > 0 && better(g, score, mine);
   if (TEST) {
-    const b = localBest(), day = new Date().toDateString(), first = b[id]?.day !== day;
+    const b = localBest(), day = new Date(P.now()).toDateString(), first = b[id]?.day !== day;
     b[id] = { best: record ? score : mine, day };
     store.set('playTest', b);
-    const at = new Date().toISOString();
-    P.testNeeds(g.noScore ? { clean: 100, clean_at: at } : { fun: Math.min(100, P.needs().fun + FUN), fun_at: at });
+    const at = new Date(P.now()).toISOString();
+    P.testState(g.noScore ? { clean: 100, clean_at: at } : { fun: Math.min(100, P.needs().fun + FUN), fun_at: at });
     return { record, coins: first ? COINS : 0 };
   }
   const before = P.row.coins;
@@ -217,16 +217,19 @@ const DECK = [
   { name: 'Mondkätzchen mit Weihnachtsmütze', species: 'mond', worn: { hat: 'muetze', neck: 'schal' }, bg: '#cfe8ff' },
   { name: 'Cheesecake-Katze mit Zauberhut', species: 'cheesecake', worn: { hat: 'zauberhut' }, bg: '#ffd9ae' },
 ];
+// Die sechs Verkleidungen oben plus alle Tier-Ideen (tiere.js); jede Runde sechs zufällige davon
+const ALL = [...DECK, ...(window.NPtiere || [])];
+const cardSvg = d => d.svg ? `<svg class="pet-svg" viewBox="0 0 200 200" aria-hidden="true">${d.svg}</svg>` : P.catSvg({ care_days: 12, species: d.species, worn: d.worn }, 'happy', { size: 100 });
 function playPaare() {
   const r = reset(), g = game('paare'), s = board(g, ['0 Züge', '0 von 6'], 'pg-memo');
-  const cards = shuffle([...DECK.keys(), ...DECK.keys()]);
-  s.innerHTML = cards.map((k, i) => `<button type="button" class="pg-memo-c" data-i="${i}" aria-label="Karte ${i + 1}, verdeckt"><span class="in"><span class="bk" aria-hidden="true">🐾</span><span class="fr" style="background:${DECK[k].bg}"></span></span></button>`).join('');
+  const six = shuffle([...ALL.keys()]).slice(0, 6), cards = shuffle([...six, ...six]);
+  s.innerHTML = cards.map((k, i) => `<button type="button" class="pg-memo-c" data-i="${i}" aria-label="Karte ${i + 1}, verdeckt"><span class="in"><span class="bk" aria-hidden="true">🐾</span><span class="fr" style="background:${ALL[k].bg}"></span></span></button>`).join('');
   const els = [...s.children];
   let open = [], moves = 0, found = 0, lock = false;
   const flip = (i, on) => {
-    const d = DECK[cards[i]];
+    const d = ALL[cards[i]];
     // Bild erst beim Aufdecken einsetzen, sonst sieht man es im Quelltext der Seite
-    if (on) els[i].querySelector('.fr').innerHTML = P.catSvg({ care_days: 12, species: d.species, worn: d.worn }, 'happy', { size: 100 });
+    if (on) els[i].querySelector('.fr').innerHTML = cardSvg(d);
     els[i].classList.toggle('on', on);
     els[i].setAttribute('aria-label', `Karte ${i + 1}, ${on ? d.name : 'verdeckt'}`);
   };

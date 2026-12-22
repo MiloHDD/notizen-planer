@@ -178,44 +178,55 @@ function catSvg(p, mood, { size = 200, cls = '', dirt = 0 } = {}) {
 /* ---------- Zustand ---------- */
 const pet = { row: null, channel: null, busy: false, wakeUntil: 0, said: '', lastStage: null, shopSlot: 'snack', ready: false };
 const myTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin'; } catch { return 'Europe/Berlin'; } };
+// Testversion (/vorschau/): Essen, Sauberkeit, Spielen, Rekorde und die Uhr zum Vorspulen liegen nur auf diesem Gerät
+const TEST = document.documentElement.dataset.test === '1';
+const now = () => Date.now() + (TEST ? (window.NP.store.get('petTest2', null)?.shift || 0) * 36e5 : 0);
 function localParts(tz) {
   try {
-    const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+    const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now()));
     const g = t => f.find(x => x.type === t).value;
     return { day: `${g('year')}-${g('month')}-${g('day')}`, hour: +g('hour') };
-  } catch { const d = new Date(); return { day: d.toISOString().slice(0, 10), hour: d.getHours() }; }
+  } catch { const d = new Date(now()); return { day: d.toISOString().slice(0, 10), hour: d.getHours() }; }
 }
 const dayNum = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
-// Testversion (/vorschau/): Sauberkeit, Spielen und Rekorde liegen nur auf diesem Gerät
-const TEST = document.documentElement.dataset.test === '1';
 const CLEAN_H = 72, FUN_H = 36, NEED = 40; // Stunden von 100 auf 0; unter NEED meldet sich das Kätzchen
-const DIRTY = c => c < NEED;
-function testNeeds(change) {
-  let n = window.NP.store.get('needsTest', null);
-  if (!n) { const at = new Date().toISOString(); n = { clean: 25, clean_at: at, fun: 30, fun_at: at }; window.NP.store.set('needsTest', n); }
-  if (change) { n = { ...n, ...change }; window.NP.store.set('needsTest', n); }
+function testState(change) {
+  const { store } = window.NP;
+  let n = store.get('petTest2', null);
+  if (!n) { const { clean, clean_at, fun, fun_at, last_fed_day, last_fed_by, last_fed_at, meals = {} } = pet.row; n = { shift: 0, clean, clean_at, fun, fun_at, last_fed_day, last_fed_by, last_fed_at, meals }; store.set('petTest2', n); }
+  if (change) { n = { ...n, ...change }; store.set('petTest2', n); }
   return n;
 }
-function needs(p = pet.row) {
-  const n = TEST ? testNeeds() : p;
-  const lvl = (v, at, h) => v == null ? 100 : Math.max(0, Math.min(100, Math.round(v - Math.max(0, Date.now() - new Date(at).getTime()) / 36e5 / h * 100)));
-  return { clean: lvl(n.clean, n.clean_at, CLEAN_H), fun: lvl(n.fun, n.fun_at, FUN_H) };
+const view = () => TEST && pet.row ? { ...pet.row, ...testState() } : pet.row;
+function needs(p = view()) {
+  const lvl = (v, at, h) => v == null ? 100 : Math.max(0, Math.min(100, Math.round(v - Math.max(0, now() - new Date(at).getTime()) / 36e5 / h * 100)));
+  return { clean: lvl(p.clean, p.clean_at, CLEAN_H), fun: lvl(p.fun, p.fun_at, FUN_H) };
 }
-function status(p = pet.row) {
+// Mahlzeiten: wie np_pet_meal in der Datenbank. Vor 7 Uhr zählt noch das Abendessen vom Vortag
+const MEALS = [{ id: 'm', from: 7, icon: '🥐', name: 'Frühstück' }, { id: 'n', from: 12, icon: '🍲', name: 'Mittagessen' }, { id: 'a', from: 18, icon: '🍝', name: 'Abendessen' }];
+function mealNow(day, hour) {
+  if (hour < MEALS[0].from) return { mday: new Date((dayNum(day) - 1) * 864e5).toISOString().slice(0, 10), meal: MEALS[2] };
+  return { mday: day, meal: [...MEALS].reverse().find(m => hour >= m.from) };
+}
+function status(p = view()) {
   const { day, hour } = localParts(p.tz);
-  const unfed = p.last_fed_day ? dayNum(day) - dayNum(p.last_fed_day) : 1;
+  const { mday, meal } = mealNow(day, hour);
+  const unfed = p.last_fed_day ? Math.max(0, dayNum(mday) - dayNum(p.last_fed_day)) : 1; // Tage ganz ohne Futter
+  const eaten = p.meals?.day === mday ? p.meals : {};
+  // Ein Ei wird nur einmal am Tag gewärmt
+  const fed = p.care_days < 2 || !p.meals ? unfed === 0 : !!eaten[meal.id];
   const mins = (Date.now() - new Date(p.happy_at).getTime()) / 60000;
   let happy = Math.max(0, Math.min(100, p.happy - Math.floor(mins / 40) - Math.max(0, unfed - 1) * 15));
   const egg = p.care_days < 2, { clean, fun } = egg ? { clean: 100, fun: 100 } : needs(p);
-  const dirty = DIRTY(clean), bored = fun < NEED;
+  const dirty = clean < NEED, bored = fun < NEED;
   // Schmutzig oder gelangweilt: richtig glücklich geht dann nicht
   happy = Math.min(happy, dirty && bored ? 40 : dirty || bored ? 60 : 100);
   const night = (hour >= 22 || hour < 7) && Date.now() > pet.wakeUntil;
-  let mood = unfed >= 3 ? 'sick' : unfed >= 2 || happy < 25 ? 'sad' : unfed >= 1 ? 'hungry' : happy >= 70 ? 'happy' : 'ok';
+  let mood = unfed >= 3 ? 'sick' : unfed >= 2 || happy < 25 ? 'sad' : !fed ? 'hungry' : happy >= 70 ? 'happy' : 'ok';
   if ((!clean || !fun) && mood !== 'sick') mood = 'sad'; // ganz vergessen
   if (night && mood !== 'sick') mood = 'sleep';
   const stage = stageOf(p.care_days), next = STAGES[STAGES.indexOf(stage) + 1];
-  return { day, hour, unfed, happy, mood, night, stage, next, clean, fun, dirty, bored, dirt: egg ? 0 : dirtCount(clean), fedToday: unfed === 0 };
+  return { day, hour, unfed, happy, mood, night, stage, next, clean, fun, dirty, bored, dirt: egg ? 0 : dirtCount(clean), fed, meal, eaten };
 }
 const petName = p => p.name || (p.care_days < 2 ? 'Euer Ei' : 'Euer Kätzchen');
 const memberName = id => state.members.find(m => m.user_id === id)?.display_name || 'jemand';
@@ -224,7 +235,7 @@ const LINES = {
   egg: ['*wackel wackel*', 'Hier drin ist es kuschelig.', '*tock tock*', 'Bald bin ich da!'],
   happy: ['Ich hab euch lieb!', 'Schnurr …', 'Was machen wir heute?', 'Heute ist ein schöner Tag!', 'Ihr seid die Besten!'],
   ok: ['Miau?', 'Ein Leckerli wär schön.', 'Streichelst du mich?', 'Habt ihr heute schon was abgehakt?'],
-  hungry: ['Ich hab Hunger …', 'Gibt es heute was zu essen?', 'Mein Bauch knurrt!'],
+  hungry: ['Ich hab Hunger …', 'Gibt es bald was zu essen?', 'Mein Bauch knurrt!'],
   dirty: ['Ich bin ganz klebrig …', 'Kann mich jemand baden?', 'Iih, überall Matsch!'],
   bored: ['Spielst du mit mir?', 'Mir ist langweilig …', 'Wollen wir was spielen?'],
   sad: ['Mir ist so langweilig …', 'Habt ihr mich vergessen?', 'Ich vermisse euch …'],
@@ -232,14 +243,14 @@ const LINES = {
   sleep: ['Zzz …', '*schnarch*', 'Zzz … Fischli … Zzz'],
 };
 function sayLine(st) {
-  const p = pet.row;
-  if (st.stage.id === 'egg') return p.care_days >= 1 && !st.fedToday ? 'Wärm mich nochmal, dann schlüpfe ich!' : st.fedToday ? (p.care_days >= 1 ? 'Morgen nochmal wärmen, dann geht’s los!' : 'Schön warm hier!') : 'Bitte wärm mich!';
+  const p = view();
+  if (st.stage.id === 'egg') return p.care_days >= 1 && !st.fed ? 'Wärm mich nochmal, dann schlüpfe ich!' : st.fed ? (p.care_days >= 1 ? 'Morgen nochmal wärmen, dann geht’s los!' : 'Schön warm hier!') : 'Bitte wärm mich!';
   const awake = st.mood !== 'sleep' && st.mood !== 'sick';
   // Bedürfnisse zuerst, bei mehreren abwechselnd (jede Minute)
-  const want = awake ? [!st.fedToday && LINES.hungry, st.dirty && LINES.dirty, st.bored && LINES.bored].filter(Boolean) : [];
+  const want = awake ? [!st.fed && [`Zeit fürs ${st.meal.name}!`, ...LINES.hungry], st.dirty && LINES.dirty, st.bored && LINES.bored].filter(Boolean) : [];
   const min = Math.floor(Date.now() / 60000);
-  if (st.dirty && awake || st.bored && awake) { const l = want[min % want.length]; return l[Math.floor(min / want.length) % l.length]; }
-  if (st.fedToday && p.last_fed_at && Date.now() - new Date(p.last_fed_at) < 3 * 3600e3 && st.mood !== 'sleep') {
+  if (want.length) { const l = want[min % want.length]; return l[Math.floor(min / want.length) % l.length]; }
+  if (st.fed && p.last_fed_at && now() - new Date(p.last_fed_at) < 3 * 3600e3 && st.mood !== 'sleep') {
     return p.last_fed_by === state.user.id ? 'Danke fürs Futter! Mmmh!' : `${memberName(p.last_fed_by)} hat mich gefüttert!`;
   }
   const arr = LINES[st.mood] || LINES.ok;
@@ -252,7 +263,7 @@ async function rpc(fn, args) {
   if (error) throw error;
   return data;
 }
-const PET_ERR = { pet_already_fed: 'Heute gab es schon Futter. Morgen wieder!', pet_coins: 'Dafür reichen die Münzen noch nicht.', pet_owned: 'Das habt ihr schon.', pet_egg: 'Snacks gibt es erst, wenn das Kätzchen geschlüpft ist.', pet_bad_name: 'Der Name darf 1 bis 16 Zeichen haben.', pet_bad_msg: 'Die Botschaft darf bis zu 140 Zeichen haben.', pet_bad_species: 'Diese Katze gibt es nicht.' };
+const PET_ERR = { pet_already_fed: 'Diese Mahlzeit gab es schon. Bis zur nächsten!', pet_coins: 'Dafür reichen die Münzen noch nicht.', pet_owned: 'Das habt ihr schon.', pet_egg: 'Snacks gibt es erst, wenn das Kätzchen geschlüpft ist.', pet_bad_name: 'Der Name darf 1 bis 16 Zeichen haben.', pet_bad_msg: 'Die Botschaft darf bis zu 140 Zeichen haben.', pet_bad_species: 'Diese Katze gibt es nicht.' };
 const petErr = e => { const m = String(e?.message || ''); const k = Object.keys(PET_ERR).find(k => m.includes(k)); return k ? PET_ERR[k] : errText(e); };
 
 function setRow(r) {
@@ -284,7 +295,7 @@ setInterval(() => { if (pet.row && !document.hidden) paint(); }, 60000);
 function tabHtml() {
   const label = pet.row ? esc(petName(pet.row).replace(/^Euer /, '')) : 'Kätzchen';
   const st = pet.row && status();
-  const alert = st && (!st.fedToday || st.dirty || st.bored || (pet.row.msg && !pet.row.msg_read && pet.row.msg_from !== state.user.id));
+  const alert = st && (!st.fed || st.dirty || st.bored || (pet.row.msg && !pet.row.msg_read && pet.row.msg_from !== state.user.id));
   const ico = `<svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 12c-3.3 0-7 2.6-7 6.1C5 20 6.4 21 8.2 21c1.6 0 2.4-.8 3.8-.8s2.2.8 3.8.8c1.8 0 3.2-1 3.2-2.9C19 14.6 15.3 12 12 12ZM5.5 11.5a2.2 2.6 0 1 0 0-.1Zm13 0a2.2 2.6 0 1 0 0-.1ZM9 7.5a2.2 2.7 0 1 0 0-.1Zm6 0a2.2 2.7 0 1 0 0-.1Z"/></svg>`;
   return `<button class="tab" role="tab" type="button" data-cat="pet" style="--c:var(--pet)" aria-selected="${state.tab === 'pet'}">${ico}<span class="lbl">${label}</span><span class="short">${label}</span>${alert ? '<span class="n">!</span>' : ''}</button>`;
 }
@@ -293,7 +304,7 @@ function bnavHtml() {
   if (!pet.row) return '';
   const p = pet.row, st = status();
   const unread = p.msg && !p.msg_read && p.msg_from !== state.user.id;
-  const badge = unread ? '💌' : st.mood === 'sleep' ? '💤' : !st.fedToday ? (st.stage.id === 'egg' ? '🔥' : '🍽️') : st.dirty ? '🧼' : st.bored ? '🧶' : '';
+  const badge = unread ? '💌' : st.mood === 'sleep' ? '💤' : !st.fed ? (st.stage.id === 'egg' ? '🔥' : '🍽️') : st.dirty ? '🧼' : st.bored ? '🧶' : '';
   return `<span class="pet-circle">${catSvg(p, st.mood, { size: 62, dirt: st.dirt })}</span>${badge ? `<span class="pet-badge">${badge}</span>` : ''}<span>${esc(petName(p).replace(/^Euer /, ''))}</span>`;
 }
 function paintBuddy(st) {
@@ -301,7 +312,7 @@ function paintBuddy(st) {
   b.hidden = false;
   const p = pet.row;
   const unread = p.msg && !p.msg_read && p.msg_from !== state.user.id;
-  const badge = unread ? '💌' : st.mood === 'sleep' ? '💤' : st.stage.id === 'egg' && !st.fedToday ? '🔥' : !st.fedToday ? '🍽️' : st.dirty ? '🧼' : st.bored ? '🧶' : st.mood === 'happy' ? '💜' : '';
+  const badge = unread ? '💌' : st.mood === 'sleep' ? '💤' : st.stage.id === 'egg' && !st.fed ? '🔥' : !st.fed ? '🍽️' : st.dirty ? '🧼' : st.bored ? '🧶' : st.mood === 'happy' ? '💜' : '';
   b.innerHTML = catSvg(p, st.mood, { size: 44, dirt: st.dirt }) + (badge ? `<span class="pet-badge">${badge}</span>` : '');
   b.setAttribute('aria-label', `${petName(p)} öffnen`);
 }
@@ -309,7 +320,7 @@ function bar(v, cls) { return `<span class="pet-bar ${cls}"><span style="width:$
 
 function paint() {
   if (!pet.row) return;
-  const p = pet.row, st = status();
+  const p = view(), st = status();
   paintBuddy(st);
   window.NP.renderBnav?.();
   const t = document.querySelector('.tab[data-cat=pet]');
@@ -329,11 +340,15 @@ function paint() {
   const line = pet.said || sayLine(st);
   $('pet-say').textContent = line;
   // Werte
-  const hungerTxt = st.stage.id === 'egg' ? (st.fedToday ? 'Warm 🔥' : 'Will gewärmt werden') : st.fedToday ? 'Satt 😋' : st.unfed >= 3 ? 'Sehr hungrig 🤒' : st.unfed >= 2 ? 'Hungrig seit gestern 🥺' : 'Hungrig 🍽️';
-  const fedBy = st.fedToday && p.last_fed_by ? ` · heute von ${p.last_fed_by === state.user.id ? 'dir' : esc(memberName(p.last_fed_by))}` : '';
+  const egg = st.stage.id === 'egg';
+  const who = id => id === state.user.id ? 'du' : esc(memberName(id));
+  const nextMeal = MEALS[(MEALS.indexOf(st.meal) + 1) % 3];
+  const hungerTxt = egg ? (st.fed ? `Warm 🔥 · heute von ${p.last_fed_by === state.user.id ? 'dir' : esc(memberName(p.last_fed_by))}` : 'Will gewärmt werden')
+    : st.unfed >= 3 ? 'Sehr hungrig 🤒' : st.unfed >= 2 ? 'Hungrig seit gestern 🥺' : st.fed ? `Satt 😋 bis ${nextMeal.from} Uhr` : `Will ${st.meal.name} ${st.meal.icon}`;
+  const mealList = egg ? '' : `<div class="pet-meals">${MEALS.map(m => `<span class="${st.eaten[m.id] ? 'ok' : m === st.meal ? 'now' : ''}">${m.icon} ${st.eaten[m.id] ? '✓ ' + who(st.eaten[m.id]) : m === st.meal ? 'jetzt' : MEALS.indexOf(m) < MEALS.indexOf(st.meal) ? 'verpasst' : `ab ${m.from}`}</span>`).join('')}</div>`;
   const grow = st.next ? `Noch ${st.next.from - p.care_days} ${st.next.from - p.care_days === 1 ? 'Tag' : 'Tage'} Pflege bis „${st.next.id === 'baby' ? 'Schlüpfen' : st.next.label}“` : 'Ausgewachsen ✨';
   $('pet-stats').innerHTML = `
-    <div class="pet-stat"><span>${st.stage.id === 'egg' ? 'Wärme' : 'Futter'}</span>${bar(st.fedToday ? 100 : Math.max(5, 60 - (st.unfed - 1) * 25), st.fedToday ? 'ok' : 'warn')}<small>${hungerTxt}${fedBy}</small></div>
+    <div class="pet-stat"><span>${egg ? 'Wärme' : 'Futter'}</span>${bar(st.fed ? 100 : st.unfed ? Math.max(5, 35 - (st.unfed - 1) * 15) : 45, st.fed ? 'ok' : st.unfed ? 'warn' : 'mid')}<small>${hungerTxt}</small>${mealList}</div>
 ${st.stage.id === 'egg' ? '' : `
     <div class="pet-stat"><span>Sauber</span>${bar(st.clean, st.clean >= 60 ? 'ok' : st.clean >= NEED ? 'mid' : 'warn')}<small>${st.clean >= 60 ? 'Blitzblank ✨' : st.clean >= NEED ? 'Ein paar Flecken' : st.clean ? 'Muss gebadet werden 🧼' : 'Total verdreckt 🥺'}</small></div>
     <div class="pet-stat"><span>Spielen</span>${bar(st.fun, st.fun >= 60 ? 'ok' : st.fun >= NEED ? 'mid' : 'warn')}<small>${st.fun >= 60 ? 'Ausgetobt 😸' : st.fun >= NEED ? 'Hätte bald wieder Lust' : st.fun ? 'Will spielen 🧶' : 'Furchtbar gelangweilt 🥺'}</small></div>`}
@@ -341,16 +356,17 @@ ${st.stage.id === 'egg' ? '' : `
     <div class="pet-stat"><span>Wachsen</span>${bar(st.next ? (p.care_days - st.stage.from) / (st.next.from - st.stage.from) * 100 : 100, 'grow')}<small>${grow}</small></div>`;
   // Knöpfe
   const feed = $('pet-feed');
-  feed.innerHTML = st.stage.id === 'egg' ? '🔥 Wärmen' : '🍽️ Füttern';
-  feed.disabled = st.fedToday || pet.busy;
-  feed.title = st.fedToday ? 'Heute schon erledigt' : '';
+  feed.innerHTML = egg ? '🔥 Wärmen' : '🍽️ Füttern';
+  feed.disabled = st.fed || pet.busy;
+  feed.title = !st.fed ? '' : egg ? 'Heute schon erledigt' : `Satt bis ${nextMeal.from} Uhr`;
   $('pet-pat').innerHTML = st.stage.id === 'egg' ? '🤲 Kuscheln' : '🤚 Streicheln';
-  const egg = st.stage.id === 'egg';
   $('pet-bath-btn').disabled = $('pet-play-btn').disabled = egg;
   $('pet-bath-btn').title = $('pet-play-btn').title = egg ? 'Geht, sobald das Ei geschlüpft ist' : '';
   $('pet-bath-btn').classList.toggle('need', st.dirty);
   $('pet-play-btn').classList.toggle('need', st.bored);
   $('pet-test').hidden = !TEST || egg;
+  $('pet-test-now').textContent = `Uhr im Test: ${new Date(now()).toLocaleString('de-DE', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}`;
+  $('pet-test-reset').hidden = !(TEST && testState().shift);
   // Botschaft
   const box = $('pet-msg');
   if (p.msg) {
@@ -380,13 +396,16 @@ function notifyPartner(what) { sb.functions.invoke('np-push', { body: { action: 
 
 async function feed() {
   if (pet.busy || !pet.row) return;
-  const egg = stageOf(pet.row.care_days).id === 'egg';
+  const st = status(), egg = st.stage.id === 'egg';
   pet.busy = true; pet.wakeUntil = Date.now() + 120000; paint();
   try {
-    setRow(await rpc('np_pet_feed'));
+    if (TEST && !egg) {
+      const { mday, meal } = mealNow(st.day, st.hour);
+      testState({ last_fed_day: mday, last_fed_by: state.user.id, last_fed_at: new Date(now()).toISOString(), meals: { ...st.eaten, day: mday, [meal.id]: state.user.id } });
+    } else setRow(await rpc('np_pet_feed'));
     if (egg && stageOf(pet.row.care_days).id === 'egg') { bounce('wobble', 1200); fx('🔥', 4); say('Ahh, schön warm! (+3 Münzen)'); }
-    else if (!egg) { $('pet-bowl').hidden = false; bounce('chomp', 1400); fx('💜', 5); say('Mmmh, lecker! Danke! (+3 Münzen)'); setTimeout(() => { $('pet-bowl').hidden = true; }, 1500); }
-    notifyPartner('fed');
+    else if (!egg) { $('pet-bowl').textContent = st.meal.icon; $('pet-bowl').hidden = false; bounce('chomp', 1400); fx('💜', 5); say(`Mmmh, ${st.meal.name}! Danke! ${TEST ? '(im Test ohne Münzen)' : '(+2 Münzen)'}`); setTimeout(() => { $('pet-bowl').hidden = true; }, 1500); }
+    if (!TEST) notifyPartner('fed');
   } catch (e) { toast(petErr(e)); } finally { pet.busy = false; paint(); }
 }
 let patT = 0;
@@ -503,10 +522,8 @@ $('pet-msg').addEventListener('click', async e => {
 $('pet-buddy').onclick = () => { state.tab = 'pet'; window.NP.store?.set('tab', 'pet'); window.NP.render(); window.scrollTo({ top: 0 }); };
 $('pet-help-btn').onclick = () => $('d-pet-help').showModal();
 
-$('pet-test').onclick = () => {
-  const n = testNeeds(), back = at => new Date(new Date(at).getTime() - 12 * 36e5).toISOString();
-  testNeeds({ clean_at: back(n.clean_at), fun_at: back(n.fun_at) }); pet.said = ''; paint();
-};
+$('pet-test-ff').onclick = () => { testState({ shift: testState().shift + 6 }); pet.said = ''; paint(); };
+$('pet-test-reset').onclick = () => { window.NP.store.set('petTest2', null); pet.said = ''; paint(); };
 
 /* ---------- Admin: Kätzchen bearbeiten (nur Admin, im Admin-Bereich) ---------- */
 const ad = { row: null, log: [] };
@@ -534,7 +551,7 @@ function adminRender(r) {
       <label>Tage am Stück 🔥<input id="adp-streak" type="number" min="0" max="999" inputmode="numeric" value="${r.streak}"></label>
     </div>
     <label>Laune: <b id="adp-happy-v">${r.happy_now}</b> von 100<input id="adp-happy" type="range" min="0" max="100" value="${r.happy_now}"></label>
-    <label class="chk adp-check"><input type="checkbox" id="adp-fed"${r.last_fed_day === r.today ? ' checked' : ''}> Heute schon ${st.stage.id === 'egg' ? 'gewärmt' : 'gefüttert'}</label>
+    <label class="chk adp-check"><input type="checkbox" id="adp-fed"${st.fed ? ' checked' : ''} data-was="${st.fed ? 1 : 0}"> ${st.stage.id === 'egg' ? 'Heute schon gewärmt' : 'Gerade satt (aktuelle Mahlzeit gegeben)'}</label>
     ${r.msg ? `<div class="adp-msg"><span>💌 Botschaft: „${esc(r.msg)}“</span><label class="chk adp-check"><input type="checkbox" id="adp-clearmsg"> löschen</label></div>` : ''}
     <h3>Shop-Sachen</h3>
     <p class="muted small">Haken = gekauft. Stern = trägt es gerade.</p>
@@ -563,12 +580,12 @@ function adminRead() {
   return {
     name: v('adp-name').trim(), species: v('adp-species'),
     care_days: +v('adp-days') || 0, coins: +v('adp-coins') || 0, streak: +v('adp-streak') || 0,
-    happy: +v('adp-happy'), fed_today: $('adp-fed').checked, clear_msg: !!$('adp-clearmsg')?.checked,
+    happy: +v('adp-happy'), ...($('adp-fed').checked === ($('adp-fed').dataset.was === '1') ? {} : { fed_today: $('adp-fed').checked }), clear_msg: !!$('adp-clearmsg')?.checked,
     owned, worn, log: ad.log.filter(l => l.txt.trim()),
   };
 }
 function adminPreview() {
-  const d = adminRead(), p = { ...ad.row, ...d, happy_now: d.happy, last_fed_day: d.fed_today ? ad.row.today : null };
+  const d = adminRead(), p = { ...ad.row, ...d, happy_now: d.happy, ...('fed_today' in d ? { last_fed_day: d.fed_today ? ad.row.today : null, meals: undefined } : {}) };
   const st = status(p);
   $('adp-prev').innerHTML = catSvg(p, d.happy >= 60 ? 'happy' : d.happy < 30 ? 'sad' : 'ok', { size: 90 });
   $('adp-title').textContent = petName(p);
@@ -612,7 +629,7 @@ document.addEventListener('click', async e => {
 window.NPpet = {
   tabHtml, bnavHtml, paint, catSvg, adminLoad, get row() { return pet.row; },
   // für play.js
-  TEST, status, rpc, setRow, needs, testNeeds, dirtSpots, dirtBlob, dirtCount,
+  TEST, now, status, rpc, setRow, needs, testState, dirtSpots, dirtBlob, dirtCount,
   wake() { pet.wakeUntil = Date.now() + 120000; paint(); },
   cheer(t) { paint(); bounce('squish', 700); fx('💜', 5); say(t); },
 };

@@ -119,7 +119,7 @@
         <button class="btn" id="pet-shop-btn" type="button">🛍️ Shop</button>
         <button class="btn" id="pet-msg-btn" type="button">💌 Botschaft</button>
       </div>
-      <button class="pet-test" id="pet-test" type="button" hidden>⏩ Test: 12 Stunden vorspulen</button>
+      <div class="pet-test" id="pet-test" hidden><span id="pet-test-now"></span><button id="pet-test-ff" type="button">⏩ 6 Stunden vorspulen</button><button id="pet-test-reset" type="button" hidden>↺ Zurücksetzen</button></div>
       <div class="pet-msg" id="pet-msg" hidden></div>
       <div class="pet-stats" id="pet-stats"></div>
       <div class="pet-log-head"><h3>Tagebuch</h3><button class="link" id="pet-help-btn" type="button">Wie funktioniert das?</button></div>
@@ -394,14 +394,14 @@
 <dialog id="d-pet-help" class="pet-dlg">  <div class="set">
     <h2>So funktioniert euer Kätzchen</h2>
     <ul class="pet-help">
-      <li><b>🍽️ Einmal am Tag füttern.</b> Wer zuerst kommt, füttert. Am Anfang ist es ein Ei, das gewärmt werden will.</li>
-      <li><b>🐣 Wachsen:</b> Nach 2 Tagen Pflege schlüpft es, ab Tag 9 ist es ein Kind, ab Tag 29 groß. Nur Tage mit Futter zählen.</li>
+      <li><b>🍽️ Dreimal am Tag füttern:</b> Frühstück ab 7, Mittagessen ab 12, Abendessen ab 18 Uhr. Wer zuerst kommt, füttert. Am Anfang ist es ein Ei, das einmal am Tag gewärmt werden will.</li>
+      <li><b>🐣 Wachsen:</b> Nach 2 Tagen Pflege schlüpft es, ab Tag 9 ist es ein Kind, ab Tag 29 groß. Ein Tag zählt, sobald es mindestens eine Mahlzeit gab.</li>
       <li><b>💜 Laune:</b> sinkt langsam. Streicheln, Snacks, abgehakte To-dos und neue Einträge machen es glücklich.</li>
-      <li><b>🥺 Vergessen?</b> Ohne Futter wird es hungrig, dann traurig, nach 3 Tagen kränklich. Sterben kann es nie, Füttern hilft sofort.</li>
+      <li><b>🥺 Vergessen?</b> Eine verpasste Mahlzeit ist nicht schlimm. Ganz ohne Futter wird es am zweiten Tag traurig, am dritten kränklich. Sterben kann es nie, Füttern hilft sofort.</li>
       <li><b>🛁 Baden:</b> Mit der Zeit wird es schmutzig, etwa alle 2 Tage muss es in die Wanne. Die Flecken seht ihr.</li>
       <li><b>🧶 Spielen:</b> Einmal am Tag will es spielen: Leckerli fangen, Versteckspiel oder Paare finden. Eure Rekorde stehen im Menü.</li>
       <li><b>🥺 Schmutzig oder gelangweilt?</b> Dann wird es nicht mehr richtig glücklich, und ganz vergessen wird es traurig.</li>
-      <li><b>🪙 Münzen:</b> Füttern +3, Streicheln +1 pro Tag, Baden und jedes Spiel +2 pro Tag für jeden, To-do erledigt oder Film gesehen +5, neuer Eintrag +2 (höchstens 40 am Tag durch Einträge), ihr beide am selben Tag da +5.</li>
+      <li><b>🪙 Münzen:</b> Jede Mahlzeit +2, Ei wärmen +3, Streicheln +1 pro Tag, Baden und jedes Spiel +2 pro Tag für jeden, To-do erledigt oder Film gesehen +5, neuer Eintrag +2 (höchstens 40 am Tag durch Einträge), ihr beide am selben Tag da +5.</li>
       <li><b>🔥 Serie:</b> zählt die Tage in Folge, an denen ihr beide reingeschaut habt.</li>
       <li><b>💌 Botschaft:</b> Das Kätzchen richtet dem anderen eine kurze Nachricht aus.</li>
       <li><b>🌙 Nachts</b> (22 bis 7 Uhr) schläft es. Antippen weckt es kurz.</li>
@@ -415,6 +415,7 @@
 <script src="app.js"></script>
 <script src="admin.js"></script>
 <script src="pet.js"></script>
+<script src="tiere.js"></script>
 <script src="play.js"></script>
 </body>
 </html>

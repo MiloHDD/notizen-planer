@@ -772,7 +772,14 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
 
 /* ---------- Spielen mit dem Kätzchen ---------- */
 .pet-actions .need{background:var(--pet);border-color:var(--pet);color:#fff}
-.pet-test{font:inherit;font-size:13px;font-weight:600;min-height:40px;padding:6px 12px;border:1.5px dashed #d9a514;border-radius:12px;background:#ffd34d33;color:var(--ink);cursor:pointer}
+.pet-test{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;font-weight:600;padding:8px 12px;border:1.5px dashed #d9a514;border-radius:12px;background:#ffd34d33}
+.pet-test span{flex:1 1 auto}
+.pet-test button{font:inherit;min-height:36px;padding:0 10px;border:1px solid #d9a514;border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer}
+.pet-test button[hidden]{display:none}
+.pet-meals{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pet-meals span{font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.pet-meals .ok{background:#4cbf7b2e;color:var(--ink)}
+.pet-meals .now{background:color-mix(in srgb,var(--pet) 22%,transparent);color:var(--ink)}
 .pet-test[hidden]{display:none}
 .play-dlg{user-select:none;-webkit-user-select:none}
 .pg-top{display:flex;align-items:center;gap:12px;margin-bottom:14px}

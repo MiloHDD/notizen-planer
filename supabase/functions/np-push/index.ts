@@ -93,8 +93,11 @@ function reminder(e: Entry, occ: number, n: number, custom: Map<string, { label:
 }
 
 /* ---------- Haustier ---------- */
-type Pet = { space_id: string; name: string; care_days: number; last_fed_day: string | null; last_fed_by: string | null; last_fed_at: string | null; msg_from: string | null; msg_at: string | null; created_at: string; clean?: number; clean_at?: string; fun?: number; fun_at?: string };
-const PET_HOUR = 18; // ab dann meldet sich das Kätzchen, wenn es noch nichts bekommen hat
+type Pet = { space_id: string; name: string; care_days: number; last_fed_day: string | null; last_fed_by: string | null; last_fed_at: string | null; msg_from: string | null; msg_at: string | null; created_at: string; clean?: number; clean_at?: string; fun?: number; fun_at?: string; tz: string; meals?: Record<string, string> };
+const PET_HOUR = 19; // höchstens eine Erinnerung am Tag: eine Stunde nach Beginn der Abendessen-Zeit
+// Mahlzeit zu einem Zeitpunkt, wie np_pet_meal in der Datenbank
+const MEAL_NAMES: Record<string, string> = { m: "Frühstück", n: "Mittagessen", a: "Abendessen" };
+const mealAt = (at: string, tz: string) => { let h = 12; try { h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date(at))); } catch { /* Mittag */ } return h < 7 || h >= 18 ? "a" : h < 12 ? "m" : "n"; };
 const petName = (p: Pet) => p.name || (p.care_days < 2 ? "Euer Ei" : "Euer Kätzchen");
 // Schon satt, aber schmutzig oder gelangweilt? Gleiche Werte wie in pet.js (72 h / 36 h, Grenze 40)
 function petNeeds(p: Pet): Msg | null {
@@ -109,7 +112,10 @@ function petNeeds(p: Pet): Msg | null {
 }
 function petHunger(p: Pet, today: number): Msg | null {
   const last = p.last_fed_day ? parseDay(p.last_fed_day) : null;
-  if (last === today) return petNeeds(p);
+  if (last === today) {
+    if (p.care_days < 2 || !p.meals || (p.meals.day === p.last_fed_day && p.meals.a)) return petNeeds(p);
+    return { title: `🍝 ${petName(p)} wartet aufs Abendessen`, body: "Tagsüber gab es schon was, aber jetzt knurrt der Bauch wieder. Miau?", tag: "pet", url: "./?tab=pet" };
+  }
   const days = last === null ? 1 : Math.round((today - last) / DAY);
   const n = petName(p);
   const url = "./?tab=pet";
@@ -129,8 +135,11 @@ async function petNotify(uid: string, what: string) {
   let msg: Msg, key: string;
   const n = petName(p as Pet), who = me.display_name || "Jemand";
   if (what === "fed" && p.last_fed_by === uid && recent(p.last_fed_at)) {
-    msg = { title: p.care_days <= 2 ? `🥚 ${who} hat das Ei gewärmt` : `🍽️ ${who} hat ${n} gefüttert`, body: p.care_days === 2 ? "Es tut sich was … schau mal rein!" : "Heute musst du nicht mehr füttern. Streicheln geht immer.", tag: "pet-fed", url: "./?tab=pet" };
-    key = `petfed|${p.last_fed_day}`;
+    const meal = mealAt(p.last_fed_at!, p.tz);
+    // h = Mahlzeit, mit der es geschlüpft ist (das letzte Wärmen)
+    const egg = p.care_days < 2 || (p.meals?.day === p.last_fed_day && p.meals?.h === meal);
+    msg = { title: egg ? `🥚 ${who} hat das Ei gewärmt` : `🍽️ ${who} hat ${n} gefüttert`, body: egg ? "Es tut sich was … schau mal rein!" : `Das ${MEAL_NAMES[meal]} ist erledigt. Streicheln geht immer.`, tag: "pet-fed", url: "./?tab=pet" };
+    key = `petfed|${p.last_fed_day}|${meal}`;
   } else if (what === "msg" && p.msg_from === uid && recent(p.msg_at)) {
     msg = { title: `💌 ${n} hat eine Botschaft von ${who}`, body: "Öffne die App, um sie zu lesen.", tag: "pet-msg", url: "./?tab=pet" };
     key = `petmsg|${p.msg_at}`;
