@@ -1020,6 +1020,32 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
   .alb-seite.frisch h2,.alb-seite.frisch .alb-wann,.alb-seite.frisch blockquote,.alb-seite.frisch .alb-brief{animation:albText .7s ease-out .8s both}
   .alb-brief p.neu{animation:albText .5s ease-out}
 }
+/* Fotos an der Schnur im Zimmer, hinter dem Kätzchen */
+.pet-wand{position:absolute;inset:0;z-index:0;pointer-events:none;--w:66px}
+.pet-wand[hidden]{display:none}
+.pet-wand>div{position:absolute;left:0;right:0;top:190px;display:flex;justify-content:space-between;padding:9px 12px 0}
+/* zweite Reihe hängt oben, wo die Sprechblase sie auch mal verdeckt; das neueste Foto bleibt unten sichtbar */
+.pet-wand>div+div{top:82px}
+.pet-wand svg{position:absolute;left:0;top:0;width:100%;height:40px;overflow:visible}
+.pet-wand path{fill:none;stroke:#ffffff80;stroke-width:1.5}
+.room-garten .pet-wand path,.room-strand .pet-wand path,.room-winter .pet-wand path{stroke:#6b4f2f99}
+.pet-wand button{position:relative;flex:none;box-sizing:border-box;width:var(--w);padding:4px 4px 12px;border:0;border-radius:3px;background:#fff;box-shadow:0 4px 10px #0004;cursor:pointer;pointer-events:auto;transform-origin:50% 0;transform:rotate(var(--r,-3deg));touch-action:manipulation}
+.pet-wand button::before{content:"";position:absolute;left:50%;top:-7px;width:6px;height:14px;margin-left:-3px;border-radius:2px;background:#d9a566;box-shadow:inset -2px 0 #b97a3e}
+.pet-wand button+button{--r:4deg}
+.pet-wand div+div button{--r:3deg}
+.pet-wand div+div button+button{--r:-4deg}
+.pet-wand img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:1px;background:#eee}
+.is-night .pet-wand img{filter:brightness(.85)}
+/* Sprechblase und (auf schmalen Handys) der leere Rand um das Kätzchen fangen das Antippen der Fotos nicht ab */
+.pet-say-wrap{pointer-events:none}
+@media (max-width:360px){.pet-wand{--w:58px}.pet-cat{pointer-events:none}.pet-cat svg *{pointer-events:auto}}
+@media (min-width:960px){.pet-wand{--w:96px}.pet-wand>div{padding:9px 20px 0;top:246px}.pet-wand>div+div{top:92px}}
+@media (prefers-reduced-motion:no-preference){
+  .pet-wand button{animation:wandWeht 5s ease-in-out infinite}
+  .pet-wand button+button{animation-duration:6.3s}
+  .pet-wand button.neu img{animation:albHell 1.6s ease-out both}
+}
+@keyframes wandWeht{0%,100%{transform:rotate(var(--r,-3deg))}50%{transform:rotate(calc(var(--r,-3deg) * -.5))}}
 @keyframes albFoto{0%{transform:translateY(-40px) rotate(-12deg) scale(.8);opacity:0}100%{transform:rotate(-1.6deg);opacity:1}}
 @keyframes albHell{0%{filter:sepia(1) brightness(1.9) blur(3px)}100%{filter:none}}
 @keyframes albText{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
