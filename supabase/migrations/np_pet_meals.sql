@@ -41,7 +41,7 @@ begin
     perform public.np_pet_bump(me.sp, 30, 1, me.uname || ' hat das Ei gewärmt (+1 Münze)');
   else
     dish := case x.m when 'm' then 'Frühstück' when 'n' then 'Mittagessen' else 'Abendessen' end;
-    perform public.np_pet_bump(me.sp, 15, 1, me.uname || ' hat ' || dish || ' serviert (+1 Münze)');
+    perform public.np_pet_bump(me.sp, 4, 1, me.uname || ' hat ' || dish || ' serviert (+1 Münze)');
   end if;
   return public.np_pet_row(me.sp);
 end $function$;

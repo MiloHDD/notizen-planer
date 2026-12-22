@@ -289,7 +289,7 @@ const TEST_RPC = {
   np_pet_feed(p, st) {
     if (st.fed) throw new Error('pet_already_fed');
     const { mday, meal } = mealNow(st.day, st.hour);
-    return [{ last_fed_day: mday, last_fed_by: state.user.id, last_fed_at: new Date(now()).toISOString(), meals: { ...st.eaten, day: mday, [meal.id]: state.user.id } }, 15, PAY.meal, `hat ${meal.name} serviert (+1 Münze)`];
+    return [{ last_fed_day: mday, last_fed_by: state.user.id, last_fed_at: new Date(now()).toISOString(), meals: { ...st.eaten, day: mday, [meal.id]: state.user.id } }, 4, PAY.meal, `hat ${meal.name} serviert (+1 Münze)`];
   },
   np_pet_pat(p, st) {
     const first = p.pats?.[state.user.id] !== st.day;
@@ -299,7 +299,7 @@ const TEST_RPC = {
     const it = ITEMS.find(i => i.id === p_item), snack = it.slot === 'snack';
     if (!snack && p.owned?.includes(p_item)) throw new Error('pet_owned');
     if (p.coins < it.price) throw new Error('pet_coins');
-    return [snack ? {} : { owned: [...(p.owned || []), p_item], worn: { ...p.worn, [it.slot]: p_item } }, { milch: 8, fisch: 12, torte: 22 }[p_item] || 0, -it.price, snack ? 'hat einen Snack spendiert' : 'hat etwas im Shop gekauft'];
+    return [snack ? {} : { owned: [...(p.owned || []), p_item], worn: { ...p.worn, [it.slot]: p_item } }, { milch: 3, fisch: 5, torte: 9 }[p_item] || 0, -it.price, snack ? 'hat einen Snack spendiert' : 'hat etwas im Shop gekauft'];
   },
   np_pet_wear(p, st, { p_item, p_on }) {
     const worn = { ...p.worn }, { slot } = ITEMS.find(i => i.id === p_item);
@@ -406,11 +406,14 @@ function paint() {
   const nextMeal = MEALS[(MEALS.indexOf(st.meal) + 1) % 3];
   const hungerTxt = egg ? (st.fed ? `Warm 🔥 · heute von ${p.last_fed_by === state.user.id ? 'dir' : esc(memberName(p.last_fed_by))}` : 'Will gewärmt werden')
     : st.unfed >= 3 ? 'Sehr hungrig 🤒' : st.unfed >= 2 ? 'Hungrig seit gestern 🥺' : st.fed ? `Satt 😋 bis ${nextMeal.from} Uhr` : `Will ${st.meal.name} ${st.meal.icon}`;
+  // Jede Mahlzeit füllt den Balken ein Stück, voll ist er erst nach allen dreien
+  const eaten = MEALS.filter(m => st.eaten[m.id]).length;
+  const food = egg || !p.meals ? (st.fed ? 100 : st.unfed ? Math.max(5, 35 - (st.unfed - 1) * 15) : 45) : st.fed ? 40 + eaten * 20 : st.unfed >= 2 ? Math.max(5, 25 - (st.unfed - 1) * 10) : 25 + eaten * 20;
   const mealList = egg ? '' : `<div class="pet-meals">${MEALS.map(m => `<span class="${st.eaten[m.id] ? 'ok' : m === st.meal ? 'now' : ''}">${m.icon} ${st.eaten[m.id] ? '✓ ' + who(st.eaten[m.id]) : m === st.meal ? 'jetzt' : MEALS.indexOf(m) < MEALS.indexOf(st.meal) ? 'verpasst' : `ab ${m.from}`}</span>`).join('')}</div>`;
   const grow = st.next ? `Noch ${st.next.from - p.care_days} ${st.next.from - p.care_days === 1 ? 'Tag' : 'Tage'} Pflege bis „${st.next.id === 'baby' ? 'Schlüpfen' : st.next.label}“` : 'Ausgewachsen ✨';
   const alt = [...document.querySelectorAll('#pet-stats .pet-bar>span')].map(b => b.style.width);
   $('pet-stats').innerHTML = `
-    <div class="pet-stat"><span>${egg ? 'Wärme' : 'Futter'}</span>${bar(st.fed ? 100 : st.unfed ? Math.max(5, 35 - (st.unfed - 1) * 15) : 45, st.fed ? 'ok' : st.unfed ? 'warn' : 'mid')}<small>${hungerTxt}</small>${mealList}</div>
+    <div class="pet-stat"><span>${egg ? 'Wärme' : 'Futter'}</span>${bar(food, st.fed ? 'ok' : st.unfed ? 'warn' : 'mid')}<small>${hungerTxt}</small>${mealList}</div>
 ${st.stage.id === 'egg' ? '' : `
     <div class="pet-stat"><span>Sauber</span>${bar(st.clean, st.clean >= 60 ? 'ok' : st.clean >= NEED ? 'mid' : 'warn')}<small>${st.clean >= 60 ? 'Blitzblank ✨' : st.clean >= NEED ? 'Ein paar Flecken' : st.clean ? 'Muss gebadet werden 🧼' : 'Total verdreckt 🥺'}</small></div>
     <div class="pet-stat"><span>Spielen</span>${bar(st.fun, st.fun >= 60 ? 'ok' : st.fun >= NEED ? 'mid' : 'warn')}<small>${st.fun >= 60 ? 'Ausgetobt 😸' : st.fun >= NEED ? 'Hätte bald wieder Lust' : st.fun ? 'Will spielen 🧶' : 'Furchtbar gelangweilt 🥺'}</small></div>`}
@@ -518,12 +521,15 @@ function crumbs(n = 7) {
   }
 }
 const wait = ms => new Promise(ok => setTimeout(ok, ms));
+// Eins ausgesucht: die anderen Teller verschwinden
+function choose(el) {
+  if (meal.el) return;
+  meal.el = el;
+  for (const o of document.querySelectorAll('.pet-dish')) if (o !== el) { o.classList.add('weg'); o.disabled = true; }
+}
 async function bite(el) {
   if (meal.busy || !meal.on) return;
-  if (!meal.el) { // angebissen: die anderen Teller verschwinden
-    meal.el = el;
-    for (const o of document.querySelectorAll('.pet-dish')) if (o !== el) { o.classList.add('weg'); o.disabled = true; }
-  }
+  choose(el);
   if (meal.el !== el) return;
   meal.busy = true;
   meal.bites++;
@@ -542,28 +548,34 @@ async function finishMeal(dish) {
     closeMeal(); paint(); grimace('lick', 1300); bounce('hop', 900); fx(snack.icon, 4); say(aus(TXT.snack)); return;
   }
   pet.busy = true;
+  closeMeal(); paint(); grimace(hit ? 'bliss' : 'lick', 1500); // Fenster sofort zu, nicht erst wenn das Speichern durch ist
   try {
-    const r = await rpc('np_pet_feed');
-    closeMeal(); setRow(r);
+    setRow(await rpc('np_pet_feed'));
     if (!pet.anim) { // sonst wird gerade das Wachsen gefeiert
-      grimace(hit ? 'bliss' : 'lick', 1500); bounce(hit ? 'spin' : 'hop', 1000); fx(hit ? '💖' : '💜', hit ? 9 : 5);
+      bounce(hit ? 'spin' : 'hop', 1000); fx(hit ? '💖' : '💜', hit ? 9 : 5);
       say(`${hit ? aus(TXT.treffer) : aus(TXT.daneben, { g: wish[1] })} (+1 Münze)`);
     }
     if (!TEST) notifyPartner('fed');
-  } catch (e) { closeMeal(); toast(petErr(e)); } finally { pet.busy = false; paint(); }
+  } catch (e) { toast(petErr(e)); } finally { pet.busy = false; paint(); }
 }
 // Ziehen mit Finger oder Maus: der Blick folgt dem Essen, nah am Mund wird abgebissen
 {
-  const box = $('pet-dishes'); let d = null;
+  const box = $('pet-dishes'); let d = null, restT;
   const drop = () => {
     if (!d) return;
     const { el, moved } = d; d = null;
     el.classList.remove('zieht'); el.firstElementChild.style.transform = '';
-    if (moved) { el.dataset.moved = '1'; setTimeout(() => delete el.dataset.moved, 60); if (meal.on && !meal.busy) { setFace('hungry'); } }
+    if (moved) {
+      el.dataset.moved = '1'; setTimeout(() => delete el.dataset.moved, 60);
+      if (meal.on && !meal.busy) setFace('hungry');
+      // Angebissenes bleibt nicht liegen: kurz warten, dann holt es sich den Rest selbst
+      clearTimeout(restT); restT = setTimeout(() => { if (!d && meal.on && meal.bites && el.isConnected) fly(el); }, 1200);
+    }
     look(0, 0);
   };
   box.addEventListener('pointerdown', e => {
-    const el = e.target.closest('.pet-dish'); if (d && !d.el.isConnected) d = null;
+    const el = e.target.closest('.pet-dish'); if (el?.classList.contains('fliegt')) return;
+    if (d && !d.el.isConnected) d = null;
     if (!el || el.disabled || d || e.button > 0) return;
     d = { el, x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
     try { el.setPointerCapture(e.pointerId); } catch { /* egal */ }
@@ -589,14 +601,17 @@ async function finishMeal(dish) {
     if (Math.hypot(f.left + f.width / 2 - m.x, f.top + f.height / 2 - m.y) < m.r + 14) bite(d.el);
   }, 150);
   // Antippen oder Tastatur: das Essen fliegt zum Mund und wird ganz aufgegessen
-  box.addEventListener('click', async e => {
-    const el = e.target.closest('.pet-dish');
-    if (!el || el.disabled || el.dataset.moved || meal.busy || el.classList.contains('fliegt')) return;
+  async function fly(el) {
+    if (!meal.on || el.classList.contains('fliegt') || (meal.el && meal.el !== el)) return;
     const food = el.firstElementChild, f = food.getBoundingClientRect(), m = mouthPos();
-    el.classList.add('fliegt'); setFace('open'); look(0, 1);
+    choose(el); el.classList.add('fliegt'); if (!meal.busy) setFace('open'); look(0, 1);
     food.style.transform = `translate(${m.x - f.left - f.width / 2}px,${m.y - f.top - f.height / 2 + 6}px)`;
     await wait(calm() ? 60 : 420);
     while (meal.on && el.isConnected && meal.bites < BITES) { await bite(el); await wait(120); }
+  }
+  box.addEventListener('click', e => {
+    const el = e.target.closest('.pet-dish');
+    if (el && !el.disabled && !el.dataset.moved) fly(el);
   });
 }
 

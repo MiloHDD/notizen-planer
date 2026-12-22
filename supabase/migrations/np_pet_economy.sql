@@ -3,9 +3,9 @@
 create or replace function public.np_pet_item(p_id text, out slot text, out price integer, out joy integer)
 returns record language sql immutable set search_path to '' as $function$
   select v.slot, v.price, v.joy from (values
-    ('milch','snack',6,8),
-    ('fisch','snack',10,12),
-    ('torte','snack',20,22),
+    ('milch','snack',6,3),
+    ('fisch','snack',10,5),
+    ('torte','snack',20,9),
     ('muetze','hat',50,0),
     ('schleife','hat',50,0),
     ('blume','hat',40,0),
