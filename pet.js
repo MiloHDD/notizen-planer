@@ -4,22 +4,24 @@ const { sb, state, $, esc, toast, errText, confirmBox } = window.NP;
 
 /* ---------- Katalog (muss zu np_pet_item in der Datenbank passen) ---------- */
 const ITEMS = [
-  { id: 'milch', slot: 'snack', price: 5, icon: '🥛', name: 'Milch', note: '+ Laune' },
-  { id: 'fisch', slot: 'snack', price: 8, icon: '🐟', name: 'Fisch-Snack', note: '++ Laune' },
-  { id: 'torte', slot: 'snack', price: 15, icon: '🍰', name: 'Törtchen', note: '+++ Laune' },
-  { id: 'blume', slot: 'hat', price: 15, icon: '🌸', name: 'Blume' },
-  { id: 'schleife', slot: 'hat', price: 20, icon: '🎀', name: 'Schleife' },
-  { id: 'muetze', slot: 'hat', price: 30, icon: '🎅', name: 'Weihnachtsmütze' },
-  { id: 'zauberhut', slot: 'hat', price: 60, icon: '🔮', name: 'Zauberhut' },
-  { id: 'krone', slot: 'hat', price: 90, icon: '👑', name: 'Krone' },
-  { id: 'sonnenbrille', slot: 'eyes', price: 40, icon: '🕶️', name: 'Sonnenbrille' },
-  { id: 'herzbrille', slot: 'eyes', price: 45, icon: '💖', name: 'Herzbrille' },
-  { id: 'fliege', slot: 'neck', price: 20, icon: '🎩', name: 'Fliege' },
-  { id: 'schal', slot: 'neck', price: 25, icon: '🧣', name: 'Schal' },
-  { id: 'winter', slot: 'room', price: 50, icon: '❄️', name: 'Winterzimmer' },
-  { id: 'garten', slot: 'room', price: 60, icon: '🌷', name: 'Garten' },
-  { id: 'strand', slot: 'room', price: 70, icon: '🏖️', name: 'Strand' },
+  { id: 'milch', slot: 'snack', price: 6, icon: '🥛', name: 'Milch', note: '+ Laune' },
+  { id: 'fisch', slot: 'snack', price: 10, icon: '🐟', name: 'Fisch-Snack', note: '++ Laune' },
+  { id: 'torte', slot: 'snack', price: 20, icon: '🍰', name: 'Törtchen', note: '+++ Laune' },
+  { id: 'blume', slot: 'hat', price: 40, icon: '🌸', name: 'Blume' },
+  { id: 'schleife', slot: 'hat', price: 50, icon: '🎀', name: 'Schleife' },
+  { id: 'muetze', slot: 'hat', price: 50, icon: '🎅', name: 'Weihnachtsmütze' },
+  { id: 'zauberhut', slot: 'hat', price: 160, icon: '🔮', name: 'Zauberhut' },
+  { id: 'krone', slot: 'hat', price: 300, icon: '👑', name: 'Krone' },
+  { id: 'sonnenbrille', slot: 'eyes', price: 110, icon: '🕶️', name: 'Sonnenbrille' },
+  { id: 'herzbrille', slot: 'eyes', price: 120, icon: '💖', name: 'Herzbrille' },
+  { id: 'fliege', slot: 'neck', price: 50, icon: '🎩', name: 'Fliege' },
+  { id: 'schal', slot: 'neck', price: 70, icon: '🧣', name: 'Schal' },
+  { id: 'winter', slot: 'room', price: 130, icon: '❄️', name: 'Winterzimmer' },
+  { id: 'garten', slot: 'room', price: 160, icon: '🌷', name: 'Garten' },
+  { id: 'strand', slot: 'room', price: 190, icon: '🏖️', name: 'Strand' },
 ];
+// Belohnungen, müssen zu den np_pet_*-Funktionen in der Datenbank passen
+const PAY = { meal: 1, pat: 1, game: 1 };
 const SLOTS = [['snack', 'Snacks'], ['hat', 'Kopf'], ['eyes', 'Brillen'], ['neck', 'Hals'], ['room', 'Zimmer']];
 const STAGES = [
   { id: 'egg', label: 'Ei', from: 0 },
@@ -180,7 +182,7 @@ const pet = { row: null, channel: null, busy: false, wakeUntil: 0, said: '', las
 const myTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin'; } catch { return 'Europe/Berlin'; } };
 // Testversion (/vorschau/): Essen, Sauberkeit, Spielen, Rekorde und die Uhr zum Vorspulen liegen nur auf diesem Gerät
 const TEST = document.documentElement.dataset.test === '1';
-const now = () => Date.now() + (TEST ? (window.NP.store.get('petTest2', null)?.shift || 0) * 36e5 : 0);
+const now = () => Date.now() + (TEST ? (window.NP.store.get('petTest3', null)?.shift || 0) * 36e5 : 0);
 function localParts(tz) {
   try {
     const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now()));
@@ -190,11 +192,12 @@ function localParts(tz) {
 }
 const dayNum = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
 const CLEAN_H = 72, FUN_H = 36, NEED = 40; // Stunden von 100 auf 0; unter NEED meldet sich das Kätzchen
+const TEST_KEYS = ['coins', 'happy', 'happy_at', 'owned', 'worn', 'log', 'pats', 'games', 'clean', 'clean_at', 'fun', 'fun_at', 'meals', 'last_fed_day', 'last_fed_by', 'last_fed_at'];
 function testState(change) {
   const { store } = window.NP;
-  let n = store.get('petTest2', null);
-  if (!n) { const { clean, clean_at, fun, fun_at, last_fed_day, last_fed_by, last_fed_at, meals = {} } = pet.row; n = { shift: 0, clean, clean_at, fun, fun_at, last_fed_day, last_fed_by, last_fed_at, meals }; store.set('petTest2', n); }
-  if (change) { n = { ...n, ...change }; store.set('petTest2', n); }
+  let n = store.get('petTest3', null);
+  if (!n) { n = { shift: 0, meals: {}, games: {} }; for (const k of TEST_KEYS) if (pet.row[k] !== undefined) n[k] = pet.row[k]; store.set('petTest3', n); }
+  if (change) { n = { ...n, ...change }; store.set('petTest3', n); }
   return n;
 }
 const view = () => TEST && pet.row ? { ...pet.row, ...testState() } : pet.row;
@@ -215,7 +218,7 @@ function status(p = view()) {
   const eaten = p.meals?.day === mday ? p.meals : {};
   // Ein Ei wird nur einmal am Tag gewärmt
   const fed = p.care_days < 2 || !p.meals ? unfed === 0 : !!eaten[meal.id];
-  const mins = (Date.now() - new Date(p.happy_at).getTime()) / 60000;
+  const mins = (now() - new Date(p.happy_at).getTime()) / 60000;
   let happy = Math.max(0, Math.min(100, p.happy - Math.floor(mins / 40) - Math.max(0, unfed - 1) * 15));
   const egg = p.care_days < 2, { clean, fun } = egg ? { clean: 100, fun: 100 } : needs(p);
   const dirty = clean < NEED, bored = fun < NEED;
@@ -258,7 +261,43 @@ function sayLine(st) {
 }
 
 /* ---------- Laden & Live-Updates ---------- */
+// Nur Testversion: spielt die Datenbank-Funktionen auf diesem Gerät nach, das echte Kätzchen bleibt unberührt
+const TEST_RPC = {
+  np_pet_feed(p, st) {
+    if (st.fed) throw new Error('pet_already_fed');
+    const { mday, meal } = mealNow(st.day, st.hour);
+    return [{ last_fed_day: mday, last_fed_by: state.user.id, last_fed_at: new Date(now()).toISOString(), meals: { ...st.eaten, day: mday, [meal.id]: state.user.id } }, 15, PAY.meal, `hat ${meal.name} serviert (+1 Münze)`];
+  },
+  np_pet_pat(p, st) {
+    const first = p.pats?.[state.user.id] !== st.day;
+    return [{ pats: { ...p.pats, [state.user.id]: st.day } }, 3, first ? PAY.pat : 0, first && 'hat gestreichelt (+1 Münze)'];
+  },
+  np_pet_buy(p, st, { p_item }) {
+    const it = ITEMS.find(i => i.id === p_item), snack = it.slot === 'snack';
+    if (!snack && p.owned?.includes(p_item)) throw new Error('pet_owned');
+    if (p.coins < it.price) throw new Error('pet_coins');
+    return [snack ? {} : { owned: [...(p.owned || []), p_item], worn: { ...p.worn, [it.slot]: p_item } }, { milch: 8, fisch: 12, torte: 22 }[p_item] || 0, -it.price, snack ? 'hat einen Snack spendiert' : 'hat etwas im Shop gekauft'];
+  },
+  np_pet_wear(p, st, { p_item, p_on }) {
+    const worn = { ...p.worn }, { slot } = ITEMS.find(i => i.id === p_item);
+    if (p_on) worn[slot] = p_item; else delete worn[slot];
+    return [{ worn }, 0, 0, ''];
+  },
+  np_pet_play(p, st, { p_game, p_score }) {
+    const mine = p.games?.[state.user.id] || {}, old = mine[p_game], bath = p_game === 'bad', at = new Date(now()).toISOString(), first = old?.day !== st.day;
+    const best = bath ? null : old?.best == null ? p_score : Math[p_game === 'paare' ? 'min' : 'max'](old.best, p_score);
+    return [{ games: { ...p.games, [state.user.id]: { ...mine, [p_game]: { best, day: st.day } } }, ...(bath ? { clean: 100, clean_at: at } : { fun: Math.min(100, st.fun + 50), fun_at: at }) },
+      first ? 6 : 2, first ? PAY.game : 0, first && (bath ? 'hat gebadet: alles wieder sauber (+1 Münze)' : 'hat gespielt (+1 Münze)')];
+  },
+};
+function testRpc(fn, args) {
+  const p = view(), [change, joy, coins, txt] = TEST_RPC[fn](p, status(), args), at = new Date(now()).toISOString();
+  const cur = Math.max(0, p.happy - Math.floor((now() - new Date(p.happy_at)) / 24e5));
+  testState({ ...change, coins: p.coins + coins, happy: Math.min(100, cur + joy), happy_at: at, ...(txt ? { log: [{ at, txt: `${memberName(state.user.id)} ${txt}` }, ...(p.log || [])].slice(0, 20) } : {}) });
+  return view();
+}
 async function rpc(fn, args) {
+  if (TEST && TEST_RPC[fn] && pet.row.care_days >= 2) return testRpc(fn, args);
   const { data, error } = await sb.rpc(fn, args);
   if (error) throw error;
   return data;
@@ -268,7 +307,7 @@ const petErr = e => { const m = String(e?.message || ''); const k = Object.keys(
 
 function setRow(r) {
   if (!r) return;
-  pet.row = r;
+  if (!r.shift && r.shift !== 0) pet.row = r; // r mit shift = Teststand, die echte Zeile bleibt
   const st = status();
   // Schlüpfen / Wachsen einmal pro Gerät feiern
   const key = 'petStage_' + r.space_id, seen = window.NP.store.get(key, '');
@@ -399,12 +438,9 @@ async function feed() {
   const st = status(), egg = st.stage.id === 'egg';
   pet.busy = true; pet.wakeUntil = Date.now() + 120000; paint();
   try {
-    if (TEST && !egg) {
-      const { mday, meal } = mealNow(st.day, st.hour);
-      testState({ last_fed_day: mday, last_fed_by: state.user.id, last_fed_at: new Date(now()).toISOString(), meals: { ...st.eaten, day: mday, [meal.id]: state.user.id } });
-    } else setRow(await rpc('np_pet_feed'));
-    if (egg && stageOf(pet.row.care_days).id === 'egg') { bounce('wobble', 1200); fx('🔥', 4); say('Ahh, schön warm! (+3 Münzen)'); }
-    else if (!egg) { $('pet-bowl').textContent = st.meal.icon; $('pet-bowl').hidden = false; bounce('chomp', 1400); fx('💜', 5); say(`Mmmh, ${st.meal.name}! Danke! ${TEST ? '(im Test ohne Münzen)' : '(+2 Münzen)'}`); setTimeout(() => { $('pet-bowl').hidden = true; }, 1500); }
+    setRow(await rpc('np_pet_feed'));
+    if (egg && stageOf(pet.row.care_days).id === 'egg') { bounce('wobble', 1200); fx('🔥', 4); say('Ahh, schön warm! (+1 Münze)'); }
+    else if (!egg) { $('pet-bowl').textContent = st.meal.icon; $('pet-bowl').hidden = false; bounce('chomp', 1400); fx('💜', 5); say(`Mmmh, ${st.meal.name}! Danke! (+1 Münze)`); setTimeout(() => { $('pet-bowl').hidden = true; }, 1500); }
     if (!TEST) notifyPartner('fed');
   } catch (e) { toast(petErr(e)); } finally { pet.busy = false; paint(); }
 }
@@ -417,12 +453,14 @@ async function pat() {
   if (!egg) say(['Schnurr …', 'Mehr!', 'Hihi, das kitzelt!', 'Prrrr …'][Math.floor(Math.random() * 4)], 2500);
   if (Date.now() - patT < 1500) return; // nicht jedes Antippen speichern
   patT = Date.now();
-  try { const r = await rpc('np_pet_pat'); const before = pet.row.coins; setRow(r); if (r.coins > before) toast('+1 Münze fürs Streicheln'); } catch (e) { console.warn(e); }
+  try { const before = view().coins, r = await rpc('np_pet_pat'); setRow(r); if (r.coins > before) toast('+1 Münze fürs Streicheln'); } catch (e) { console.warn(e); }
 }
 
 /* Shop */
+// Anprobe: { Platz: Sache }, nur in der Vorschau, kostet nichts und wird nicht gespeichert
+let tryOn = {};
 function renderShop() {
-  const p = pet.row;
+  const p = view();
   $('shop-coins').textContent = p.coins;
   $('shop-tabs').innerHTML = SLOTS.map(([id, l]) => `<button type="button" class="chip${pet.shopSlot === id ? ' on' : ''}" data-slot="${id}">${l}</button>`).join('');
   const egg = p.care_days < 2;
@@ -432,23 +470,37 @@ function renderShop() {
     if (i.slot === 'snack') btn = `<button type="button" class="btn small-btn primary" data-buy="${i.id}" ${p.coins < i.price || egg ? 'disabled' : ''}>🪙 ${i.price}</button>`;
     else if (owned) btn = `<button type="button" class="btn small-btn${worn ? '' : ' primary'}" data-wear="${i.id}" data-on="${worn ? 0 : 1}">${worn ? (i.slot === 'room' ? 'Aktiv' : 'Ausziehen') : (i.slot === 'room' ? 'Einrichten' : 'Anziehen')}</button>`;
     else btn = `<button type="button" class="btn small-btn primary" data-buy="${i.id}" ${p.coins < i.price ? 'disabled' : ''}>🪙 ${i.price}</button>`;
-    return `<li class="shop-item${worn ? ' worn' : ''}"><span class="shop-ico">${i.icon}</span><span class="shop-name">${esc(i.name)}${i.note ? `<small>${i.note}</small>` : ''}${owned && i.slot !== 'snack' ? '<small>gehört euch</small>' : ''}</span>${btn}</li>`;
+    return `<li class="shop-item${worn ? ' worn' : ''}"><span class="shop-ico">${i.icon}</span><span class="shop-name">${esc(i.name)}${i.note ? `<small>${i.note}</small>` : ''}${owned && i.slot !== 'snack' ? '<small>gehört euch</small>' : i.slot !== 'snack' ? `<button type="button" class="shop-try" data-try="${i.id}" aria-pressed="${tryOn[i.slot] === i.id}">${tryOn[i.slot] === i.id ? (i.slot === 'room' ? '✓ Wird gezeigt' : '✓ Anprobiert') : (i.slot === 'room' ? '👀 Ansehen' : '👀 Anprobieren')}</button>` : ''}</span>${btn}</li>`;
   }).join('');
   $('shop-note').textContent = egg && pet.shopSlot === 'snack' ? 'Snacks gibt es, sobald das Kätzchen geschlüpft ist. Sachen zum Anziehen könnt ihr schon kaufen.' : 'Münzen gibt es fürs Füttern, Streicheln, Spielen, abgehakte To-dos, neue Einträge und wenn ihr beide am selben Tag reinschaut.';
-  $('shop-preview').innerHTML = catSvg(p, 'happy', { size: 120 });
+  const trying = Object.keys(tryOn).length > 0, look = { ...p.worn, ...tryOn };
+  $('shop-preview').className = 'shop-preview room-' + (look.room || 'nacht');
+  // Als Ei kann man nichts anziehen: dann zeigt die Anprobe es schon geschlüpft
+  $('shop-preview').innerHTML = catSvg({ ...p, care_days: trying ? Math.max(2, p.care_days) : p.care_days, worn: look }, 'happy', { size: 120 });
+  $('shop-try-off').hidden = !trying;
 }
 async function shopClick(e) {
   const t = e.target.closest('[data-slot]'); if (t) { pet.shopSlot = t.dataset.slot; return renderShop(); }
+  const tr = e.target.closest('[data-try]');
+  if (tr) {
+    const { id, slot } = ITEMS.find(i => i.id === tr.dataset.try);
+    if (tryOn[slot] === id) delete tryOn[slot]; else tryOn[slot] = id;
+    renderShop();
+    document.querySelector(`[data-try="${id}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   const b = e.target.closest('[data-buy]'), w = e.target.closest('[data-wear]');
   try {
     if (b) {
       const it = ITEMS.find(i => i.id === b.dataset.buy);
       b.disabled = true;
       setRow(await rpc('np_pet_buy', { p_item: it.id }));
+      delete tryOn[it.slot];
       if (it.slot === 'snack') { $('d-pet-shop').close(); bounce('chomp', 1400); fx(it.icon, 4); say(`${it.name}! Danke! 💜`); }
       else toast(`${it.name} gekauft`);
     } else if (w) {
-      if (w.dataset.wear === 'nacht') { const cur = pet.row.worn?.room; if (cur) setRow(await rpc('np_pet_wear', { p_item: cur, p_on: false })); }
+      delete tryOn[ITEMS.find(i => i.id === w.dataset.wear)?.slot || 'room'];
+      if (w.dataset.wear === 'nacht') { const cur = view().worn?.room; if (cur) setRow(await rpc('np_pet_wear', { p_item: cur, p_on: false })); }
       else setRow(await rpc('np_pet_wear', { p_item: w.dataset.wear, p_on: w.dataset.on === '1' }));
     }
   } catch (err) { toast(petErr(err)); }
@@ -503,7 +555,8 @@ function celebrate(from, to) {
 $('pet-feed').onclick = feed;
 $('pet-pat').onclick = pat;
 $('pet-cat').onclick = pat;
-$('pet-shop-btn').onclick = () => { renderShop(); $('d-pet-shop').showModal(); };
+$('shop-try-off').onclick = () => { tryOn = {}; renderShop(); };
+$('pet-shop-btn').onclick = () => { tryOn = {}; renderShop(); $('d-pet-shop').showModal(); };
 $('pet-msg-btn').onclick = openMsg;
 $('pet-name-btn').onclick = openName;
 $('shop-list').addEventListener('click', shopClick);
@@ -523,7 +576,7 @@ $('pet-buddy').onclick = () => { state.tab = 'pet'; window.NP.store?.set('tab', 
 $('pet-help-btn').onclick = () => $('d-pet-help').showModal();
 
 $('pet-test-ff').onclick = () => { testState({ shift: testState().shift + 6 }); pet.said = ''; paint(); };
-$('pet-test-reset').onclick = () => { window.NP.store.set('petTest2', null); pet.said = ''; paint(); };
+$('pet-test-reset').onclick = () => { window.NP.store.set('petTest3', null); pet.said = ''; paint(); };
 
 /* ---------- Admin: Kätzchen bearbeiten (nur Admin, im Admin-Bereich) ---------- */
 const ad = { row: null, log: [] };
@@ -627,7 +680,7 @@ document.addEventListener('click', async e => {
 });
 
 window.NPpet = {
-  tabHtml, bnavHtml, paint, catSvg, adminLoad, get row() { return pet.row; },
+  tabHtml, bnavHtml, paint, catSvg, adminLoad, get row() { return view(); }, PAY,
   // für play.js
   TEST, now, status, rpc, setRow, needs, testState, dirtSpots, dirtBlob, dirtCount,
   wake() { pet.wakeUntil = Date.now() + 120000; paint(); },
