@@ -312,7 +312,7 @@ const TEST_RPC = {
   },
   np_pet_photo(p, st) {
     const mine = p.games?.[state.user.id] || {}, first = mine.foto?.day !== st.day;
-    return [{ games: { ...p.games, [state.user.id]: { ...mine, foto: { day: st.day } } } }, first ? 8 : 2, first ? PAY.photo : 0, `hat ein Foto fürs Album geschickt${first ? ' (+1 Münze)' : ''}`];
+    return [{ games: { ...p.games, [state.user.id]: { ...mine, foto: { day: st.day } } } }, first ? 8 : 2, first ? PAY.photo : 0, `hat ein Foto geschickt${first ? ' (+1 Münze)' : ''}`];
   },
   np_pet_play(p, st, { p_game, p_score }) {
     const mine = p.games?.[state.user.id] || {}, old = mine[p_game], bath = p_game === 'bad', at = new Date(now()).toISOString(), first = old?.day !== st.day;
@@ -398,6 +398,7 @@ function paint() {
   if (state.tab !== 'pet') return;
   const room = $('pet-room');
   room.className = 'pet-room room-' + (p.worn?.room || 'nacht') + (st.night ? ' is-night' : '') + (meal.on ? ' essen' : '');
+  window.NPalbum?.raum(p.worn?.room || 'nacht', st.hour >= 17 || st.hour < 8);
   $('pet-name').textContent = petName(p);
   $('pet-stage-lbl').textContent = st.stage.id === 'egg' ? `Ei · Tag ${p.care_days + 1}` : `${st.stage.label} · ${p.care_days} ${p.care_days === 1 ? 'Tag' : 'Tage'} umsorgt`;
   if ($('pet-coins').textContent !== String(p.coins)) { $('pet-coins').textContent = p.coins; replay($('pet-coins').parentNode, 'plus'); }
