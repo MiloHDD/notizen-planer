@@ -966,3 +966,60 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
 .pet-amb i:nth-child(10){--n:9.5;--k:44;--w:8}
 .pet-amb i:nth-child(11){--n:10.5;--k:18;--w:3}
 .pet-amb i:nth-child(12){--n:11.5;--k:10;--w:2}
+
+/* ---------- Erinnerungsalbum ---------- */
+.pet-actions #pet-photo-btn{grid-column:1/-1}
+.pet-foto{position:absolute;left:0;top:0;width:118px;height:118px;object-fit:cover;border:7px solid #fff;border-bottom-width:22px;border-radius:4px;box-shadow:0 8px 22px #0005;z-index:4;pointer-events:none;box-sizing:content-box}
+.pet-album{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.pet-album .pet-log-head{grid-column:1}
+.pet-album h3 small{color:var(--muted);font-weight:600;font-size:14px;margin-left:4px}
+.alb-leer{margin:0;padding:14px;border:1.5px dashed var(--line);border-radius:var(--radius);color:var(--muted);font-size:15px}
+.alb-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:4px 2px}
+.alb-pola{font:inherit;display:block;width:100%;padding:6px 6px 0;border:0;border-radius:4px;background:#fff;color:#3a2a2d;box-shadow:0 3px 10px #0003;cursor:pointer;text-align:center;touch-action:manipulation}
+.alb-pola:nth-of-type(odd){transform:rotate(-1.5deg)}
+.alb-pola:nth-of-type(even){transform:rotate(1.2deg)}
+.alb-pola img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:2px;background:#eee}
+.alb-pola span{display:block;font:600 18px/1.15 Caveat,"Bradley Hand","Segoe Print",cursive;padding:5px 2px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:2px 4px 18px}
+.alb-grid h3{grid-column:1/-1;margin:6px 0 0;font-size:15px;color:var(--muted)}
+.alb-nav{display:flex;align-items:center;gap:6px;min-height:40px;padding-right:48px;margin-bottom:10px}
+.alb-nav .link{padding:0;min-height:40px}
+.alb-nav small{color:var(--muted);font-size:13px;white-space:nowrap}
+.alb-pfeil{font:inherit;font-size:22px;line-height:1;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink);cursor:pointer;padding:0 0 3px}
+.alb-pfeil:disabled{opacity:.35;cursor:default}
+.alb-seite{background:#fff9ec repeating-linear-gradient(#0000 0 31px,#e9d9b855 31px 32px);color:#3a2a2d;border-radius:14px;padding:26px 18px 16px;box-shadow:inset 0 0 0 1px #ecdcbc,inset 14px 0 18px -16px #8a6a3a55;text-align:center}
+.alb-foto{position:relative;width:min(290px,88%);margin:0 auto 18px;padding:10px 10px 30px;background:#fff;border-radius:4px;box-shadow:0 8px 22px #0003;transform:rotate(-1.6deg)}
+.alb-foto img{display:block;width:100%;max-height:360px;object-fit:cover;border-radius:2px;background:#eee}
+.alb-tape{position:absolute;left:50%;top:-13px;width:96px;height:26px;margin-left:-48px;background:repeating-linear-gradient(45deg,#ffc2cfdd 0 8px,#ffd6dfdd 8px 16px);transform:rotate(2deg);z-index:1}
+.alb-deko{position:absolute;font-size:30px;line-height:1;filter:drop-shadow(0 2px 2px #0002)}
+.alb-deko.d0{left:-14px;bottom:26px;transform:rotate(-14deg)}
+.alb-deko.d1{right:-14px;top:22px;transform:rotate(12deg)}
+.alb-deko.d2{right:10px;bottom:-12px;transform:rotate(8deg);font-size:26px}
+.alb-seite h2{margin:0;padding:0;font:600 34px/1.1 Caveat,"Bradley Hand","Segoe Print",cursive;overflow-wrap:anywhere}
+.alb-wann{margin:4px 0 12px;font-size:14px;color:#7a6257;overflow-wrap:anywhere}
+.alb-seite blockquote{margin:0 0 12px;font-size:15px;font-style:italic;overflow-wrap:anywhere}
+.alb-brief{text-align:left}
+.alb-brief p{margin:0;font:500 23px/32px Caveat,"Bradley Hand","Segoe Print",cursive;overflow-wrap:anywhere}
+.alb-sig{display:flex;align-items:flex-end;justify-content:flex-end;gap:8px;font:600 25px/1.2 Caveat,"Bradley Hand","Segoe Print",cursive}
+.alb-sig span{padding-bottom:14px}
+.alb-tun{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.alb-tun .btn{flex:1 1 auto;padding:0 12px}
+.alb-wahl{display:flex;flex-direction:column;align-items:center;margin-bottom:10px}
+.alb-wahl img{max-width:min(220px,70%);max-height:190px;border:7px solid #fff;border-bottom-width:20px;border-radius:4px;box-shadow:0 4px 14px #0003;transform:rotate(-1.5deg)}
+.alb-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:14px}
+.alb-chips .chip{min-height:40px}
+.alb-zwei{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+#d-pet-album #alb-form{padding:0;overflow:visible}
+@media (min-width:641px){.alb-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.alb-dlg{width:min(560px,calc(100% - 48px))}}
+@media (max-width:400px){.alb-zwei{grid-template-columns:1fr}}
+@media (min-width:960px){.pet-room{grid-row:span 6}.pet-album{grid-column:2}}
+@media (prefers-reduced-motion:no-preference){
+  .alb-seite.frisch .alb-foto{animation:albFoto .7s cubic-bezier(.3,1.4,.5,1) both}
+  .alb-seite.frisch .alb-foto img{animation:albHell 1.8s ease-out both}
+  .alb-seite.frisch .alb-deko{animation:petPop .4s ease-out .9s both}
+  .alb-seite.frisch h2,.alb-seite.frisch .alb-wann,.alb-seite.frisch blockquote,.alb-seite.frisch .alb-brief{animation:albText .7s ease-out .8s both}
+  .alb-brief p.neu{animation:albText .5s ease-out}
+}
+@keyframes albFoto{0%{transform:translateY(-40px) rotate(-12deg) scale(.8);opacity:0}100%{transform:rotate(-1.6deg);opacity:1}}
+@keyframes albHell{0%{filter:sepia(1) brightness(1.9) blur(3px)}100%{filter:none}}
+@keyframes albText{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}

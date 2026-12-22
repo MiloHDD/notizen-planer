@@ -21,7 +21,7 @@ const ITEMS = [
   { id: 'strand', slot: 'room', price: 190, icon: '🏖️', name: 'Strand' },
 ];
 // Belohnungen, müssen zu den np_pet_*-Funktionen in der Datenbank passen
-const PAY = { meal: 1, pat: 1, game: 1 };
+const PAY = { meal: 1, pat: 1, game: 1, photo: 1 };
 const SLOTS = [['snack', 'Snacks'], ['hat', 'Kopf'], ['eyes', 'Brillen'], ['neck', 'Hals'], ['room', 'Zimmer']];
 const STAGES = [
   { id: 'egg', label: 'Ei', from: 0 },
@@ -267,6 +267,10 @@ function hush() { pet.until = 0; pet.nextAt = Date.now() + PAUSE; $('pet-say').c
 const talking = () => Date.now() < pet.until;
 // Von allein reden. Passt der Spruch zu einem Bedürfnis, zeigt es das auch (Bauch knurrt, Fliege, Wollknäuel)
 function chat(st, need) {
+  // Ab und zu denkt es an eure Fotos, aber nur wenn ihm gerade nichts fehlt
+  const gut = !need && st.fed && !st.dirty && !st.bored && ['happy', 'ok'].includes(st.mood);
+  const album = gut && Math.random() < 0.2 && window.NPalbum?.spruch();
+  if (album) { pet.act = ''; return say(album, 0, false); }
   const { text, art } = nextLine(st, need);
   say(text, 0, false);
   if (st.mood === 'sleep') pet.nextAt = pet.until + PAUSE_SLEEP;
@@ -305,6 +309,10 @@ const TEST_RPC = {
     const worn = { ...p.worn }, { slot } = ITEMS.find(i => i.id === p_item);
     if (p_on) worn[slot] = p_item; else delete worn[slot];
     return [{ worn }, 0, 0, ''];
+  },
+  np_pet_photo(p, st) {
+    const mine = p.games?.[state.user.id] || {}, first = mine.foto?.day !== st.day;
+    return [{ games: { ...p.games, [state.user.id]: { ...mine, foto: { day: st.day } } } }, first ? 8 : 2, first ? PAY.photo : 0, `hat ein Foto fürs Album geschickt${first ? ' (+1 Münze)' : ''}`];
   },
   np_pet_play(p, st, { p_game, p_score }) {
     const mine = p.games?.[state.user.id] || {}, old = mine[p_game], bath = p_game === 'bad', at = new Date(now()).toISOString(), first = old?.day !== st.day;
@@ -745,6 +753,34 @@ async function pat() {
   try { const before = view().coins, r = await rpc('np_pet_pat'); setRow(r); if (r.coins > before) toast('+1 Münze fürs Streicheln'); } catch (e) { console.warn(e); }
 }
 
+/* Foto fürs Album: fliegt zum Kätzchen, das freut sich. Fertig, wenn es zu Ende geschaut hat */
+async function nimmFoto(url, text) {
+  if (meal.on) closeMeal();
+  pet.wakeUntil = Date.now() + 120000; pet.fresh = false;
+  paint(); stopAct(); hush(); actAt = Date.now() + 9000;
+  const room = $('pet-room'), ruhig = calm();
+  room.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  if (!ruhig) {
+    const el = document.createElement('img'), rb = room.getBoundingClientRect(), m = mouthPos();
+    el.src = url; el.alt = ''; el.className = 'pet-foto'; room.appendChild(el);
+    const x = m.x - rb.left, y = m.y - rb.top;
+    look(0, 2.5);
+    await el.animate([
+      { transform: `translate(${x}px,${rb.height + 60}px) translate(-50%,-50%) rotate(-14deg)`, opacity: 1 },
+      { transform: `translate(${x}px,${y + 50}px) translate(-50%,-50%) rotate(5deg)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(${x}px,${y + 50}px) translate(-50%,-50%) rotate(-3deg)`, opacity: 1, offset: 0.85 },
+      { transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(.1)`, opacity: 0 },
+    ], { duration: 1900, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
+    el.remove(); look(0, 0);
+  }
+  if (view().care_days >= 2) {
+    try { const vor = view().coins, r = await rpc('np_pet_photo'); setRow(r); if (r.coins > vor) toast('+1 Münze für die Erinnerung'); } catch (e) { console.warn('photo', e); }
+  }
+  say(text); fx('💜', 6);
+  if (!ruhig) { grimace('bliss', 1800); bounce('hops', 1500); }
+  await new Promise(r => setTimeout(r, 2300));
+}
+
 /* Shop */
 // Anprobe: { Platz: Sache }, nur in der Vorschau, kostet nichts und wird nicht gespeichert
 let tryOn = {};
@@ -983,6 +1019,7 @@ window.NPpet = {
   // für play.js
   TEST, now, status, rpc, setRow, needs, testState, dirtSpots, dirtBlob, dirtCount,
   wake() { pet.wakeUntil = Date.now() + 120000; paint(); },
+  nimmFoto,
   // nach Schaumbad oder Spiel
   cheer(bath) { paint(); bounce(bath ? 'shake' : 'hops', bath ? 700 : 1500); fx(bath ? '✨' : '💜', 6); say(aus(bath ? TXT.bad : TXT.spiel)); },
 };

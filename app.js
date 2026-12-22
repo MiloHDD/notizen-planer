@@ -1294,7 +1294,7 @@ $('d-edit').addEventListener('cancel', async e => {
   if (await confirmBox('Änderungen verwerfen?', 'Verwerfen')) $('d-edit').close();
 });
 
-window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen, store, renderBnav, BUILD };
+window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen, store, renderBnav, shrinkImage, BUILD };
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }

@@ -18,7 +18,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Planer">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <script src="look.js"></script>
 </head>
@@ -120,10 +120,12 @@
         <button class="btn" id="pet-play-btn" type="button">🧶 Spielen</button>
         <button class="btn" id="pet-shop-btn" type="button">🛍️ Shop</button>
         <button class="btn" id="pet-msg-btn" type="button">💌 Botschaft</button>
+        <button class="btn" id="pet-photo-btn" type="button">📸 Foto schicken</button>
       </div>
       <div class="pet-test" id="pet-test" hidden><span id="pet-test-now"></span><button id="pet-test-ff" type="button">⏩ 6 Stunden vorspulen</button><button id="pet-test-act" type="button">🎬 Animation zeigen</button><button id="pet-test-reset" type="button" hidden>↺ Zurücksetzen</button></div>
       <div class="pet-msg" id="pet-msg" hidden></div>
       <div class="pet-stats" id="pet-stats"></div>
+      <div class="pet-album" id="pet-album"></div>
       <div class="pet-log-head"><h3>Tagebuch</h3><button class="link" id="pet-help-btn" type="button">Wie funktioniert das?</button></div>
       <ul class="pet-log" id="pet-log"></ul>
     </section>
@@ -393,6 +395,8 @@
   </div>
 </dialog>
 <dialog id="d-pet-play" class="pet-dlg play-dlg"><div class="set" id="play-body"></div></dialog>
+<dialog id="d-pet-album" class="pet-dlg alb-dlg" aria-label="Erinnerungsalbum"><div class="set" id="alb-body"></div></dialog>
+<input id="alb-file" type="file" accept="image/*" hidden>
 <dialog id="d-pet-help" class="pet-dlg">  <div class="set">
     <h2>So funktioniert euer Kätzchen</h2>
     <ul class="pet-help">
@@ -407,6 +411,7 @@
       <li><b>🔥 Serie:</b> zählt die Tage in Folge, an denen ihr beide reingeschaut habt.</li>
       <li><b>👀 Anprobieren:</b> Im Shop könnt ihr alles kostenlos anprobieren, bevor ihr es kauft, auch mehrere Sachen zusammen.</li>
       <li><b>💌 Botschaft:</b> Das Kätzchen richtet dem anderen eine kurze Nachricht aus.</li>
+      <li><b>📸 Erinnerungen:</b> Schickt ihm ein Foto von euch. Es hebt das Foto im Album auf und schreibt etwas Liebes dazu. Das erste Foto am Tag bringt +1 Münze.</li>
       <li><b>🌙 Nachts</b> (22 bis 7 Uhr) schläft es. Antippen weckt es kurz.</li>
     </ul>
   </div>
@@ -421,5 +426,6 @@
 <script src="pet.js"></script>
 <script src="tiere.js"></script>
 <script src="play.js"></script>
+<script src="album.js"></script>
 </body>
 </html>
