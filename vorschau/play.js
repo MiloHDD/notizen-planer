@@ -1,22 +1,23 @@
-/* ---------- Spielen mit dem Kätzchen: 3 Spiele + Schaumbad ---------- */
+/* ---------- Spielen und Baden: 3 Spiele + Schaumbad ---------- */
 {
 const { state, $, esc, toast, errText, store } = window.NP;
 const P = window.NPpet;
-// Testversion (/vorschau/): Rekorde nur auf diesem Gerät, Münzen und Tagebuch des echten Kätzchens bleiben unberührt
-const TEST = document.documentElement.dataset.test === '1';
+// Testversion (/vorschau/): Rekorde, Sauberkeit und Spielen nur auf diesem Gerät, das echte Kätzchen bleibt unberührt
+const { TEST } = P;
+const FUN = 50; // so viel füllt ein Spiel auf, wie in np_pet_play
 const COINS = 2; // muss zu np_pet_play in der Datenbank passen
 
 const GAMES = [
   { id: 'fang', icon: '🐟', name: 'Leckerli fangen', how: 'Zieh {n} mit dem Finger hin und her und fang 30 Sekunden lang alles Leckere. Vorsicht vor Gurken!', keys: 'Am PC gehen auch die Pfeiltasten ← →.', unit: n => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}` },
   { id: 'versteck', icon: '📦', name: 'Versteckspiel', how: '{n} hüpft in einen Karton, dann wird gemischt. Tipp auf den richtigen Karton. Jede Runde wird schneller!', unit: n => `${n} ${n === 1 ? 'Runde' : 'Runden'}` },
   { id: 'paare', icon: '🃏', name: 'Paare finden', how: 'Deck immer zwei Karten auf und finde alle sechs Katzen-Paare. Je weniger Züge, desto besser.', low: true, unit: n => `${n} Züge` },
-  { id: 'bad', icon: '🛁', name: 'Schaumbad', how: '{n} hat im Matsch gespielt! Rubbel alle Flecken weg, bis alles glänzt.', keys: 'Am PC: mit gedrückter Maustaste rubbeln.', noScore: true },
+  { id: 'bad', icon: '🛁', name: 'Schaumbad', how: 'Rubbel alle Flecken weg, bis {n} glänzt.', keys: 'Am PC: mit gedrückter Maustaste rubbeln.', noScore: true },
 ];
 const game = id => GAMES.find(g => g.id === id);
 const better = (g, a, b) => b == null || (g.low ? a < b : a > b);
 
 const dlg = $('d-pet-play'), body = $('play-body');
-let run = 0, stop = null, played = false; // run: alte Abläufe erkennen und abbrechen
+let run = 0, stop = null, played = ''; // run: alte Abläufe erkennen und abbrechen
 const alive = r => r === run && dlg.open;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -24,7 +25,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const catName = () => P.row?.name || 'euer Kätzchen';
 const Cap = s => s[0].toUpperCase() + s.slice(1);
-const cat = (mood, size, extra) => P.catSvg({ ...P.row, ...extra }, mood, { size });
+const cat = (mood, size, dirt = P.status().dirt) => P.catSvg(P.row, mood, { size, dirt });
 const roomCls = () => 'room-' + (P.row?.worn?.room || 'nacht');
 
 function reset() { run++; stop?.(); stop = null; return run; }
@@ -40,7 +41,6 @@ function bests(id) {
 }
 function bestTxt(id) {
   const { g, mine, theirs, otherName } = bests(id);
-  if (g.noScore) return 'Zum Entspannen';
   const parts = [];
   if (mine != null) parts.push(`Du ${mine}`);
   if (theirs != null) parts.push(`${otherName} ${theirs}`);
@@ -52,6 +52,8 @@ async function save(id, score) {
     const b = localBest(), day = new Date().toDateString(), first = b[id]?.day !== day;
     b[id] = { best: record ? score : mine, day };
     store.set('playTest', b);
+    const at = new Date().toISOString();
+    P.testNeeds(g.noScore ? { clean: 100, clean_at: at } : { fun: Math.min(100, P.needs().fun + FUN), fun_at: at });
     return { record, coins: first ? COINS : 0 };
   }
   const before = P.row.coins;
@@ -64,18 +66,18 @@ async function save(id, score) {
 function menu() {
   reset();
   const st = P.status(), egg = st.stage.id === 'egg', sick = st.mood === 'sick';
-  const hint = egg ? 'Spielen geht, sobald das Ei geschlüpft ist.' : sick ? `${esc(Cap(catName()))} ist zu schlapp zum Spielen. Erst füttern, dann geht’s wieder.` : 'Jedes Spiel bringt dir einmal am Tag 2 Münzen und macht gute Laune.';
+  const hint = egg ? 'Spielen geht, sobald das Ei geschlüpft ist.' : sick ? `${esc(Cap(catName()))} ist zu schlapp zum Spielen. Erst füttern, dann geht’s wieder.` : `${st.bored ? `${esc(Cap(catName()))} will unbedingt spielen!` : 'Ein Spiel am Tag muss sein.'} Jedes bringt dir einmal am Tag 2 Münzen.`;
   body.innerHTML = `
     <div class="pg-top"><div class="shop-preview">${cat(egg || sick ? st.mood : 'happy', 120)}</div><div><h2>Spielen</h2><p class="muted small">${hint}</p></div></div>
-    <div class="pg-menu">${GAMES.map(g => `<button type="button" class="pg-card" data-game="${g.id}" ${egg || sick ? 'disabled' : ''}><span class="pg-ico" aria-hidden="true">${g.icon}</span><b>${g.name}</b><small>${esc(bestTxt(g.id))}</small></button>`).join('')}</div>
-    ${TEST ? '<p class="pg-test">Testversion: Rekorde bleiben nur auf diesem Gerät. Münzen, Laune und Tagebuch ändern sich durchs Spielen noch nicht.</p>' : ''}`;
+    <div class="pg-menu">${GAMES.filter(g => !g.noScore).map(g => `<button type="button" class="pg-card" data-game="${g.id}" ${egg || sick ? 'disabled' : ''}><span class="pg-ico" aria-hidden="true">${g.icon}</span><span><b>${g.name}</b><small>${esc(bestTxt(g.id))}</small></span></button>`).join('')}</div>
+    ${TEST ? '<p class="pg-test">Testversion: Rekorde bleiben nur auf diesem Gerät. Münzen und Tagebuch ändern sich durchs Spielen noch nicht.</p>' : ''}`;
 }
 function intro(id) {
   reset();
   const g = game(id);
   body.innerHTML = `<div class="pg-mid"><span class="pg-big" aria-hidden="true">${g.icon}</span><h2>${g.name}</h2>
     <p>${esc(Cap(g.how.replace('{n}', catName())))}</p>${g.keys && matchMedia('(hover:hover)').matches ? `<p class="muted small">${g.keys}</p>` : ''}
-    <div class="pg-btns"><button type="button" class="btn" data-menu>Zurück</button><button type="button" class="btn primary" data-start="${id}">Los!</button></div></div>`;
+    <div class="pg-btns"><button type="button" class="btn" ${g.noScore ? 'data-close' : 'data-menu'}>${g.noScore ? 'Abbrechen' : 'Zurück'}</button><button type="button" class="btn primary" data-start="${id}">Los!</button></div></div>`;
   body.querySelector('[data-start]').focus({ preventScroll: true });
 }
 function board(g, hud, cls = '') {
@@ -87,9 +89,8 @@ function board(g, hud, cls = '') {
 }
 async function finish(id, score, head) {
   const r = reset(), g = game(id);
-  played = true;
   let res = { record: false, coins: 0 }, failed = '';
-  if (g.noScore || score > 0) { try { res = await save(id, score); } catch (e) { failed = errText(e); } }
+  if (score > 0) { try { res = await save(id, score); played = id; } catch (e) { failed = errText(e); } }
   if (!alive(r)) return;
   const { mine } = bests(id);
   body.innerHTML = `<div class="pg-mid"><div class="pg-res ${roomCls()}">${cat('happy', 150)}</div>
@@ -97,7 +98,7 @@ async function finish(id, score, head) {
     ${g.noScore ? '' : `<p class="pg-score">${g.unit(score)}</p>`}
     <p class="muted small">${[!g.noScore && !res.record && mine != null ? `Dein Rekord: ${g.unit(mine)}` : '', res.coins ? `+${res.coins} Münzen${TEST ? ' (im Test nicht gutgeschrieben)' : ''}` : ''].filter(Boolean).join(' · ')}</p>
     ${failed ? `<p class="small">Nicht gespeichert: ${esc(failed)}</p>` : ''}
-    <div class="pg-btns"><button type="button" class="btn" data-menu>Alle Spiele</button><button type="button" class="btn primary" data-start="${id}">Nochmal</button></div></div>`;
+    <div class="pg-btns">${g.noScore ? '<button type="button" class="btn primary" data-close>Fertig</button>' : `<button type="button" class="btn" data-menu>Alle Spiele</button><button type="button" class="btn primary" data-start="${id}">Nochmal</button>`}</div></div>`;
 }
 function pop(stage, x, y, txt) {
   const s = document.createElement('span');
@@ -251,18 +252,10 @@ function playPaare() {
 const TUB = '<svg class="pg-tub" viewBox="0 0 260 90" aria-hidden="true"><g fill="#fff">' + [18, 44, 72, 102, 132, 162, 190, 218, 242].map((x, i) => `<circle cx="${x}" cy="${i % 2 ? 18 : 23}" r="${i % 2 ? 17 : 14}" stroke="#d9e9f5" stroke-width="2"/>`).join('') + '</g><path d="M8 28 H252 Q250 78 214 80 H46 Q10 78 8 28Z" fill="#ff9db0" stroke="#d96b83" stroke-width="4" stroke-linejoin="round"/><rect x="2" y="22" width="256" height="13" rx="6.5" fill="#ffb9c7" stroke="#d96b83" stroke-width="4"/><path d="M30 46 Q32 64 48 69" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".6"/></svg>';
 function playBad() {
   const r = reset(), g = game('bad'), s = board(g, ['', ''], roomCls() + ' pg-bath');
-  const gm = P.GEO[P.status().stage.id] || P.GEO.baby;
-  const spots = [];
-  // Flecken im sichtbaren Teil des Körpers verteilen (über dem Wannenrand) und die Augen frei lassen
-  for (let t = 0; t < 400 && spots.length < 9; t++) {
-    const a = rnd(0, Math.PI * 2), q = Math.sqrt(rnd(0.05, 0.72)), x = gm.cx + Math.cos(a) * gm.rx * q, y = gm.cy + Math.sin(a) * gm.ry * q;
-    if (y > 152 || [-1, 1].some(d => Math.hypot(x - gm.cx - d * 14 * gm.s, y - gm.fy) < 11) || spots.some(o => Math.hypot(o.x - x, o.y - y) < 13)) continue;
-    spots.push({ x, y, d: 1, r: rnd(5.5, 8) });
-  }
-  for (const d of [-1, 1]) spots.push({ x: gm.cx + d * gm.rx * 0.62, y: gm.cy - gm.ry * 0.98, d: 1, r: 5 });
-  const total = spots.length;
-  const blob = (o, i) => `<g data-s="${i}" fill="#7a4e2d" stroke="#5b371d" stroke-width="1"><ellipse cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" rx="${(o.r * 1.15).toFixed(1)}" ry="${o.r.toFixed(1)}"/><circle cx="${(o.x + o.r).toFixed(1)}" cy="${(o.y + o.r * 0.8).toFixed(1)}" r="${(o.r * 0.4).toFixed(1)}"/></g>`;
-  s.innerHTML = `<p class="pg-line" id="pg-line" aria-live="polite">Schrubb mich!</p><div class="pg-bather ${P.status().stage.id}" id="pg-bather">${cat('ok', 200)}<svg class="pg-dirt" viewBox="0 0 200 200" aria-hidden="true">${spots.map(blob).join('')}</svg></div>${TUB}<span class="pg-sponge" id="pg-sponge" aria-hidden="true">🧽</span>`;
+  const stage = P.status().stage.id;
+  // Auch ein sauberes Kätzchen darf baden: dann sind es nur ein paar Stäubchen
+  const spots = P.dirtSpots(stage).slice(0, Math.max(3, P.status().dirt)).map(o => ({ ...o, d: 1 })), total = spots.length;
+  s.innerHTML = `<p class="pg-line" id="pg-line" aria-live="polite">Schrubb mich!</p><div class="pg-bather ${stage}" id="pg-bather">${cat('ok', 200, 0)}<svg class="pg-dirt" viewBox="0 0 200 200" aria-hidden="true">${spots.map(P.dirtBlob).join('')}</svg></div>${TUB}<span class="pg-sponge" id="pg-sponge" aria-hidden="true">🧽</span>`;
   const dirt = s.querySelector('.pg-dirt'), sponge = $('pg-sponge'), bather = $('pg-bather');
   const hud = () => { const n = spots.filter(o => o.d > 0).length; $('pg-a').textContent = n ? `Noch ${n} ${n === 1 ? 'Fleck' : 'Flecken'}` : 'Sauber!'; $('pg-b').textContent = ''; };
   hud();
@@ -297,7 +290,7 @@ function playBad() {
   s.onkeydown = e => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); if (!e.repeat) clean(spots.findIndex(o => o.d > 0)); };
   async function end() {
     done = true; sponge.classList.remove('on');
-    bather.querySelector('.pet-svg').outerHTML = cat('happy', 200);
+    bather.querySelector('.pet-svg').outerHTML = cat('happy', 200, 0);
     $('pg-line').textContent = 'Ich glänze! ✨'; hop(bather, 'pg-shake');
     const w = s.clientWidth, h = s.clientHeight;
     for (let i = 0; i < 14; i++) bubble(rnd(w * 0.25, w * 0.75), rnd(h * 0.3, h * 0.7));
@@ -307,16 +300,19 @@ function playBad() {
 
 /* ---------- Verdrahtung ---------- */
 const START = { fang: playFang, versteck: playVersteck, paare: playPaare, bad: playBad };
-$('pet-play-btn').onclick = () => { if (!P.row) return; P.wake(); played = false; dlg.showModal(); menu(); };
+const openDlg = view => { if (!P.row) return; P.wake(); played = ''; dlg.showModal(); view(); };
+$('pet-play-btn').onclick = () => openDlg(menu);
+$('pet-bath-btn').onclick = () => openDlg(() => intro('bad'));
 body.addEventListener('click', e => {
   const c = e.target.closest('[data-game]'), st = e.target.closest('[data-start]');
   if (c) intro(c.dataset.game);
   else if (st) { P.wake(); START[st.dataset.start](); }
   else if (e.target.closest('[data-menu]')) menu();
+  else if (e.target.closest('[data-close]')) dlg.close();
 });
 dlg.addEventListener('close', () => {
   reset(); body.innerHTML = '';
-  if (played && state.tab === 'pet') P.cheer(pick(['Das hat Spaß gemacht!', 'Nochmal, nochmal!', 'Du bist mein Lieblingsmensch!', 'Puh, jetzt ein Nickerchen …']));
-  played = false;
+  if (played && state.tab === 'pet') P.cheer(pick(played === 'bad' ? ['Ich dufte nach Erdbeere!', 'So schön sauber!', 'Frisch wie neu! ✨'] : ['Das hat Spaß gemacht!', 'Nochmal, nochmal!', 'Du bist mein Lieblingsmensch!']));
+  played = '';
 });
 }
