@@ -2,15 +2,13 @@
 {
 const { state, $, esc, toast, errText, store } = window.NP;
 const P = window.NPpet;
-// Testversion (/vorschau/): Rekorde, Sauberkeit und Spielen nur auf diesem Gerät, das echte Kätzchen bleibt unberührt
+// Testversion (/vorschau/): alles nur auf diesem Gerät (pet.js: testRpc)
 const { TEST } = P;
-const FUN = 50; // so viel füllt ein Spiel auf, wie in np_pet_play
-const COINS = 2; // muss zu np_pet_play in der Datenbank passen
 
 const GAMES = [
   { id: 'fang', icon: '🐟', name: 'Leckerli fangen', how: 'Zieh {n} mit dem Finger hin und her und fang 30 Sekunden lang alles Leckere. Vorsicht vor Gurken!', keys: 'Am PC gehen auch die Pfeiltasten ← →.', unit: n => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}` },
   { id: 'versteck', icon: '📦', name: 'Versteckspiel', how: '{n} hüpft in einen Karton, dann wird gemischt. Tipp auf den richtigen Karton. Jede Runde wird schneller!', unit: n => `${n} ${n === 1 ? 'Runde' : 'Runden'}` },
-  { id: 'paare', icon: '🃏', name: 'Paare finden', how: 'Deck immer zwei Karten auf und finde alle sechs Katzen-Paare. Je weniger Züge, desto besser.', low: true, unit: n => `${n} Züge` },
+  { id: 'paare', icon: '🃏', name: 'Paare finden', how: 'Deck immer zwei Karten auf und finde alle sechs Paare. Jede Runde kommen andere Tiere. Je weniger Züge, desto besser.', low: true, unit: n => `${n} Züge` },
   { id: 'bad', icon: '🛁', name: 'Schaumbad', how: 'Rubbel alle Flecken weg, bis {n} glänzt.', keys: 'Am PC: mit gedrückter Maustaste rubbeln.', noScore: true },
 ];
 const game = id => GAMES.find(g => g.id === id);
@@ -31,9 +29,8 @@ const roomCls = () => 'room-' + (P.row?.worn?.room || 'nacht');
 function reset() { run++; stop?.(); stop = null; return run; }
 
 /* ---------- Rekorde ---------- */
-const localBest = () => store.get('playTest', {});
 function bests(id) {
-  const g = game(id), all = TEST ? { [state.user.id]: localBest() } : P.row?.games || {};
+  const g = game(id), all = P.row?.games || {};
   const mine = all[state.user.id]?.[id]?.best ?? null;
   const other = state.members.find(m => m.user_id !== state.user.id);
   const theirs = other ? all[other.user_id]?.[id]?.best ?? null : null;
@@ -48,14 +45,6 @@ function bestTxt(id) {
 }
 async function save(id, score) {
   const g = game(id), { mine } = bests(id), record = !g.noScore && score > 0 && better(g, score, mine);
-  if (TEST) {
-    const b = localBest(), day = new Date().toDateString(), first = b[id]?.day !== day;
-    b[id] = { best: record ? score : mine, day };
-    store.set('playTest', b);
-    const at = new Date().toISOString();
-    P.testNeeds(g.noScore ? { clean: 100, clean_at: at } : { fun: Math.min(100, P.needs().fun + FUN), fun_at: at });
-    return { record, coins: first ? COINS : 0 };
-  }
   const before = P.row.coins;
   const row = await P.rpc('np_pet_play', { p_game: id, p_score: score });
   P.setRow(row);
@@ -66,11 +55,11 @@ async function save(id, score) {
 function menu() {
   reset();
   const st = P.status(), egg = st.stage.id === 'egg', sick = st.mood === 'sick';
-  const hint = egg ? 'Spielen geht, sobald das Ei geschlüpft ist.' : sick ? `${esc(Cap(catName()))} ist zu schlapp zum Spielen. Erst füttern, dann geht’s wieder.` : `${st.bored ? `${esc(Cap(catName()))} will unbedingt spielen!` : 'Ein Spiel am Tag muss sein.'} Jedes bringt dir einmal am Tag 2 Münzen.`;
+  const hint = egg ? 'Spielen geht, sobald das Ei geschlüpft ist.' : sick ? `${esc(Cap(catName()))} ist zu schlapp zum Spielen. Erst füttern, dann geht’s wieder.` : `${st.bored ? `${esc(Cap(catName()))} will unbedingt spielen!` : 'Ein Spiel am Tag muss sein.'} Jedes bringt dir einmal am Tag eine Münze.`;
   body.innerHTML = `
     <div class="pg-top"><div class="shop-preview">${cat(egg || sick ? st.mood : 'happy', 120)}</div><div><h2>Spielen</h2><p class="muted small">${hint}</p></div></div>
     <div class="pg-menu">${GAMES.filter(g => !g.noScore).map(g => `<button type="button" class="pg-card" data-game="${g.id}" ${egg || sick ? 'disabled' : ''}><span class="pg-ico" aria-hidden="true">${g.icon}</span><span><b>${g.name}</b><small>${esc(bestTxt(g.id))}</small></span></button>`).join('')}</div>
-    ${TEST ? '<p class="pg-test">Testversion: Rekorde bleiben nur auf diesem Gerät. Münzen und Tagebuch ändern sich durchs Spielen noch nicht.</p>' : ''}`;
+    ${TEST ? '<p class="pg-test">Testversion: Neue Rekorde und Münzen bleiben nur auf diesem Gerät.</p>' : ''}`;
 }
 function intro(id) {
   reset();
@@ -96,7 +85,7 @@ async function finish(id, score, head) {
   body.innerHTML = `<div class="pg-mid"><div class="pg-res ${roomCls()}">${cat('happy', 150)}</div>
     <h2>${res.record ? '🏆 Neuer Rekord!' : esc(head)}</h2>
     ${g.noScore ? '' : `<p class="pg-score">${g.unit(score)}</p>`}
-    <p class="muted small">${[!g.noScore && !res.record && mine != null ? `Dein Rekord: ${g.unit(mine)}` : '', res.coins ? `+${res.coins} Münzen${TEST ? ' (im Test nicht gutgeschrieben)' : ''}` : ''].filter(Boolean).join(' · ')}</p>
+    <p class="muted small">${[!g.noScore && !res.record && mine != null ? `Dein Rekord: ${g.unit(mine)}` : '', res.coins ? `+${res.coins} ${res.coins === 1 ? 'Münze' : 'Münzen'}` : ''].filter(Boolean).join(' · ')}</p>
     ${failed ? `<p class="small">Nicht gespeichert: ${esc(failed)}</p>` : ''}
     <div class="pg-btns">${g.noScore ? '<button type="button" class="btn primary" data-close>Fertig</button>' : `<button type="button" class="btn" data-menu>Alle Spiele</button><button type="button" class="btn primary" data-start="${id}">Nochmal</button>`}</div></div>`;
 }
@@ -217,16 +206,19 @@ const DECK = [
   { name: 'Mondkätzchen mit Weihnachtsmütze', species: 'mond', worn: { hat: 'muetze', neck: 'schal' }, bg: '#cfe8ff' },
   { name: 'Cheesecake-Katze mit Zauberhut', species: 'cheesecake', worn: { hat: 'zauberhut' }, bg: '#ffd9ae' },
 ];
+// Die sechs Verkleidungen oben plus alle Tier-Ideen (tiere.js); jede Runde sechs zufällige davon
+const ALL = [...DECK, ...(window.NPtiere || [])];
+const cardSvg = d => d.svg ? `<svg class="pet-svg" viewBox="0 0 200 200" aria-hidden="true">${d.svg}</svg>` : P.catSvg({ care_days: 12, species: d.species, worn: d.worn }, 'happy', { size: 100 });
 function playPaare() {
   const r = reset(), g = game('paare'), s = board(g, ['0 Züge', '0 von 6'], 'pg-memo');
-  const cards = shuffle([...DECK.keys(), ...DECK.keys()]);
-  s.innerHTML = cards.map((k, i) => `<button type="button" class="pg-memo-c" data-i="${i}" aria-label="Karte ${i + 1}, verdeckt"><span class="in"><span class="bk" aria-hidden="true">🐾</span><span class="fr" style="background:${DECK[k].bg}"></span></span></button>`).join('');
+  const six = shuffle([...ALL.keys()]).slice(0, 6), cards = shuffle([...six, ...six]);
+  s.innerHTML = cards.map((k, i) => `<button type="button" class="pg-memo-c" data-i="${i}" aria-label="Karte ${i + 1}, verdeckt"><span class="in"><span class="bk" aria-hidden="true">🐾</span><span class="fr" style="background:${ALL[k].bg}"></span></span></button>`).join('');
   const els = [...s.children];
   let open = [], moves = 0, found = 0, lock = false;
   const flip = (i, on) => {
-    const d = DECK[cards[i]];
+    const d = ALL[cards[i]];
     // Bild erst beim Aufdecken einsetzen, sonst sieht man es im Quelltext der Seite
-    if (on) els[i].querySelector('.fr').innerHTML = P.catSvg({ care_days: 12, species: d.species, worn: d.worn }, 'happy', { size: 100 });
+    if (on) els[i].querySelector('.fr').innerHTML = cardSvg(d);
     els[i].classList.toggle('on', on);
     els[i].setAttribute('aria-label', `Karte ${i + 1}, ${on ? d.name : 'verdeckt'}`);
   };
@@ -312,7 +304,7 @@ body.addEventListener('click', e => {
 });
 dlg.addEventListener('close', () => {
   reset(); body.innerHTML = '';
-  if (played && state.tab === 'pet') P.cheer(pick(played === 'bad' ? ['Ich dufte nach Erdbeere!', 'So schön sauber!', 'Frisch wie neu! ✨'] : ['Das hat Spaß gemacht!', 'Nochmal, nochmal!', 'Du bist mein Lieblingsmensch!']));
+  if (played && state.tab === 'pet') P.cheer(played === 'bad');
   played = '';
 });
 }

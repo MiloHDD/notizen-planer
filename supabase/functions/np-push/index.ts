@@ -97,30 +97,38 @@ function reminder(e: Entry, occ: number, n: number, custom: Map<string, { label:
 }
 
 /* ---------- Haustier ---------- */
-type Pet = { space_id: string; name: string; care_days: number; last_fed_day: string | null; last_fed_by: string | null; last_fed_at: string | null; msg_from: string | null; msg_at: string | null; created_at: string; clean?: number; clean_at?: string; fun?: number; fun_at?: string };
-const PET_HOUR = 18; // ab dann meldet sich das Kätzchen, wenn es noch nichts bekommen hat
+type Pet = { space_id: string; name: string; care_days: number; last_fed_day: string | null; last_fed_by: string | null; last_fed_at: string | null; msg_from: string | null; msg_at: string | null; created_at: string; clean?: number; clean_at?: string; fun?: number; fun_at?: string; tz: string; meals?: Record<string, string> };
+const PET_HOUR = 19; // höchstens eine Erinnerung am Tag: eine Stunde nach Beginn der Abendessen-Zeit
+// Mahlzeit zu einem Zeitpunkt, wie np_pet_meal in der Datenbank
+const MEAL_NAMES: Record<string, string> = { m: "Frühstück", n: "Mittagessen", a: "Abendessen" };
+const mealAt = (at: string, tz: string) => { let h = 12; try { h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date(at))); } catch { /* Mittag */ } return h < 7 || h >= 18 ? "a" : h < 12 ? "m" : "n"; };
 const petName = (p: Pet) => p.name || (p.care_days < 2 ? "Euer Ei" : "Euer Kätzchen");
+// Jeden Tag ein anderer Text (am selben Tag auf allen Geräten derselbe)
+const daily = (texts: string[]) => texts[Math.floor(Date.now() / DAY) % texts.length];
 // Schon satt, aber schmutzig oder gelangweilt? Gleiche Werte wie in pet.js (72 h / 36 h, Grenze 40)
 function petNeeds(p: Pet): Msg | null {
   if (p.care_days < 2 || p.clean == null || p.fun == null) return null;
   const lvl = (v: number, at: string, h: number) => v - (Date.now() - new Date(at).getTime()) / 36e5 / h * 100;
   const dirty = lvl(p.clean, p.clean_at!, 72) < 40, bored = lvl(p.fun, p.fun_at!, 36) < 40;
   const n = petName(p), url = "./?tab=pet";
-  if (dirty && bored) return { title: `🧼 ${n} braucht euch`, body: "Ich bin ganz schmutzig und langweilig ist mir auch. Baden und spielen?", tag: "pet", url };
-  if (dirty) return { title: `🧼 ${n} ist schmutzig`, body: "Überall Matsch! Badet mich heute jemand?", tag: "pet", url };
-  if (bored) return { title: `🧶 ${n} ist langweilig`, body: "Heute hat noch keiner mit mir gespielt. Hast du kurz Zeit?", tag: "pet", url };
+  if (dirty && bored) return { title: `🧼 ${n} braucht euch`, body: daily(["Ich bin ganz schmutzig und langweilig ist mir auch. Baden und spielen?", "Erst in die Wanne, dann eine Runde spielen? Das wäre mein Traumabend.", "Matsch im Fell und keiner zum Spielen. Rettet mich jemand?", "Schaumbad und Leckerli fangen, bitte. Die Reihenfolge ist mir egal."]), tag: "pet", url };
+  if (dirty) return { title: `🧼 ${n} ist schmutzig`, body: daily(["Überall Matsch! Badet mich heute jemand?", "Ich klebe ein bisschen. Lässt du mir ein Schaumbad ein?", "Eine Fliege will mit mir befreundet sein. Ich glaube, ich muss in die Wanne.", "Das Quietscheentchen wartet schon auf mich.", "Mein Fell hat Punkte, die da nicht hingehören. Schrubbst du mich?"]), tag: "pet", url };
+  if (bored) return { title: `🧶 ${n} ist langweilig`, body: daily(["Heute hat noch keiner mit mir gespielt. Hast du kurz Zeit?", "Mein Wollknäuel rollt nicht von alleine. Kommst du?", "Ich wette, ich gewinne beim Paarefinden!", "Nur eine Runde Verstecken. Ich zähle auch ganz langsam.", "Schlägst du heute deinen Rekord? Ich feuere dich an."]), tag: "pet", url };
   return null;
 }
 function petHunger(p: Pet, today: number): Msg | null {
   const last = p.last_fed_day ? parseDay(p.last_fed_day) : null;
-  if (last === today) return petNeeds(p);
+  if (last === today) {
+    if (p.care_days < 2 || !p.meals || (p.meals.day === p.last_fed_day && p.meals.a)) return petNeeds(p);
+    return { title: `🍝 ${petName(p)} wartet aufs Abendessen`, body: daily(["Tagsüber gab es schon was, aber jetzt knurrt der Bauch wieder. Miau?", "Der Tisch ist gedeckt, nur das Essen fehlt noch.", "Heute habe ich auf etwas Bestimmtes Lust. Errätst du es?", "War das ein Gewitter? Nein, mein Bauch.", "Essen wir heute Abend zusammen?", "Ein kleines Abendbrot, dann schlafe ich wie ein Stein."]), tag: "pet", url: "./?tab=pet" };
+  }
   const days = last === null ? 1 : Math.round((today - last) / DAY);
   const n = petName(p);
   const url = "./?tab=pet";
-  if (p.care_days < 2) return { title: `🥚 ${n} wird kalt`, body: "Heute hat es noch keiner gewärmt. Schaust du kurz vorbei?", tag: "pet", url };
+  if (p.care_days < 2) return { title: `🥚 ${n} wird kalt`, body: daily(["Heute hat es noch keiner gewärmt. Schaust du kurz vorbei?", "Tock, tock. Hier drin wird es frisch. Wärmst du mich?", "Eine warme Hand wäre jetzt schön."]), tag: "pet", url };
   if (days >= 3) return { title: `🤒 ${n} fühlt sich nicht gut`, body: `Seit ${days} Tagen hat niemand gefüttert. Ein bisschen Futter hilft sofort.`, tag: "pet", url };
-  if (days >= 2) return { title: `🥺 ${n} ist traurig`, body: "Gestern gab es nichts zu essen. Bitte füttere mich heute.", tag: "pet", url };
-  return { title: `🌙 ${n} hat Hunger`, body: "Heute hat mich noch keiner gefüttert. Miau?", tag: "pet", url };
+  if (days >= 2) return { title: `🥺 ${n} ist traurig`, body: daily(["Gestern gab es nichts zu essen. Bitte füttere mich heute.", "Ich habe an der Tür gewartet. Bringst du mir etwas zu essen?", "Mein Napf ist seit gestern leer. Ich vermisse euch."]), tag: "pet", url };
+  return { title: `🌙 ${n} hat Hunger`, body: daily(["Heute hat mich noch keiner gefüttert. Miau?", "Ich starre den Napf an, aber er füllt sich nicht.", "Mein Bauch knurrt so laut, hörst du das auch?", "Nur ein kleiner Happen. Oder drei.", "Wenn du mich fütterst, schnurre ich extra laut."]), tag: "pet", url };
 }
 const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -133,8 +141,11 @@ async function petNotify(uid: string, what: string) {
   let msg: Msg, key: string;
   const n = petName(p as Pet), who = me.display_name || "Jemand";
   if (what === "fed" && p.last_fed_by === uid && recent(p.last_fed_at)) {
-    msg = { title: p.care_days <= 2 ? `🥚 ${who} hat das Ei gewärmt` : `🍽️ ${who} hat ${n} gefüttert`, body: p.care_days === 2 ? "Es tut sich was … schau mal rein!" : "Heute musst du nicht mehr füttern. Streicheln geht immer.", tag: "pet-fed", url: "./?tab=pet" };
-    key = `petfed|${p.last_fed_day}`;
+    const meal = mealAt(p.last_fed_at!, p.tz);
+    // h = Mahlzeit, mit der es geschlüpft ist (das letzte Wärmen)
+    const egg = p.care_days < 2 || (p.meals?.day === p.last_fed_day && p.meals?.h === meal);
+    msg = { title: egg ? `🥚 ${who} hat das Ei gewärmt` : `🍽️ ${who} hat ${n} gefüttert`, body: egg ? "Es tut sich was … schau mal rein!" : `Das ${MEAL_NAMES[meal]} ist erledigt. ${daily(["Streicheln geht immer.", "Der Bauch ist kugelrund.", "Es gab Schmatzgeräusche.", "Jetzt fehlt nur noch Kuscheln.", "Kein Krümel ist übrig."])}`, tag: "pet-fed", url: "./?tab=pet" };
+    key = `petfed|${p.last_fed_day}|${meal}`;
   } else if (what === "msg" && p.msg_from === uid && recent(p.msg_at)) {
     msg = { title: `💌 ${n} hat eine Botschaft von ${who}`, body: "Öffne die App, um sie zu lesen.", tag: "pet-msg", url: "./?tab=pet" };
     key = `petmsg|${p.msg_at}`;
