@@ -32,17 +32,21 @@ async function vapidKeys() { return await webpush.importVapidKeys((await config(
 type Sub = { id: string; user_id: string; space_id: string; endpoint: string; p256dh: string; auth: string; tz: string; hour: number; leads: number[]; kinds: string[] };
 type Msg = { title: string; body: string; tag: string; url: string };
 
-async function send(sub: Sub, msg: Msg): Promise<boolean> {
+// Apple und Google nehmen höchstens 4 KB pro Nachricht an
+const cut = (s: string, n: number) => { const c = Array.from(s); return c.length > n ? c.slice(0, n - 1).join("") + "…" : s; };
+async function send(sub: Sub, msg: Msg): Promise<boolean> { return await deliver(sub, msg) === "ok"; }
+// "later": Apple/Google gerade gestört oder nicht erreichbar, beim nächsten Lauf noch mal versuchen
+async function deliver(sub: Sub, msg: Msg): Promise<"ok" | "gone" | "later" | "failed"> {
   const server = await webpush.ApplicationServer.new({ contactInformation: APP_URL, vapidKeys: await vapidKeys() });
   try {
     await server.subscribe({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } })
-      .pushTextMessage(JSON.stringify(msg), { ttl: 6 * 3600, urgency: webpush.Urgency.High });
-    return true;
+      .pushTextMessage(JSON.stringify({ ...msg, title: cut(msg.title, 120), body: cut(msg.body, 500) }), { ttl: 6 * 3600, urgency: webpush.Urgency.High });
+    return "ok";
   } catch (e) {
     const st = (e as webpush.PushMessageError)?.response?.status;
-    if (st === 404 || st === 410) await db.from("np_push_subs").delete().eq("id", sub.id); // Gerät abgemeldet
     console.error("push failed", st, String(e));
-    return false;
+    if (st === 404 || st === 410) { await db.from("np_push_subs").delete().eq("id", sub.id); return "gone"; } // Gerät abgemeldet
+    return !st || st === 429 || st >= 500 ? "later" : "failed";
   }
 }
 
@@ -193,10 +197,18 @@ async function run() {
     // erst merken, dann senden: lieber einmal verpasst als doppelt
     const { error } = await db.from("np_push_sent").insert(todo.map(d => ({ sub_id: sub.id, key: d.key })));
     if (error) { console.error("log failed", error.message); continue; }
-    const msgs = todo.length <= 3 ? todo.map(d => d.msg) : [{
-      title: `🔔 ${todo.length} Erinnerungen`, body: todo.map(d => d.msg.title).join("\n"), tag: "sammel", url: "./?tab=cal",
+    const msgs = todo.length <= 3 ? todo.map(d => ({ msg: d.msg, keys: [d.key] })) : [{
+      msg: {
+        title: `🔔 ${todo.length} Erinnerungen`, tag: "sammel", url: "./?tab=cal",
+        body: todo.slice(0, 6).map(d => cut(d.msg.title, 60)).join("\n") + (todo.length > 6 ? `\n… und ${todo.length - 6} weitere` : ""),
+      },
+      keys: todo.map(d => d.key),
     }];
-    for (const m of msgs) if (await send(sub, m)) sent++;
+    for (const m of msgs) {
+      const res = await deliver(sub, m.msg);
+      if (res === "ok") sent++;
+      else if (res === "later") await db.from("np_push_sent").delete().eq("sub_id", sub.id).in("key", m.keys);
+    }
   }
   await db.from("np_push_sent").delete().lt("sent_at", new Date(Date.now() - 400 * DAY).toISOString());
   return { subs: subs.length, sent };
