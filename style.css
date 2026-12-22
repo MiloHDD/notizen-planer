@@ -601,7 +601,7 @@ button.pet-chip{cursor:pointer;padding:4px 8px}
 .pet-bowl{position:absolute;bottom:14px;left:calc(50% + 62px);font-size:34px;z-index:2;animation:petPop .4s ease-out}
 .pet-fx{position:absolute;inset:0;pointer-events:none;z-index:3}
 .pet-fx span{position:absolute;bottom:40%;font-size:26px;animation:petFloat 1.6s ease-out forwards}
-.pet-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pet-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .pet-actions .btn{padding:0 6px;white-space:nowrap}
 .pet-actions .btn:disabled{opacity:.55;cursor:default}
 .pet-stats{display:grid;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
@@ -640,7 +640,7 @@ button.pet-chip{cursor:pointer;padding:4px 8px}
 }
 @media (min-width:960px){
   .pet{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}
-  .pet-room{grid-row:span 4;min-height:460px}
+  .pet-room{grid-row:span 5;min-height:460px}
   .pet-room .pet-cat .pet-svg{width:280px;height:280px}
   .pet-log-head,.pet-log{grid-column:2}
 }
@@ -769,3 +769,84 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
   .shop-name{font-size:14px;hyphens:auto;-webkit-hyphens:auto}
   .shop-item .btn{padding:0 9px;font-size:14px}
 }
+
+/* ---------- Spielen mit dem Kätzchen ---------- */
+.pet-actions .need{background:var(--pet);border-color:var(--pet);color:#fff}
+.pet-test{font:inherit;font-size:13px;font-weight:600;min-height:40px;padding:6px 12px;border:1.5px dashed #d9a514;border-radius:12px;background:#ffd34d33;color:var(--ink);cursor:pointer}
+.pet-test[hidden]{display:none}
+.play-dlg{user-select:none;-webkit-user-select:none}
+.pg-top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.pg-top h2{margin:0 0 4px}
+.pg-menu{display:grid;gap:10px}
+.pg-card{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:18px;padding:12px 16px;display:flex;align-items:center;gap:14px;text-align:left;cursor:pointer;min-width:0}
+.pg-card b,.pg-card small{display:block}
+.pg-card:hover:not(:disabled){border-color:var(--pet)}
+.pg-card:disabled{opacity:.5;cursor:default}
+.pg-card small{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.pg-ico{font-size:34px;line-height:1.2}
+.pg-test{font-size:13px;margin:14px 0 0;padding:9px 12px;border-radius:12px;background:#ffd34d33}
+.pg-mid{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding-top:14px}
+.pg-mid h2{margin:0;padding:0}
+.pg-mid p{margin:0;max-width:34ch}
+.pg-big{font-size:60px;line-height:1.1}
+.pg-res{border-radius:22px;padding:6px 26px;margin-bottom:6px}
+.pg-score{font-size:30px;font-weight:700;color:light-dark(#5f4fc0,#b3a6ff)}
+.pg-btns{display:flex;gap:10px;margin-top:16px}
+.pg-hud{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;min-height:44px;padding-right:44px;margin:-8px 0 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.pg-hud b{font-size:16px;margin-right:auto}
+.pg-hud span{white-space:nowrap}
+.pg-hud span:empty{display:none}
+.pg-stage{position:relative;height:min(440px,calc(100dvh - 250px));min-height:230px;border-radius:20px;overflow:hidden;touch-action:none;outline:none;isolation:isolate}
+.pg-line{position:absolute;left:50%;top:12px;transform:translateX(-50%);margin:0;background:#fff;color:#2a1a1d;font-weight:600;font-size:15px;padding:7px 14px;border-radius:16px;box-shadow:0 4px 14px #0002;z-index:4;width:max-content;max-width:calc(100% - 24px);text-align:center}
+.pg-pop{position:absolute;transform:translateX(-50%);font-weight:700;font-size:20px;color:#fff;text-shadow:0 1px 4px #0009;pointer-events:none;white-space:nowrap;animation:pgPop .9s ease-out forwards;z-index:4}
+/* Boden wie im Zimmer */
+.pg-stage:not(.pg-memo)::before{content:"";position:absolute;left:0;right:0;bottom:0;height:13%;background:#00000022;z-index:0}
+.pg-stage.pg-hide{height:min(330px,calc(100dvh - 250px))}
+.pg-stage.pg-hide::before{height:27%}
+.pg-stage.pg-bath{height:min(400px,calc(100dvh - 250px))}
+/* Leckerli fangen */
+.pg-fang{cursor:ew-resize}
+.pg-cat{position:absolute;left:0;bottom:2px;width:104px;height:104px;will-change:transform;pointer-events:none;z-index:2}
+.pg-cat .pet-svg{display:block;transform-origin:50% 92%}
+.pg-cat .pg-yum{animation:petSquish .35s ease-in-out}
+.pg-cat .pg-ew{animation:petWobble .5s ease-in-out}
+.pg-drop{position:absolute;left:0;top:0;width:36px;height:36px;font-size:30px;line-height:36px;text-align:center;will-change:transform;pointer-events:none}
+/* Versteckspiel */
+.pg-hide{--ms:500ms}
+.pg-box{position:absolute;bottom:16%;width:min(24%,112px);margin-left:calc(min(24%,112px) / -2);padding:0;border:0;background:none;cursor:pointer;transition:left var(--ms) ease-in-out,transform calc(var(--ms) / 2) ease-in-out;z-index:2;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.pg-box svg{display:block;width:100%;height:auto}
+.pg-box:disabled{cursor:default}
+.pg-box.front{transform:translateY(26px) scale(1.06);z-index:3}
+.pg-box.back{transform:translateY(-26px) scale(.94);z-index:1}
+.pg-box.empty{opacity:.45;transform:rotate(-8deg)}
+.pg-box:not(:disabled):hover{transform:translateY(-6px)}
+.pg-box:focus-visible,.pg-memo-c:focus-visible{outline:3px solid #ffd34d;outline-offset:3px;border-radius:12px}
+.pg-peek{position:absolute;bottom:16%;margin-left:-55px;width:110px;height:110px;z-index:1;transition:transform .45s cubic-bezier(.3,1.4,.5,1),opacity .15s .3s;transform:translateY(24px) scale(.6);opacity:0;pointer-events:none}
+.pg-peek.up{transform:translateY(-52px);opacity:1;transition:transform .45s cubic-bezier(.3,1.4,.5,1),opacity .1s}
+.pg-peek[hidden]{display:none}
+/* Paare finden */
+.pg-stage.pg-memo{height:auto;min-height:0;overflow:visible;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;touch-action:manipulation;max-width:min(100%,calc((100dvh - 230px) * 1.3));margin:0 auto}
+.pg-memo-c{border:0;padding:0;background:none;cursor:pointer;aspect-ratio:1;perspective:500px;-webkit-tap-highlight-color:transparent}
+.pg-memo-c .in{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transition:transform .3s}
+.pg-memo-c.on .in{transform:rotateY(180deg)}
+.pg-memo-c .bk,.pg-memo-c .fr{position:absolute;inset:0;border-radius:14px;display:grid;place-items:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.pg-memo-c .bk{background:linear-gradient(#7b6ad6,#5a4f9a);font-size:26px}
+.pg-memo-c .fr{transform:rotateY(180deg)}
+.pg-memo-c .fr .pet-svg{width:94%;height:94%}
+.pg-memo-c.ok .fr{box-shadow:inset 0 0 0 3px #4cbf7b}
+.pg-memo-c.ok{animation:petSquish .4s ease-in-out;cursor:default}
+/* Schaumbad */
+.pg-bath{cursor:grab}
+.pg-bather{position:absolute;left:50%;bottom:34px;width:200px;height:200px;margin-left:-100px;transform-origin:50% 88%;z-index:1}
+.pg-bather.baby{transform:scale(1.5)}
+.pg-bather.kind{transform:scale(1.2)}
+.pg-bather>svg{position:absolute;inset:0;width:100%;height:100%}
+.pg-bather.pg-shake .pet-svg{animation:petWobble .6s ease-in-out 2;transform-origin:50% 90%}
+.pg-tub{position:absolute;left:50%;bottom:8px;width:260px;margin-left:-130px;z-index:2;pointer-events:none}
+.pg-sponge{position:absolute;left:0;top:0;width:44px;height:44px;font-size:36px;line-height:44px;text-align:center;pointer-events:none;opacity:0;z-index:5;transition:opacity .15s}
+.pg-sponge.on{opacity:1}
+.pg-bub{position:absolute;border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff 0 18%,#ffffff66 40%,#cfeaff88);border:1px solid #ffffffcc;pointer-events:none;z-index:3;animation:pgBub 1.5s ease-out forwards}
+@keyframes pgPop{0%{opacity:0;margin-top:8px}20%{opacity:1}100%{opacity:0;margin-top:-34px}}
+@keyframes pgBub{0%{opacity:0;transform:scale(.4)}20%{opacity:1}100%{opacity:0;transform:translateY(-70px) scale(1.1)}}
+@media (max-height:480px){.pg-stage,.pg-stage.pg-hide,.pg-stage.pg-bath{height:calc(100dvh - 104px);min-height:0}.play-dlg{max-height:calc(100% - 12px)}.pg-stage.pg-memo{max-width:min(100%,calc((100dvh - 104px) * 1.3));height:auto}.pg-bather.baby{transform:scale(1.1)}.pg-bather.kind,.pg-bather.gross{transform:scale(.85)}}
+@media (max-width:400px){.pg-top p{padding-right:28px}}
