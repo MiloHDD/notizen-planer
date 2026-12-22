@@ -53,16 +53,23 @@ const sparkle = (x, y, s = 1, c = '#ffc94a') => `<path transform="translate(${x}
 const moon = (x, y, s = 1) => `<path transform="translate(${x} ${y}) scale(${s})" d="M2 -9a9 9 0 1 0 7 15a7 7 0 1 1 -7 -15z" fill="#ffd34d"/>`;
 const heartPath = 'M50 92C50 92 4 64 4 32 4 15 17 4 31 4c9 0 16 5 19 12 3-7 10-12 19-12 14 0 27 11 27 28 0 32-46 60-46 60z';
 
+// Außen (pet-look) folgt der Blick dem Finger, innen (pet-eyes) wird geblinzelt
+const eyeBalls = (xs, cy, r) => `<g class="pet-look"><g class="pet-eyes">` + xs.map(x => `<ellipse cx="${x}" cy="${cy}" rx="${r * 0.85}" ry="${r}" fill="${INK}"/><circle cx="${x + r * 0.3}" cy="${cy - r * 0.4}" r="${r * 0.35}" fill="#fff"/>`).join('') + '</g></g>';
 function eyes(cx, cy, gap, r, mood) {
   const xs = [cx - gap, cx + gap];
   if (mood === 'sleep') return xs.map(x => `<path d="M${x - r} ${cy} q${r} ${r * 0.9} ${2 * r} 0" stroke="${INK}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`).join('');
   if (mood === 'sick') return xs.map(x => `<path d="M${x - r} ${cy} h${2 * r}" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/><path d="M${x - r * 0.8} ${cy} a${r * 0.8} ${r * 0.7} 0 0 0 ${r * 1.6} 0z" fill="${INK}"/>`).join('');
-  let s = `<g class="pet-eyes">` + xs.map(x => `<ellipse cx="${x}" cy="${cy}" rx="${r * 0.85}" ry="${r}" fill="${INK}"/><circle cx="${x + r * 0.3}" cy="${cy - r * 0.4}" r="${r * 0.35}" fill="#fff"/>`).join('') + '</g>';
+  if (mood === 'yawn' || mood === 'bliss') return xs.map(x => `<path d="M${x - r} ${cy + r * 0.3} q${r} -${r * 0.9} ${2 * r} 0" stroke="${INK}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`).join('');
+  if (mood === 'wink') { const x = xs[1]; xs.length = 1; return eyeBalls(xs, cy, r) + `<path d="M${x - r} ${cy + r * 0.3} q${r} -${r * 0.9} ${2 * r} 0" stroke="${INK}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`; }
+  let s = eyeBalls(xs, cy, r);
   if (mood === 'sad') s += xs.map((x, i) => `<path d="M${x - r} ${cy - r * 1.7} l${2 * r} ${(i ? 1 : -1) * r * 0.6}" transform="rotate(${i ? 0 : 0})" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`).join('');
   return s;
 }
 function mouth(cx, cy, w, mood) {
-  if (mood === 'happy') return `<path d="M${cx - w} ${cy} q${w} ${w * 1.5} ${2 * w} 0z" fill="#b8323f"/>`;
+  if (mood === 'open' || mood === 'yawn') return `<ellipse cx="${cx}" cy="${cy + w * 0.7}" rx="${w * 0.95}" ry="${w * 1.15}" fill="#b8323f"/><ellipse cx="${cx}" cy="${cy + w * 1.25}" rx="${w * 0.6}" ry="${w * 0.5}" fill="#ff8fa3"/>`;
+  if (mood === 'chew') return `<path d="M${cx - w * 0.7} ${cy + w * 0.4} q${w * 0.35} ${w * 0.6} ${w * 0.7} 0 q${w * 0.35} ${w * 0.6} ${w * 0.7} 0" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  if (mood === 'lick') return `<path d="M${cx - w} ${cy} q${w} ${w} ${2 * w} 0" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/><path class="pet-tongue" d="M${cx} ${cy + w * 0.4} q${w * 0.1} ${w * 1.3} ${w * 0.6} ${w * 1.1} q${w * 0.6} -${w * 0.3} ${w * 0.2} -${w * 1.3}z" fill="#ff8fa3" stroke="#d8566d" stroke-width="1.5"/>`;
+  if (mood === 'happy' || mood === 'bliss' || mood === 'wink') return `<path d="M${cx - w} ${cy} q${w} ${w * 1.5} ${2 * w} 0z" fill="#b8323f"/>`;
   if (mood === 'hungry') return `<ellipse cx="${cx}" cy="${cy + w * 0.4}" rx="${w * 0.45}" ry="${w * 0.6}" fill="#b8323f"/><path d="M${cx + w * 0.5} ${cy + w * 0.9} q${w * 0.3} ${w * 0.8} 0 ${w * 1.1} q-${w * 0.3} -${w * 0.3} 0 -${w * 1.1}z" fill="#9fd3ff"/>`;
   if (mood === 'sad' || mood === 'sick') return `<path d="M${cx - w} ${cy + w * 0.8} q${w} -${w} ${2 * w} 0" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   if (mood === 'sleep') return `<ellipse cx="${cx}" cy="${cy + w * 0.3}" rx="${w * 0.35}" ry="${w * 0.3}" fill="#b8323f"/>`;
@@ -70,8 +77,8 @@ function mouth(cx, cy, w, mood) {
 }
 function face(cx, cy, s, mood) {
   let f = eyes(cx, cy, 14 * s, 7 * s, mood);
-  f += [cx - 24 * s, cx + 24 * s].map(x => `<ellipse cx="${x}" cy="${cy + 11 * s}" rx="${6 * s}" ry="${3.6 * s}" fill="#ff9aa8" opacity="${mood === 'sick' ? 0.3 : 0.75}"/>`).join('');
-  f += mouth(cx, cy + 10 * s, 6 * s, mood);
+  f += '<g class="pet-cheeks">' + [cx - 24 * s, cx + 24 * s].map(x => `<ellipse cx="${x}" cy="${cy + 11 * s}" rx="${6 * s}" ry="${3.6 * s}" fill="#ff9aa8" opacity="${mood === 'sick' ? 0.3 : 0.75}"/>`).join('') + '</g>';
+  f += `<g class="pet-mouth">${mouth(cx, cy + 10 * s, 6 * s, mood)}</g>`;
   if (mood === 'sad') f += `<path d="M${cx - 16 * s} ${cy + 8 * s} q-3 6 0 9 q3 -3 0 -9z" fill="#7fc4ff"/>`;
   return f;
 }
@@ -88,8 +95,7 @@ const GEO = {
 function catBody(g) {
   const { cx, cy, rx, ry, ear } = g;
   const tail = `<path d="${g.tail}" stroke="${KS}" stroke-width="${g.tw}" fill="none" stroke-linecap="round"/><path d="${g.tail}" stroke="${KB}" stroke-width="${g.tw / 2}" fill="none" stroke-linecap="round"/>`;
-  const ears = `<path d="M${cx - rx * 0.75} ${cy - ry * 0.55} L${cx - rx * 0.7} ${cy - ry - ear} L${cx - rx * 0.15} ${cy - ry * 0.85}Z M${cx + rx * 0.75} ${cy - ry * 0.55} L${cx + rx * 0.7} ${cy - ry - ear} L${cx + rx * 0.15} ${cy - ry * 0.85}Z" fill="${KB}" stroke="${KS}" stroke-width="4" stroke-linejoin="round"/>`
-    + `<path d="M${cx - rx * 0.62} ${cy - ry * 0.7} L${cx - rx * 0.62} ${cy - ry - ear * 0.6} L${cx - rx * 0.3} ${cy - ry * 0.85}Z M${cx + rx * 0.62} ${cy - ry * 0.7} L${cx + rx * 0.62} ${cy - ry - ear * 0.6} L${cx + rx * 0.3} ${cy - ry * 0.85}Z" fill="${KI}"/>`;
+  const ears = [-1, 1].map(d => `<g class="pet-ear ${d < 0 ? 'l' : 'r'}"><path d="M${cx + d * rx * 0.75} ${cy - ry * 0.55} L${cx + d * rx * 0.7} ${cy - ry - ear} L${cx + d * rx * 0.15} ${cy - ry * 0.85}Z" fill="${KB}" stroke="${KS}" stroke-width="4" stroke-linejoin="round"/><path d="M${cx + d * rx * 0.62} ${cy - ry * 0.7} L${cx + d * rx * 0.62} ${cy - ry - ear * 0.6} L${cx + d * rx * 0.3} ${cy - ry * 0.85}Z" fill="${KI}"/></g>`).join('');
   const body = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${KB}"/>`, line = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="${KS}" stroke-width="4"/>`;
   let inside = KL ? `<ellipse cx="${cx}" cy="${cy + ry * 0.45}" rx="${rx * 0.55}" ry="${ry * 0.42}" fill="${KL}"/>` : '';
   if (SP === 'cheesecake') { const id = 'pc' + (++clipN); inside = `<clipPath id="${id}"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/></clipPath><g clip-path="url(#${id})">${drip(cy - ry + ry * 0.42)}${crust(cy + ry * 0.62)}</g>`; }
@@ -168,7 +174,7 @@ function catSvg(p, mood, { size = 200, cls = '', dirt = 0 } = {}) {
   else {
     const g = GEO[st], worn = p.worn || {};
     const cape = st === 'gross' && SP === 'mond' ? `<path d="M58 92 Q100 108 142 92 L176 180 Q100 194 24 180Z" fill="#3f3a8a" opacity=".9"/>` + sparkle(38, 168, 0.6, '#ffd34d') + sparkle(164, 172, 0.6, '#ffd34d') + sparkle(48, 140, 0.4, '#fff') : '';
-    const feet = `<ellipse cx="${100 - g.fr * 1.6}" cy="${g.feet}" rx="${g.fr}" ry="${g.fr * 0.55}" fill="${KF}"/><ellipse cx="${100 + g.fr * 1.6}" cy="${g.feet}" rx="${g.fr}" ry="${g.fr * 0.55}" fill="${KF}"/>`;
+    const feet = `<ellipse class="pet-paw l" cx="${100 - g.fr * 1.6}" cy="${g.feet}" rx="${g.fr}" ry="${g.fr * 0.55}" fill="${KF}"/><ellipse class="pet-paw r" cx="${100 + g.fr * 1.6}" cy="${g.feet}" rx="${g.fr}" ry="${g.fr * 0.55}" fill="${KF}"/>`;
     const deco = SP === 'mond' ? moon(g.cx, g.my, g.ms) : !worn.hat ? berry(g.cx, g.cy - g.ry - 6, 1.1 * g.s) : '';
     const sick = mood === 'sick' ? `<g transform="translate(${g.cx + g.rx * 0.35} ${g.cy - g.ry * 0.62}) rotate(30)"><rect x="-13" y="-5" width="26" height="10" rx="5" fill="#ffd7b5" stroke="#d9a77d" stroke-width="1.5"/><path d="M-3 -2v4M3 -2v4" stroke="#d9a77d" stroke-width="1.5"/></g>` : '';
     inner = shadow(g.rx + 4) + cape + `<g class="pet-body">` + catBody(g) + feet + dirtSpots(st).slice(0, dirt).map(dirtBlob).join('') + face(g.cx, g.fy, g.s, mood) + whisk(g.cx, g.wy, g.s) + deco + sick
@@ -234,31 +240,28 @@ function status(p = view()) {
 const petName = p => p.name || (p.care_days < 2 ? 'Euer Ei' : 'Euer Kätzchen');
 const memberName = id => state.members.find(m => m.user_id === id)?.display_name || 'jemand';
 
-const LINES = {
-  egg: ['*wackel wackel*', 'Hier drin ist es kuschelig.', '*tock tock*', 'Bald bin ich da!'],
-  happy: ['Ich hab euch lieb!', 'Schnurr …', 'Was machen wir heute?', 'Heute ist ein schöner Tag!', 'Ihr seid die Besten!'],
-  ok: ['Miau?', 'Ein Leckerli wär schön.', 'Streichelst du mich?', 'Habt ihr heute schon was abgehakt?'],
-  hungry: ['Ich hab Hunger …', 'Gibt es bald was zu essen?', 'Mein Bauch knurrt!'],
-  dirty: ['Ich bin ganz klebrig …', 'Kann mich jemand baden?', 'Iih, überall Matsch!'],
-  bored: ['Spielst du mit mir?', 'Mir ist langweilig …', 'Wollen wir was spielen?'],
-  sad: ['Mir ist so langweilig …', 'Habt ihr mich vergessen?', 'Ich vermisse euch …'],
-  sick: ['Mir geht es nicht gut …', 'Etwas Futter würde helfen …'],
-  sleep: ['Zzz …', '*schnarch*', 'Zzz … Fischli … Zzz'],
-};
-function sayLine(st) {
+const { T: TXT, aus, spruch } = window.NPsprueche;
+const partner = () => state.members.find(m => m.user_id !== state.user.id)?.display_name || '';
+const names = (x = {}) => ({ i: memberName(state.user.id), o: partner(), ...x });
+// need = Zustand hat sich gerade geändert: dann zuerst sagen, was fehlt
+function nextLine(st, need) {
   const p = view();
-  if (st.stage.id === 'egg') return p.care_days >= 1 && !st.fed ? 'Wärm mich nochmal, dann schlüpfe ich!' : st.fed ? (p.care_days >= 1 ? 'Morgen nochmal wärmen, dann geht’s los!' : 'Schön warm hier!') : 'Bitte wärm mich!';
-  const awake = st.mood !== 'sleep' && st.mood !== 'sick';
-  // Bedürfnisse zuerst, bei mehreren abwechselnd (jede Minute)
-  const want = awake ? [!st.fed && [`Zeit fürs ${st.meal.name}!`, ...LINES.hungry], st.dirty && LINES.dirty, st.bored && LINES.bored].filter(Boolean) : [];
-  const min = Math.floor(Date.now() / 60000);
-  if (want.length) { const l = want[min % want.length]; return l[Math.floor(min / want.length) % l.length]; }
-  if (st.fed && p.last_fed_at && now() - new Date(p.last_fed_at) < 3 * 3600e3 && st.mood !== 'sleep') {
-    return p.last_fed_by === state.user.id ? 'Danke fürs Futter! Mmmh!' : `${memberName(p.last_fed_by)} hat mich gefüttert!`;
-  }
-  const arr = LINES[st.mood] || LINES.ok;
-  return arr[Math.floor(Date.now() / 60000) % arr.length];
+  return spruch({
+    st, p, need, now: new Date(now()), day: st.day, me: memberName(state.user.id), other: partner(), entries: state.entries,
+    fedByMe: p.last_fed_by === state.user.id, justFed: !!p.last_fed_at && now() - new Date(p.last_fed_at) < 3 * 3600e3,
+  });
 }
+function sayLine(st) {
+  const key = [st.mood, st.fed, st.dirty, st.bored, st.stage.id].join();
+  if (pet.lineKey !== key || !pet.line) { pet.lineKey = key; pet.line = nextLine(st, true); }
+  return pet.line;
+}
+function bubble(t) {
+  const el = $('pet-say'); if (el.textContent === t) return;
+  el.setAttribute('aria-live', pet.said ? 'polite' : 'off'); // nur Antworten vorlesen lassen, nicht jeden Spruch
+  el.textContent = t; replay(el, 'neu');
+}
+const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
 /* ---------- Laden & Live-Updates ---------- */
 // Nur Testversion: spielt die Datenbank-Funktionen auf diesem Gerät nach, das echte Kätzchen bleibt unberührt
@@ -366,18 +369,18 @@ function paint() {
   if (t) t.outerHTML = tabHtml(); else if (state.me && $('tabs').children.length) $('tabs').insertAdjacentHTML('beforeend', tabHtml());
   if (state.tab !== 'pet') return;
   const room = $('pet-room');
-  room.className = 'pet-room room-' + (p.worn?.room || 'nacht') + (st.night ? ' is-night' : '');
+  room.className = 'pet-room room-' + (p.worn?.room || 'nacht') + (st.night ? ' is-night' : '') + (meal.on ? ' essen' : '');
   $('pet-name').textContent = petName(p);
   $('pet-stage-lbl').textContent = st.stage.id === 'egg' ? `Ei · Tag ${p.care_days + 1}` : `${st.stage.label} · ${p.care_days} ${p.care_days === 1 ? 'Tag' : 'Tage'} umsorgt`;
-  $('pet-coins').textContent = p.coins;
+  if ($('pet-coins').textContent !== String(p.coins)) { $('pet-coins').textContent = p.coins; replay($('pet-coins').parentNode, 'plus'); }
   $('pet-streak').textContent = p.streak || 0;
   $('pet-streak-w').title = 'Tage in Folge, an denen ihr beide reingeschaut habt';
   const stageEl = $('pet-cat');
-  if (!pet.anim) stageEl.innerHTML = catSvg(p, st.mood, { size: 220, cls: 'big', dirt: st.dirt });
+  if (!pet.anim && !pet.face) stageEl.innerHTML = catSvg(p, st.mood, { size: 220, cls: 'big', dirt: st.dirt });
   $('pet-zzz').hidden = st.mood !== 'sleep';
   const unread = p.msg && !p.msg_read && p.msg_from !== state.user.id;
-  const line = pet.said || sayLine(st);
-  $('pet-say').textContent = line;
+  const line = sayLine(st);
+  bubble(pet.said || line);
   // Werte
   const egg = st.stage.id === 'egg';
   const who = id => id === state.user.id ? 'du' : esc(memberName(id));
@@ -386,6 +389,7 @@ function paint() {
     : st.unfed >= 3 ? 'Sehr hungrig 🤒' : st.unfed >= 2 ? 'Hungrig seit gestern 🥺' : st.fed ? `Satt 😋 bis ${nextMeal.from} Uhr` : `Will ${st.meal.name} ${st.meal.icon}`;
   const mealList = egg ? '' : `<div class="pet-meals">${MEALS.map(m => `<span class="${st.eaten[m.id] ? 'ok' : m === st.meal ? 'now' : ''}">${m.icon} ${st.eaten[m.id] ? '✓ ' + who(st.eaten[m.id]) : m === st.meal ? 'jetzt' : MEALS.indexOf(m) < MEALS.indexOf(st.meal) ? 'verpasst' : `ab ${m.from}`}</span>`).join('')}</div>`;
   const grow = st.next ? `Noch ${st.next.from - p.care_days} ${st.next.from - p.care_days === 1 ? 'Tag' : 'Tage'} Pflege bis „${st.next.id === 'baby' ? 'Schlüpfen' : st.next.label}“` : 'Ausgewachsen ✨';
+  const alt = [...document.querySelectorAll('#pet-stats .pet-bar>span')].map(b => b.style.width);
   $('pet-stats').innerHTML = `
     <div class="pet-stat"><span>${egg ? 'Wärme' : 'Futter'}</span>${bar(st.fed ? 100 : st.unfed ? Math.max(5, 35 - (st.unfed - 1) * 15) : 45, st.fed ? 'ok' : st.unfed ? 'warn' : 'mid')}<small>${hungerTxt}</small>${mealList}</div>
 ${st.stage.id === 'egg' ? '' : `
@@ -393,10 +397,17 @@ ${st.stage.id === 'egg' ? '' : `
     <div class="pet-stat"><span>Spielen</span>${bar(st.fun, st.fun >= 60 ? 'ok' : st.fun >= NEED ? 'mid' : 'warn')}<small>${st.fun >= 60 ? 'Ausgetobt 😸' : st.fun >= NEED ? 'Hätte bald wieder Lust' : st.fun ? 'Will spielen 🧶' : 'Furchtbar gelangweilt 🥺'}</small></div>`}
     <div class="pet-stat"><span>Laune</span>${bar(st.happy, st.happy >= 50 ? 'ok' : st.happy >= 25 ? 'mid' : 'warn')}<small>${st.dirty && st.bored ? 'Will baden und spielen' : st.dirty ? 'Erst baden, dann geht’s besser' : st.bored ? 'Erst spielen, dann geht’s besser' : st.happy >= 70 ? 'Super glücklich' : st.happy >= 50 ? 'Zufrieden' : st.happy >= 25 ? 'Geht so' : 'Traurig'}</small></div>
     <div class="pet-stat"><span>Wachsen</span>${bar(st.next ? (p.care_days - st.stage.from) / (st.next.from - st.stage.from) * 100 : 100, 'grow')}<small>${grow}</small></div>`;
+  // Balken gleiten vom alten zum neuen Wert
+  const bars = [...document.querySelectorAll('#pet-stats .pet-bar>span')], neu = bars.map(b => b.style.width);
+  if (alt.length === neu.length && alt.some((w, i) => w !== neu[i])) {
+    bars.forEach((b, i) => { b.style.width = alt[i]; }); void $('pet-stats').offsetWidth; bars.forEach((b, i) => { b.style.width = neu[i]; });
+  }
+  // Hat inzwischen jemand anderes gefüttert, wird das Essen weggeräumt
+  if (meal.on && !meal.snack && st.fed && !pet.busy) { closeMeal(); say(aus(TXT.sattVon, names()), 5000); }
   // Knöpfe
   const feed = $('pet-feed');
-  feed.innerHTML = egg ? '🔥 Wärmen' : '🍽️ Füttern';
-  feed.disabled = st.fed || pet.busy;
+  feed.innerHTML = egg ? '🔥 Wärmen' : meal.on ? '✕ Aufhören' : '🍽️ Füttern';
+  feed.disabled = (st.fed && !meal.on) || pet.busy;
   feed.title = !st.fed ? '' : egg ? 'Heute schon erledigt' : `Satt bis ${nextMeal.from} Uhr`;
   $('pet-pat').innerHTML = st.stage.id === 'egg' ? '🤲 Kuscheln' : '🤚 Streicheln';
   $('pet-bath-btn').disabled = $('pet-play-btn').disabled = egg;
@@ -429,28 +440,280 @@ function fx(emoji, n = 5) {
     box.appendChild(s); setTimeout(() => s.remove(), 1800);
   }
 }
-function bounce(cls, ms = 900) { const c = $('pet-cat'); c.classList.remove(cls); void c.offsetWidth; c.classList.add(cls); setTimeout(() => c.classList.remove(cls), ms); }
-function say(t, ms = 4000) { pet.said = t; $('pet-say').textContent = t; clearTimeout(pet.sayT); pet.sayT = setTimeout(() => { pet.said = ''; paint(); }, ms); }
+let bounceT;
+function bounce(cls, ms = 900) { const c = $('pet-cat'); clearTimeout(bounceT); c.className = 'pet-cat'; void c.offsetWidth; c.classList.add(cls); bounceT = setTimeout(() => c.classList.remove(cls), ms); }
+function say(t, ms = 4000) { pet.said = t; bubble(t); clearTimeout(pet.sayT); pet.sayT = setTimeout(() => { pet.said = ''; paint(); }, ms); }
 function notifyPartner(what) { sb.functions.invoke('np-push', { body: { action: 'pet', what } }).catch(() => {}); }
+
+/* Füttern: Essen aussuchen und zum Mund ziehen (oder antippen), drei Happen */
+// Jeden Tag stehen je Mahlzeit drei andere Sachen zur Wahl, auf eine davon hat es heute besonders Lust
+const DISHES = {
+  m: [['🥐', 'Croissant', 'etwas Knuspriges, das wie ein Mond aussieht'], ['🥞', 'Pfannkuchen', 'etwas, das man stapeln kann'], ['🥣', 'Müsli', 'etwas zum Löffeln'], ['🍓', 'Erdbeeren', 'etwas Rotes mit Pünktchen'], ['🧇', 'Waffeln', 'etwas mit lauter kleinen Quadraten'], ['🍌', 'Banane', 'etwas Gelbes, das krumm ist']],
+  n: [['🍲', 'Eintopf', 'etwas Warmes aus dem Topf'], ['🍣', 'Sushi', 'etwas Kleines mit Reis'], ['🥪', 'Sandwich', 'etwas zwischen zwei Broten'], ['🍕', 'Pizza', 'etwas Dreieckiges mit Käse'], ['🥟', 'Teigtaschen', 'etwas mit einer Überraschung drin'], ['🌽', 'Maiskolben', 'etwas Gelbes zum Abknabbern']],
+  a: [['🍝', 'Spaghetti', 'etwas Langes zum Schlürfen'], ['🍤', 'Garnele', 'etwas Knuspriges aus dem Meer'], ['🐟', 'Fisch', 'etwas mit Flossen'], ['🍜', 'Nudelsuppe', 'etwas Heißes mit Brühe'], ['🧀', 'Käse', 'etwas mit Löchern'], ['🍔', 'Burger', 'etwas Rundes mit vielen Schichten']],
+};
+const BITES = 3;
+const meal = { on: false, snack: null, items: [], wish: null, bites: 0, el: null, face: '', busy: false };
+function dishesFor(day, m) {
+  let seed = dayNum(day) * 3 + 'mna'.indexOf(m) + 11;
+  const rnd = n => { seed = (seed * 16807 + 12345) % 2147483647; return seed % n; };
+  const all = [...DISHES[m]], out = [];
+  while (out.length < 3) out.push(all.splice(rnd(all.length), 1)[0]);
+  return { items: out, wish: out[rnd(3)] };
+}
+function setFace(mood, force) {
+  if (meal.face === mood && !force) return;
+  meal.face = mood;
+  $('pet-cat').innerHTML = catSvg(view(), mood, { size: 220, cls: 'big', dirt: status().dirt });
+}
+function openMeal(snack) {
+  const st = status(), d = snack ? { items: [[snack.icon, snack.name, '']], wish: null } : dishesFor(st.day, st.meal.id);
+  stopAct();
+  Object.assign(meal, { on: true, snack: snack || null, ...d, bites: 0, el: null, busy: false });
+  pet.anim = true; pet.wakeUntil = Date.now() + 300000;
+  $('pet-dishes').innerHTML = d.items.map(([ico, name], i) => `<button type="button" class="pet-dish" data-i="${i}" aria-label="${esc(name)} geben"><span class="pet-food">${ico}</span><small>${esc(name)}</small></button>`).join('');
+  $('pet-tray').hidden = false;
+  setFace('hungry', true);
+  say(snack ? `Oh, ${snack.name}! Gib her, gib her!` : aus(TXT.wunsch, { h: d.wish[2] }), 60000);
+  paint();
+  $('pet-tray').scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+}
+function closeMeal() {
+  Object.assign(meal, { on: false, snack: null, el: null, face: '', busy: false });
+  $('pet-tray').hidden = true; $('pet-dishes').innerHTML = ''; look(0, 0);
+  pet.anim = false; pet.said = ''; clearTimeout(pet.sayT);
+}
+// Mitte des Mundes auf dem Bildschirm
+function mouthPos() {
+  const b = $('pet-cat').querySelector('svg').getBoundingClientRect(), g = GEO[stageOf(view().care_days).id] || GEO.baby;
+  return { x: b.left + b.width * g.cx / 200, y: b.top + b.height * (g.fy + 14 * g.s) / 200, r: b.width * 0.2 };
+}
+function crumbs(n = 7) {
+  if (calm()) return;
+  const room = $('pet-room').getBoundingClientRect(), m = mouthPos(), box = $('pet-fx');
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('i');
+    s.className = 'pet-crumb'; s.style.left = m.x - room.left + 'px'; s.style.top = m.y - room.top + 'px';
+    s.style.setProperty('--x', (Math.random() * 90 - 45).toFixed() + 'px'); s.style.setProperty('--y', (40 + Math.random() * 50).toFixed() + 'px');
+    s.style.background = ['#d49a5c', '#ffd98a', '#e8455a', '#fff1dc'][i % 4];
+    box.appendChild(s); setTimeout(() => s.remove(), 900);
+  }
+}
+const wait = ms => new Promise(ok => setTimeout(ok, ms));
+async function bite(el) {
+  if (meal.busy || !meal.on) return;
+  if (!meal.el) { // angebissen: die anderen Teller verschwinden
+    meal.el = el;
+    for (const o of document.querySelectorAll('.pet-dish')) if (o !== el) { o.classList.add('weg'); o.disabled = true; }
+  }
+  if (meal.el !== el) return;
+  meal.busy = true;
+  meal.bites++;
+  el.dataset.bites = meal.bites;
+  setFace('chew'); bounce('nom', 420); crumbs(); say(aus(TXT.biss), 60000);
+  try { navigator.vibrate?.(15); } catch { /* egal */ }
+  await wait(480);
+  if (!meal.on || meal.el !== el) return;
+  meal.busy = false;
+  if (meal.bites >= BITES) return finishMeal(meal.items[+el.dataset.i]);
+  setFace('open');
+}
+async function finishMeal(dish) {
+  const { snack, wish } = meal, st = status(), hit = wish === dish;
+  if (snack) {
+    closeMeal(); paint(); grimace('lick', 1300); bounce('hop', 900); fx(snack.icon, 4); say(aus(TXT.snack), 5000); return;
+  }
+  pet.busy = true;
+  try {
+    const r = await rpc('np_pet_feed');
+    closeMeal(); setRow(r);
+    if (!pet.anim) { // sonst wird gerade das Wachsen gefeiert
+      grimace(hit ? 'bliss' : 'lick', 1500); bounce(hit ? 'spin' : 'hop', 1000); fx(hit ? '💖' : '💜', hit ? 9 : 5);
+      say(`${hit ? aus(TXT.treffer) : aus(TXT.daneben, { g: wish[1] })} (+1 Münze)`, 6000);
+    }
+    if (!TEST) notifyPartner('fed');
+  } catch (e) { closeMeal(); toast(petErr(e)); } finally { pet.busy = false; paint(); }
+}
+// Ziehen mit Finger oder Maus: der Blick folgt dem Essen, nah am Mund wird abgebissen
+{
+  const box = $('pet-dishes'); let d = null;
+  const drop = () => {
+    if (!d) return;
+    const { el, moved } = d; d = null;
+    el.classList.remove('zieht'); el.firstElementChild.style.transform = '';
+    if (moved) { el.dataset.moved = '1'; setTimeout(() => delete el.dataset.moved, 60); if (meal.on && !meal.busy) { setFace('hungry'); if (!meal.bites) say(aus(TXT.weg), 60000); } }
+    look(0, 0);
+  };
+  box.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.pet-dish'); if (d && !d.el.isConnected) d = null;
+    if (!el || el.disabled || d || e.button > 0) return;
+    d = { el, x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
+    try { el.setPointerCapture(e.pointerId); } catch { /* egal */ }
+  });
+  box.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 7) return;
+    if (!d.moved) { d.moved = true; d.el.classList.add('zieht'); }
+    d.el.firstElementChild.style.transform = `translate(${dx}px,${dy}px) scale(1.15)`;
+    const f = d.el.firstElementChild.getBoundingClientRect(), m = mouthPos();
+    const x = f.left + f.width / 2 - m.x, y = f.top + f.height / 2 - m.y, far = Math.hypot(x, y);
+    look(x / 60, y / 60);
+    if (meal.busy) return;
+    if (far < m.r + 14) bite(d.el); else setFace(far < m.r + 90 ? 'open' : 'hungry');
+  });
+  addEventListener('pointerup', drop);
+  addEventListener('pointercancel', drop);
+  // Festhalten vor dem Mund: es isst weiter, auch ohne Bewegung
+  setInterval(() => {
+    if (!d?.moved || meal.busy || !meal.on) return;
+    const f = d.el.firstElementChild.getBoundingClientRect(), m = mouthPos();
+    if (Math.hypot(f.left + f.width / 2 - m.x, f.top + f.height / 2 - m.y) < m.r + 14) bite(d.el);
+  }, 150);
+  // Antippen oder Tastatur: das Essen fliegt zum Mund und wird ganz aufgegessen
+  box.addEventListener('click', async e => {
+    const el = e.target.closest('.pet-dish');
+    if (!el || el.disabled || el.dataset.moved || meal.busy || el.classList.contains('fliegt')) return;
+    const food = el.firstElementChild, f = food.getBoundingClientRect(), m = mouthPos();
+    el.classList.add('fliegt'); setFace('open'); look(0, 1);
+    food.style.transform = `translate(${m.x - f.left - f.width / 2}px,${m.y - f.top - f.height / 2 + 6}px)`;
+    await wait(calm() ? 60 : 420);
+    while (meal.on && el.isConnected && meal.bites < BITES) { await bite(el); await wait(120); }
+  });
+}
 
 async function feed() {
   if (pet.busy || !pet.row) return;
-  const st = status(), egg = st.stage.id === 'egg';
+  if (meal.on) { const snack = meal.snack; closeMeal(); paint(); say(aus(snack ? TXT.snack : TXT.weg), 3000); return; }
+  if (status().stage.id !== 'egg') return openMeal();
   pet.busy = true; pet.wakeUntil = Date.now() + 120000; paint();
   try {
     setRow(await rpc('np_pet_feed'));
-    if (egg && stageOf(pet.row.care_days).id === 'egg') { bounce('wobble', 1200); fx('🔥', 4); say('Ahh, schön warm! (+1 Münze)'); }
-    else if (!egg) { $('pet-bowl').textContent = st.meal.icon; $('pet-bowl').hidden = false; bounce('chomp', 1400); fx('💜', 5); say(`Mmmh, ${st.meal.name}! Danke! (+1 Münze)`); setTimeout(() => { $('pet-bowl').hidden = true; }, 1500); }
+    if (stageOf(pet.row.care_days).id === 'egg') { bounce('wobble', 1200); fx('🔥', 4); say('Ahh, schön warm! (+1 Münze)'); }
     if (!TEST) notifyPartner('fed');
   } catch (e) { toast(petErr(e)); } finally { pet.busy = false; paint(); }
 }
+
+/* Leben im Zimmer: kleine Aktionen von allein, je nach Stimmung */
+const calmQ = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => calmQ.matches;
+const petOpen = () => state.tab === 'pet' && !document.hidden && !!pet.row && !document.querySelector('dialog[open]') && !$('v-main').hidden;
+function look(x, y) { const c = $('pet-cat').style; c.setProperty('--lx', Math.max(-3, Math.min(3, x)).toFixed(2) + 'px'); c.setProperty('--ly', Math.max(-2.5, Math.min(2.5, y)).toFixed(2) + 'px'); }
+let faceT;
+// Kurz ein anderes Gesicht machen
+function grimace(mood, ms) {
+  if (pet.anim) return;
+  $('pet-cat').innerHTML = catSvg(view(), mood, { size: 220, cls: 'big', dirt: status().dirt });
+  pet.face = true; clearTimeout(faceT);
+  faceT = setTimeout(() => { pet.face = false; if (!pet.anim) paint(); }, ms);
+}
+let actRaf = 0;
+function stopAct() { cancelAnimationFrame(actRaf); actRaf = 0; $('pet-prop').hidden = true; clearTimeout(faceT); pet.face = false; look(0, 0); }
+// Etwas bewegt sich durchs Zimmer, die Augen schauen hinterher. path(t 0..1) => [x %, y %, Drehung]
+function prop(emoji, ms, path, end) {
+  const el = $('pet-prop'), room = $('pet-room'), t0 = performance.now(), w = room.clientWidth, h = room.clientHeight, m = mouthPos(), rb = room.getBoundingClientRect();
+  const mx = m.x - rb.left, my = m.y - rb.top;
+  cancelAnimationFrame(actRaf);
+  el.textContent = emoji; el.hidden = false;
+  const step = t => {
+    const q = Math.min(1, (t - t0) / ms), [x, y, rot = 0] = path(q);
+    el.style.transform = `translate(${(x * w / 100).toFixed(1)}px,${(y * h / 100).toFixed(1)}px) rotate(${rot.toFixed()}deg)`;
+    look((x * w / 100 - mx) / 40, (y * h / 100 - my) / 40);
+    if (q < 1 && petOpen()) actRaf = requestAnimationFrame(step);
+    else { el.hidden = true; actRaf = 0; look(0, 0); end?.(); }
+  };
+  actRaf = requestAnimationFrame(step);
+}
+const ACTS = {
+  hop: () => bounce('hop', 900),
+  hops: () => bounce('hops', 1500),
+  tilt: () => bounce('tilt', 1500),
+  dance: () => { bounce('dance', 2400); fx('🎵', 4); },
+  stretch: () => { grimace('yawn', 1500); bounce('stretch', 1500); },
+  yawn: () => grimace('yawn', 1300),
+  lick: () => grimace('lick', 1300),
+  wink: () => grimace('wink', 900),
+  walk: () => bounce('walk', 4200),
+  spin: () => bounce('spin', 1000),
+  look: () => { look(-3, 0); setTimeout(() => look(3, 0), 900); setTimeout(() => look(0, 0), 1800); },
+  sneeze: () => { grimace('yawn', 500); setTimeout(() => { if (!petOpen() || meal.on) return; bounce('shake', 600); fx('💨', 2); say('Hatschi!', 2200); }, 500); },
+  butterfly: () => prop('🦋', 6000, q => [q * 112 - 6, 34 + Math.sin(q * 14) * 11, Math.sin(q * 30) * 14], () => bounce('hop', 900)),
+  yarn: () => { prop('🧶', 3200, q => [q * 112 - 8, 88, q * 900]); setTimeout(() => { if (petOpen() && !meal.on) bounce('hop', 900); }, 1300); },
+  mouse: () => prop('🐁', 2600, q => [108 - q * 118, 89, Math.sin(q * 40) * 4], () => bounce('hops', 1500)),
+  star: () => prop('🌟', 1500, q => [q * 80 + 8, 8 + q * 26, q * 200]),
+  bee: () => prop('🐝', 5000, q => [106 - q * 114, 38 + Math.sin(q * 20) * 8, 0]),
+  bird: () => prop('🐦', 4200, q => [q * 112 - 6, 26 + Math.sin(q * 9) * 5, 0]),
+  crab: () => prop('🦀', 5600, q => [q * 112 - 6, 90 + Math.sin(q * 60), Math.sin(q * 50) * 8]),
+  snowman: () => { fx('❄️', 6); bounce('shiver', 1200); },
+  rumble: () => { bounce('shiver', 900); fx('🍽️', 1); },
+  dream: () => fx(['🐟', '🍓', '🧶', '🦋', '🍰', '⭐'][Math.floor(Math.random() * 6)], 1),
+  roll: () => bounce('tilt', 1500),
+  flies: () => prop('🪰', 5200, q => [50 + Math.cos(q * 19) * 24, 52 + Math.sin(q * 27) * 12, 0], () => bounce('shake', 600)),
+  scratch: () => bounce('shake', 700),
+  sigh: () => { bounce('sigh', 1800); fx('💧', 1); },
+  shiver: () => bounce('shiver', 1200),
+  wobble: () => bounce('wobble', 1200),
+  heart: () => { grimace('bliss', 1300); fx('💜', 3); },
+};
+const ACT_ROOM = { garten: ['butterfly', 'bee', 'bird', 'butterfly'], strand: ['crab', 'bird', 'crab'], winter: ['snowman', 'bird', 'snowman'], nacht: ['star', 'mouse', 'star'] };
+function actsFor(st) {
+  if (st.stage.id === 'egg') return ['wobble', 'wobble', 'hop', 'shiver'];
+  if (st.mood === 'sleep') return ['dream', 'dream', 'roll'];
+  if (st.mood === 'sick') return ['shiver', 'sneeze', 'sigh'];
+  if (st.mood === 'sad') return ['sigh', 'sigh', 'look', 'yawn'];
+  const out = ['hop', 'tilt', 'look', 'lick', 'wink', 'walk', 'stretch', 'sneeze', ...ACT_ROOM[view().worn?.room || 'nacht']];
+  if (!st.fed) out.push('rumble', 'lick', 'rumble', 'look');
+  if (st.dirty) out.push('flies', 'scratch', 'flies');
+  if (st.bored) out.push('yarn', 'yawn', 'yarn', 'mouse');
+  if (st.happy >= 70) out.push('dance', 'hops', 'heart', 'spin', 'walk', 'butterfly', 'yarn');
+  return out;
+}
+let actAt = 0, lineAt = 0, wasOpen = false, lastAct = '';
+setInterval(() => {
+  const open = petOpen(), t = Date.now();
+  if (!open) { wasOpen = wasOpen && !!document.querySelector('dialog[open]'); return; }
+  const st = status(), free = !meal.on && !pet.anim && !pet.busy && !pet.face && !actRaf;
+  if (!wasOpen) { // gerade reingekommen: begrüßen
+    wasOpen = true; actAt = t + 4000; lineAt = t + 6000;
+    if (free && !pet.said && st.fed && !['sleep', 'sick', 'sad'].includes(st.mood) && st.stage.id !== 'egg') { say(aus(TXT.komm, names()), 3500); if (!calm()) bounce('hop', 900); }
+    return;
+  }
+  if (free && t > lineAt && !pet.said) { lineAt = t + 9000 + Math.random() * 5000; pet.line = nextLine(st); bubble(pet.line); }
+  if (free && t > actAt && !calm()) {
+    actAt = t + 4500 + Math.random() * 4500;
+    const list = actsFor(st).filter(a => a !== lastAct);
+    ACTS[lastAct = list[Math.floor(Math.random() * list.length)]]();
+  }
+}, 500);
+// Maus: die Augen folgen dem Zeiger
+$('pet-room').addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || meal.on || actRaf || !pet.row || stageOf(view().care_days).id === 'egg') return;
+  const m = mouthPos(); look((e.clientX - m.x) / 50, (e.clientY - m.y) / 50);
+});
+$('pet-room').addEventListener('pointerleave', () => { if (!meal.on && !actRaf) look(0, 0); });
+// Nach Bad, Spiel oder Umziehen reagiert es
+$('d-pet-play').addEventListener('close', () => {
+  if (!$('d-pet-play').querySelector('.pg-res')) return;
+  const bath = !$('d-pet-play').querySelector('[data-menu]'); // nur Spiele haben „Alle Spiele“
+  setTimeout(() => { if (!petOpen()) return; bounce(bath ? 'shake' : 'hops', bath ? 700 : 1500); fx(bath ? '✨' : '🎉', 6); say(aus(bath ? TXT.bad : TXT.spiel), 5000); }, 250);
+});
+$('d-pet-shop').addEventListener('close', () => {
+  if (!pet.dressed) return;
+  pet.dressed = false; tryOn = {};
+  setTimeout(() => { if (!petOpen() || meal.on) return; bounce('spin', 1000); fx('✨', 6); say(aus(TXT.huelle), 5000); }, 250);
+});
+
 let patT = 0;
 async function pat() {
   if (!pet.row) return;
   pet.wakeUntil = Date.now() + 120000;
   const egg = stageOf(pet.row.care_days).id === 'egg';
-  bounce(egg ? 'wobble' : 'squish', 700); fx(egg ? '✨' : '💜', 3);
-  if (!egg) say(['Schnurr …', 'Mehr!', 'Hihi, das kitzelt!', 'Prrrr …'][Math.floor(Math.random() * 4)], 2500);
+  if (meal.on) return; // beim Essen nicht stören
+  const asleep = $('pet-cat').querySelector('.mood-sleep');
+  stopAct(); actAt = Date.now() + 5000;
+  if (egg) { bounce('wobble', 1100); say(aus(TXT.patEi), 2500); }
+  else { grimace('bliss', 900); const c = ['squish', 'squish', 'hop', 'tilt', 'purr'][Math.floor(Math.random() * 5)]; bounce(c, 900); }
+  fx(egg ? '✨' : '💜', 3);
+  if (!egg) say(aus(asleep ? TXT.weck : TXT.pat), 2500);
   if (Date.now() - patT < 1500) return; // nicht jedes Antippen speichern
   patT = Date.now();
   try { const before = view().coins, r = await rpc('np_pet_pat'); setRow(r); if (r.coins > before) toast('+1 Münze fürs Streicheln'); } catch (e) { console.warn(e); }
@@ -496,12 +759,13 @@ async function shopClick(e) {
       b.disabled = true;
       setRow(await rpc('np_pet_buy', { p_item: it.id }));
       delete tryOn[it.slot];
-      if (it.slot === 'snack') { $('d-pet-shop').close(); bounce('chomp', 1400); fx(it.icon, 4); say(`${it.name}! Danke! 💜`); }
-      else toast(`${it.name} gekauft`);
+      if (it.slot === 'snack') { $('d-pet-shop').close(); openMeal(it); }
+      else { pet.dressed = true; toast(`${it.name} gekauft`); }
     } else if (w) {
       delete tryOn[ITEMS.find(i => i.id === w.dataset.wear)?.slot || 'room'];
       if (w.dataset.wear === 'nacht') { const cur = view().worn?.room; if (cur) setRow(await rpc('np_pet_wear', { p_item: cur, p_on: false })); }
       else setRow(await rpc('np_pet_wear', { p_item: w.dataset.wear, p_on: w.dataset.on === '1' }));
+      pet.dressed = w.dataset.on === '1';
     }
   } catch (err) { toast(petErr(err)); }
   if ($('d-pet-shop').open) renderShop();
@@ -529,7 +793,7 @@ function openMsg() {
   $('d-pet-msg').showModal();
 }
 async function sendMsg() {
-  try { setRow(await rpc('np_pet_msg', { p_text: $('pm-input').value })); $('d-pet-msg').close(); say('Mach ich! 💌'); fx('💌', 3); notifyPartner('msg'); }
+  try { setRow(await rpc('np_pet_msg', { p_text: $('pm-input').value })); $('d-pet-msg').close(); say('Mach ich! 💌'); bounce('hop', 900); fx('💌', 3); notifyPartner('msg'); }
   catch (e) { toast(petErr(e)); }
 }
 
@@ -538,6 +802,7 @@ function celebrate(from, to) {
   const order = STAGES.map(s => s.id);
   if (order.indexOf(to) <= order.indexOf(from)) return;
   if (state.tab !== 'pet') { toast(to === 'baby' ? '🐣 Das Ei ist geschlüpft! Schau mal rein.' : `✨ ${petName(pet.row)} ist gewachsen!`); return; }
+  stopAct();
   pet.anim = true;
   const c = $('pet-cat');
   if (to === 'baby') {
@@ -575,7 +840,15 @@ $('pet-msg').addEventListener('click', async e => {
 $('pet-buddy').onclick = () => { state.tab = 'pet'; window.NP.store?.set('tab', 'pet'); window.NP.render(); window.scrollTo({ top: 0 }); };
 $('pet-help-btn').onclick = () => $('d-pet-help').showModal();
 
-$('pet-test-ff').onclick = () => { testState({ shift: testState().shift + 6 }); pet.said = ''; paint(); };
+$('pet-test-ff').onclick = () => { testState({ shift: testState().shift + 6 }); pet.said = ''; if (meal.on) closeMeal(); paint(); };
+// Testversion: alle Aktionen der Reihe nach ansehen
+let testAct = 0;
+$('pet-test-act').onclick = () => {
+  if (meal.on || pet.anim) return;
+  const ids = Object.keys(ACTS), id = ids[testAct++ % ids.length];
+  stopAct(); actAt = Date.now() + 8000; $('pet-test-act').textContent = `🎬 Animation ${(testAct - 1) % ids.length + 1}/${ids.length}`;
+  $('pet-room').scrollIntoView({ block: 'nearest' }); ACTS[id]();
+};
 $('pet-test-reset').onclick = () => { window.NP.store.set('petTest3', null); pet.said = ''; paint(); };
 
 /* ---------- Admin: Kätzchen bearbeiten (nur Admin, im Admin-Bereich) ---------- */

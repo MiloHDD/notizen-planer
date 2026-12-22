@@ -105,10 +105,12 @@
           <span class="pet-chip" title="Münzen">🪙 <b id="pet-coins">0</b></span>
           <span class="pet-chip" id="pet-streak-w">🔥 <b id="pet-streak">0</b></span>
         </div>
-        <div class="pet-say-wrap"><div class="pet-say" id="pet-say" aria-live="polite"></div></div>
+        <div class="pet-say-wrap"><div class="pet-say" id="pet-say" aria-live="off"></div></div>
         <button class="pet-cat" id="pet-cat" type="button" aria-label="Streicheln"></button>
         <div class="pet-zzz" id="pet-zzz" hidden aria-hidden="true"><span>z</span><span>z</span><span>Z</span></div>
-        <div class="pet-bowl" id="pet-bowl" hidden aria-hidden="true">🥣</div>
+        <div class="pet-tray" id="pet-tray" hidden><p>Zum Mund ziehen oder antippen</p><div class="pet-dishes" id="pet-dishes"></div></div>
+        <div class="pet-prop" id="pet-prop" hidden aria-hidden="true"></div>
+        <div class="pet-amb" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="pet-fx" id="pet-fx" aria-hidden="true"></div>
         <div class="pet-floor"></div>
       </div>
@@ -120,7 +122,7 @@
         <button class="btn" id="pet-shop-btn" type="button">🛍️ Shop</button>
         <button class="btn" id="pet-msg-btn" type="button">💌 Botschaft</button>
       </div>
-      <div class="pet-test" id="pet-test" hidden><span id="pet-test-now"></span><button id="pet-test-ff" type="button">⏩ 6 Stunden vorspulen</button><button id="pet-test-reset" type="button" hidden>↺ Zurücksetzen</button></div>
+      <div class="pet-test" id="pet-test" hidden><span id="pet-test-now"></span><button id="pet-test-ff" type="button">⏩ 6 Stunden vorspulen</button><button id="pet-test-act" type="button">🎬 Animation zeigen</button><button id="pet-test-reset" type="button" hidden>↺ Zurücksetzen</button></div>
       <div class="pet-msg" id="pet-msg" hidden></div>
       <div class="pet-stats" id="pet-stats"></div>
       <div class="pet-log-head"><h3>Tagebuch</h3><button class="link" id="pet-help-btn" type="button">Wie funktioniert das?</button></div>
@@ -395,7 +397,7 @@
 <dialog id="d-pet-help" class="pet-dlg">  <div class="set">
     <h2>So funktioniert euer Kätzchen</h2>
     <ul class="pet-help">
-      <li><b>🍽️ Dreimal am Tag füttern:</b> Frühstück ab 7, Mittagessen ab 12, Abendessen ab 18 Uhr. Wer zuerst kommt, füttert. Am Anfang ist es ein Ei, das einmal am Tag gewärmt werden will.</li>
+      <li><b>🍽️ Dreimal am Tag füttern:</b> Frühstück ab 7, Mittagessen ab 12, Abendessen ab 18 Uhr. Wer zuerst kommt, füttert. Zieh das Essen zum Mund oder tippe es an. Jeden Tag hat es bei jeder Mahlzeit auf etwas anderes Lust, hör auf seinen Hinweis! Am Anfang ist es ein Ei, das einmal am Tag gewärmt werden will.</li>
       <li><b>🐣 Wachsen:</b> Nach 2 Tagen Pflege schlüpft es, ab Tag 9 ist es ein Kind, ab Tag 29 groß. Ein Tag zählt, sobald es mindestens eine Mahlzeit gab.</li>
       <li><b>💜 Laune:</b> sinkt langsam. Streicheln, Snacks, abgehakte To-dos und neue Einträge machen es glücklich.</li>
       <li><b>🥺 Vergessen?</b> Eine verpasste Mahlzeit ist nicht schlimm. Ganz ohne Futter wird es am zweiten Tag traurig, am dritten kränklich. Sterben kann es nie, Füttern hilft sofort.</li>
@@ -416,6 +418,7 @@
 <script src="supabase.js"></script>
 <script src="app.js"></script>
 <script src="admin.js"></script>
+<script src="sprueche.js"></script>
 <script src="pet.js"></script>
 <script src="tiere.js"></script>
 <script src="play.js"></script>
