@@ -1,6 +1,6 @@
 const CACHE = 'planer-v34';
 const ZIEL = 'planer-ziel'; // merkt sich, welche Erinnerung angetippt wurde
-const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'admin.js', 'look.js', 'supabase.js', 'icon.svg', 'manifest.webmanifest', 'changelog.json', 'pet.js', 'play.js', 'tiere.js'];
+const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'admin.js', 'look.js', 'supabase.js', 'icon.svg', 'manifest.webmanifest', 'changelog.json', 'sprueche.js', 'pet.js', 'play.js', 'tiere.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(a => new Request(a, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== ZIEL).map(k => caches.delete(k))))); self.clients.claim(); });
 // Network first for the app's own files, so updates arrive; cache as offline fallback.
