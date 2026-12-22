@@ -93,12 +93,23 @@ function reminder(e: Entry, occ: number, n: number, custom: Map<string, { label:
 }
 
 /* ---------- Haustier ---------- */
-type Pet = { space_id: string; name: string; care_days: number; last_fed_day: string | null; last_fed_by: string | null; last_fed_at: string | null; msg_from: string | null; msg_at: string | null; created_at: string };
+type Pet = { space_id: string; name: string; care_days: number; last_fed_day: string | null; last_fed_by: string | null; last_fed_at: string | null; msg_from: string | null; msg_at: string | null; created_at: string; clean?: number; clean_at?: string; fun?: number; fun_at?: string };
 const PET_HOUR = 18; // ab dann meldet sich das Kätzchen, wenn es noch nichts bekommen hat
 const petName = (p: Pet) => p.name || (p.care_days < 2 ? "Euer Ei" : "Euer Kätzchen");
+// Schon satt, aber schmutzig oder gelangweilt? Gleiche Werte wie in pet.js (72 h / 36 h, Grenze 40)
+function petNeeds(p: Pet): Msg | null {
+  if (p.care_days < 2 || p.clean == null || p.fun == null) return null;
+  const lvl = (v: number, at: string, h: number) => v - (Date.now() - new Date(at).getTime()) / 36e5 / h * 100;
+  const dirty = lvl(p.clean, p.clean_at!, 72) < 40, bored = lvl(p.fun, p.fun_at!, 36) < 40;
+  const n = petName(p), url = "./?tab=pet";
+  if (dirty && bored) return { title: `🧼 ${n} braucht euch`, body: "Ich bin ganz schmutzig und langweilig ist mir auch. Baden und spielen?", tag: "pet", url };
+  if (dirty) return { title: `🧼 ${n} ist schmutzig`, body: "Überall Matsch! Badet mich heute jemand?", tag: "pet", url };
+  if (bored) return { title: `🧶 ${n} ist langweilig`, body: "Heute hat noch keiner mit mir gespielt. Hast du kurz Zeit?", tag: "pet", url };
+  return null;
+}
 function petHunger(p: Pet, today: number): Msg | null {
   const last = p.last_fed_day ? parseDay(p.last_fed_day) : null;
-  if (last === today) return null;
+  if (last === today) return petNeeds(p);
   const days = last === null ? 1 : Math.round((today - last) / DAY);
   const n = petName(p);
   const url = "./?tab=pet";
