@@ -1022,7 +1022,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-22.2'; // must match the newest version in changelog.json
+const BUILD = '2026-12-22.3'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
@@ -1126,12 +1126,32 @@ function setPushPrefs(p) {
   for (const i of $('p-leads').querySelectorAll('input')) i.checked = (p.leads ?? [1, 0]).includes(Number(i.value));
   for (const i of $('p-kinds').querySelectorAll('input')) i.checked = (p.kinds ?? ['event', 'todo', 'other', 'pet']).includes(i.value);
 }
-async function savePush() {
-  const j = push.sub.toJSON(), p = pushPrefs();
+async function savePush(p = pushPrefs()) {
+  const j = push.sub.toJSON();
   let tz = 'Europe/Berlin'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch {}
   const { error } = await sb.rpc('np_push_register', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_tz: tz, p_hour: p.hour, p_leads: p.leads, p_kinds: p.kinds });
   if (error) throw error;
+  store.set('push', p);
 }
+const pushSubscribe = reg => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_KEY) });
+// Handys erneuern oder verlieren die Anmeldung ab und zu von selbst. Beim Öffnen prüfen und still wieder anmelden.
+async function syncPush() {
+  if (!pushOk || Notification.permission !== 'granted') return;
+  try {
+    const reg = await swReg();
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      const { data, error } = await sb.from('np_push_subs').select('hour,leads,kinds').eq('endpoint', sub.endpoint).maybeSingle();
+      if (error) return;
+      if (data) return store.set('push', data);
+    }
+    const saved = store.get('push', null);
+    if (!saved) return; // auf diesem Gerät nie eingeschaltet oder bewusst ausgeschaltet
+    push.sub = sub || await pushSubscribe(reg);
+    await savePush(saved);
+  } catch {}
+}
+document.addEventListener('np:ready', syncPush);
 function renderPush() {
   const st = $('p-status'), on = $('p-on');
   $('p-opts').hidden = !push.on; on.hidden = push.on; on.disabled = push.busy;
@@ -1177,7 +1197,7 @@ $('p-on').onclick = async () => {
     const key = b64u(VAPID_KEY);
     const old = sub?.options?.applicationServerKey;
     if (sub && old && new Uint8Array(old).join() !== key.join()) { await sub.unsubscribe(); sub = null; }
-    push.sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    push.sub = sub || await pushSubscribe(reg);
     await savePush();
     push.on = true; toast('Erinnerungen sind an');
   } catch (e) {
@@ -1196,6 +1216,7 @@ for (const id of ['p-leads', 'p-kinds', 'p-hour']) $(id).addEventListener('chang
 $('p-off').onclick = async () => {
   if (!(await confirmBox('Erinnerungen auf diesem Gerät ausschalten?', 'Ausschalten'))) return;
   const ep = push.sub?.endpoint;
+  store.set('push', null);
   try { await push.sub?.unsubscribe(); } catch {}
   if (ep) await sb.from('np_push_subs').delete().eq('endpoint', ep);
   push.on = false; push.sub = null; renderPush(); toast('Erinnerungen sind aus');
@@ -1210,10 +1231,12 @@ $('p-test').onclick = async () => {
   finally { $('p-test').disabled = false; }
 };
 // Tippen auf eine Erinnerung: Eintrag öffnen
-function openFromLink(url) {
+async function openFromLink(url) {
   const q = new URL(url, location.href).searchParams;
   const id = q.get('eintrag');
-  const e = id && state.entries.find(x => x.id === id);
+  const find = () => id && state.entries.find(x => x.id === id);
+  if (id && !find()) await loadEntries(); // gerade erst angelegt, die App hat es noch nicht geladen
+  const e = find();
   if (e) {
     state.tab = e.category === 'event' ? 'cal' : e.category;
     if (e.category === 'event' && e.due_date) {
@@ -1224,13 +1247,33 @@ function openFromLink(url) {
   } else if (q.get('tab') === 'pet') { state.tab = 'pet'; render(); }
   else if (q.get('tab') === 'cal' || id) { state.tab = 'cal'; render(); }
 }
-if (/[?&](eintrag|tab)=/.test(location.search)) document.addEventListener('np:ready', () => {
-  openFromLink(location.href);
+// Der Service Worker merkt sich beim Antippen das Ziel. Wer es löscht, öffnet es, so passiert das nur einmal.
+async function takeTarget() {
+  try {
+    const c = await caches.open('planer-ziel'), r = await c.match('ziel');
+    if (!r) return null;
+    const z = await r.json();
+    return (await c.delete('ziel')) && Date.now() - z.t < 120000 ? z.url : null;
+  } catch { return null; }
+}
+async function openTarget() {
+  if (!state.me) return; // startet noch, np:ready holt es nach
+  const url = await takeTarget();
+  if (!url) return;
+  const ed = $('d-edit');
+  if (ed.open && editSnap() !== state.editSnap && !(await confirmBox('Änderungen verwerfen und die Erinnerung öffnen?', 'Verwerfen'))) return;
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  openFromLink(url);
+}
+document.addEventListener('np:ready', async () => {
+  if (!/[?&](eintrag|tab)=/.test(location.search)) return openTarget();
+  const url = location.href;
   history.replaceState(null, '', location.pathname);
+  await takeTarget();
+  openFromLink(url);
 }, { once: true });
-navigator.serviceWorker?.addEventListener('message', ev => {
-  if (ev.data?.type === 'open' && state.me) { for (const d of document.querySelectorAll('dialog[open]')) d.close(); openFromLink(ev.data.url); }
-});
+navigator.serviceWorker?.addEventListener('message', ev => { if (ev.data?.type === 'open') openTarget(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) openTarget(); });
 /* ---------- Dialogs: X top right, tap outside closes ---------- */
 function requestClose(d) { if (d.open && d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close(); }
 for (const d of document.querySelectorAll('dialog')) {

@@ -1,5 +1,15 @@
 [
   {
+    "version": "2026-12-22.3",
+    "date": "2026-12-22",
+    "title": "Erinnerungen zuverlässiger",
+    "items": [
+      "Antippen einer Erinnerung öffnet jetzt auch dann den richtigen Eintrag, wenn die App im Hintergrund geschlafen hat",
+      "Android: Das Handy klingelt auch, wenn die vorige Erinnerung noch in der Leiste steht, und zeigt ein eigenes kleines Symbol",
+      "Verliert das Handy die Anmeldung für Erinnerungen, meldet die App es beim Öffnen von selbst wieder an"
+    ]
+  },
+  {
     "version": "2026-12-22.2",
     "date": "2026-12-22",
     "title": "Spielen und Baden mit dem Kätzchen",
