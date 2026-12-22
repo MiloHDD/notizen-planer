@@ -154,6 +154,7 @@ const T = {
   snack: ['Danke! Das war köstlich!', 'Ein Snack, nur für mich! Danke!', 'So darf jeder Tag sein!', 'Mmmh! Hast du noch einen?'],
   bad: ['Ich dufte nach Erdbeere!', 'Frisch wie neu! ✨', 'Blitzblank! Riech mal an mir!', 'Schüttel schüttel! Ups, jetzt bist du nass.', 'So flauschig war ich noch nie!', 'Das Schaumbad war herrlich.'],
   spiel: ['Du bist mein Lieblingsmensch!', 'Noch eine Runde? Bitte!', 'Puh, das hat Spaß gemacht!', 'Du bist richtig gut darin!', 'Ich bin ganz außer Puste!', 'Das machen wir morgen wieder, ja?'],
+  deko: ['Oh, wie schön! Jetzt sind eure Fotos immer bei mir.', 'Guck mal, wie gemütlich es hier ist!', 'Hier bleibe ich. Für immer.', 'Unsere Erinnerungen haben jetzt einen Ehrenplatz!'],
   huelle: ['Wie sehe ich aus?', 'Schick, oder?', 'Ich fühle mich wie neu!', 'Ein Laufsteg, bitte!', 'So gehe ich jetzt überall hin.'],
 };
 

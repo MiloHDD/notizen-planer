@@ -19,10 +19,16 @@ const ITEMS = [
   { id: 'winter', slot: 'room', price: 130, icon: '❄️', name: 'Winterzimmer' },
   { id: 'garten', slot: 'room', price: 160, icon: '🌷', name: 'Garten' },
   { id: 'strand', slot: 'room', price: 190, icon: '🏖️', name: 'Strand' },
+  // Deko für eure Fotos, passt in jedes Zimmer (gezeichnet in album.js). Das Bücherregal ist immer da
+  { id: 'kette', slot: 'deko', price: 120, icon: '💡', name: 'Lichterkette', note: 'Fotos zwischen Lämpchen' },
+  { id: 'baum', slot: 'deko', price: 180, icon: '🌸', name: 'Erinnerungsbaum', note: 'Wächst mit jedem Foto' },
+  { id: 'sterne', slot: 'deko', price: 220, icon: '⭐', name: 'Sternenhimmel', note: '24 Fotos werden ein Herz' },
 ];
 // Belohnungen, müssen zu den np_pet_*-Funktionen in der Datenbank passen
 const PAY = { meal: 1, pat: 1, game: 1, photo: 1 };
-const SLOTS = [['snack', 'Snacks'], ['hat', 'Kopf'], ['eyes', 'Brillen'], ['neck', 'Hals'], ['room', 'Zimmer']];
+const SLOTS = [['snack', 'Snacks'], ['hat', 'Kopf'], ['eyes', 'Brillen'], ['neck', 'Hals'], ['room', 'Zimmer'], ['deko', 'Deko']];
+// Was ohne Kauf da ist
+const FREI = { room: { id: 'nacht', slot: 'room', price: 0, icon: '🌙', name: 'Nachtzimmer', free: true }, deko: { id: 'regal', slot: 'deko', price: 0, icon: '📚', name: 'Bücherregal', note: 'Steht immer im Zimmer', free: true } };
 const STAGES = [
   { id: 'egg', label: 'Ei', from: 0 },
   { id: 'baby', label: 'Baby', from: 2 },
@@ -398,7 +404,7 @@ function paint() {
   if (state.tab !== 'pet') return;
   const room = $('pet-room');
   room.className = 'pet-room room-' + (p.worn?.room || 'nacht') + (st.night ? ' is-night' : '') + (meal.on ? ' essen' : '');
-  window.NPalbum?.raum(p.worn?.room || 'nacht', st.hour >= 17 || st.hour < 8);
+  window.NPalbum?.raum(p.worn?.room || 'nacht', st.hour >= 17 || st.hour < 8, p.worn?.deko || '');
   $('pet-name').textContent = petName(p);
   $('pet-stage-lbl').textContent = st.stage.id === 'egg' ? `Ei · Tag ${p.care_days + 1}` : `${st.stage.label} · ${p.care_days} ${p.care_days === 1 ? 'Tag' : 'Tage'} umsorgt`;
   if ($('pet-coins').textContent !== String(p.coins)) { $('pet-coins').textContent = p.coins; replay($('pet-coins').parentNode, 'plus'); }
@@ -732,8 +738,8 @@ $('pet-room').addEventListener('pointerleave', () => { if (!meal.on && !actRaf) 
 // Nach dem Umziehen zeigt es sich
 $('d-pet-shop').addEventListener('close', () => {
   if (!pet.dressed) return;
-  pet.dressed = false; tryOn = {};
-  setTimeout(() => { if (!petOpen() || meal.on) return; bounce('spin', 1000); fx('✨', 6); say(aus(TXT.huelle)); }, 250);
+  const deko = pet.dressed === 'deko'; pet.dressed = false; tryOn = {};
+  setTimeout(() => { if (!petOpen() || meal.on) return; bounce(deko ? 'hops' : 'spin', deko ? 1500 : 1000); fx('✨', 6); say(aus(deko ? TXT.deko : TXT.huelle)); }, 250);
 });
 
 let patT = 0, patSay = 0;
@@ -791,19 +797,22 @@ function renderShop() {
   $('shop-coins').textContent = p.coins;
   $('shop-tabs').innerHTML = SLOTS.map(([id, l]) => `<button type="button" class="chip${pet.shopSlot === id ? ' on' : ''}" data-slot="${id}">${l}</button>`).join('');
   const egg = p.care_days < 2;
-  $('shop-list').innerHTML = (pet.shopSlot === 'room' ? [{ id: 'nacht', slot: 'room', price: 0, icon: '🌙', name: 'Nachtzimmer', free: true }] : []).concat(ITEMS.filter(i => i.slot === pet.shopSlot)).map(i => {
-    const owned = i.free || p.owned?.includes(i.id), worn = (p.worn?.[i.slot] || (i.slot === 'room' ? 'nacht' : '')) === i.id;
+  $('shop-list').innerHTML = [FREI[pet.shopSlot]].filter(Boolean).concat(ITEMS.filter(i => i.slot === pet.shopSlot)).map(i => {
+    const owned = i.free || p.owned?.includes(i.id), worn = i.id === 'regal' || (p.worn?.[i.slot] || (i.slot === 'room' ? 'nacht' : '')) === i.id;
+    const kleid = !['room', 'deko'].includes(i.slot);
     let btn;
-    if (i.slot === 'snack') btn = `<button type="button" class="btn small-btn primary" data-buy="${i.id}" ${p.coins < i.price || egg ? 'disabled' : ''}>🪙 ${i.price}</button>`;
-    else if (owned) btn = `<button type="button" class="btn small-btn${worn ? '' : ' primary'}" data-wear="${i.id}" data-on="${worn ? 0 : 1}">${worn ? (i.slot === 'room' ? 'Aktiv' : 'Ausziehen') : (i.slot === 'room' ? 'Einrichten' : 'Anziehen')}</button>`;
+    if (i.id === 'regal') btn = '';
+    else if (i.slot === 'snack') btn = `<button type="button" class="btn small-btn primary" data-buy="${i.id}" ${p.coins < i.price || egg ? 'disabled' : ''}>🪙 ${i.price}</button>`;
+    else if (owned) btn = `<button type="button" class="btn small-btn${worn ? '' : ' primary'}" data-wear="${i.id}" data-on="${worn ? 0 : 1}">${worn ? (i.slot === 'room' ? 'Aktiv' : kleid ? 'Ausziehen' : 'Wegräumen') : (i.slot === 'room' ? 'Einrichten' : kleid ? 'Anziehen' : 'Aufstellen')}</button>`;
     else btn = `<button type="button" class="btn small-btn primary" data-buy="${i.id}" ${p.coins < i.price ? 'disabled' : ''}>🪙 ${i.price}</button>`;
-    return `<li class="shop-item${worn ? ' worn' : ''}"><span class="shop-ico">${i.icon}</span><span class="shop-name">${esc(i.name)}${i.note ? `<small>${i.note}</small>` : ''}${owned && i.slot !== 'snack' ? '<small>gehört euch</small>' : i.slot !== 'snack' ? `<button type="button" class="shop-try" data-try="${i.id}" aria-pressed="${tryOn[i.slot] === i.id}">${tryOn[i.slot] === i.id ? (i.slot === 'room' ? '✓ Wird gezeigt' : '✓ Anprobiert') : (i.slot === 'room' ? '👀 Ansehen' : '👀 Anprobieren')}</button>` : ''}</span>${btn}</li>`;
+    return `<li class="shop-item${worn ? ' worn' : ''}"><span class="shop-ico">${i.icon}</span><span class="shop-name">${esc(i.name)}${i.note ? `<small>${i.note}</small>` : ''}${owned && i.slot !== 'snack' ? '<small>gehört euch</small>' : i.slot !== 'snack' ? `<button type="button" class="shop-try" data-try="${i.id}" aria-pressed="${tryOn[i.slot] === i.id}">${tryOn[i.slot] === i.id ? (kleid ? '✓ Anprobiert' : '✓ Wird gezeigt') : (kleid ? '👀 Anprobieren' : '👀 Ansehen')}</button>` : ''}</span>${btn}</li>`;
   }).join('');
   $('shop-note').textContent = egg && pet.shopSlot === 'snack' ? 'Snacks gibt es, sobald das Kätzchen geschlüpft ist. Sachen zum Anziehen könnt ihr schon kaufen.' : 'Münzen gibt es fürs Füttern, Streicheln, Spielen, abgehakte To-dos, neue Einträge und wenn ihr beide am selben Tag reinschaut.';
   const trying = Object.keys(tryOn).length > 0, look = { ...p.worn, ...tryOn };
-  $('shop-preview').className = 'shop-preview room-' + (look.room || 'nacht');
+  const deko = pet.shopSlot === 'deko' || tryOn.deko ? window.NPalbum?.vorschau(look.deko) : '';
+  $('shop-preview').className = 'shop-preview room-' + (look.room || 'nacht') + (deko ? ' mit-deko' : '');
   // Als Ei kann man nichts anziehen: dann zeigt die Anprobe es schon geschlüpft
-  $('shop-preview').innerHTML = catSvg({ ...p, care_days: trying ? Math.max(2, p.care_days) : p.care_days, worn: look }, 'happy', { size: 120 });
+  $('shop-preview').innerHTML = (deko || '') + catSvg({ ...p, care_days: trying ? Math.max(2, p.care_days) : p.care_days, worn: look }, 'happy', { size: 120 });
   $('shop-try-off').hidden = !trying;
 }
 async function shopClick(e) {
@@ -824,12 +833,12 @@ async function shopClick(e) {
       setRow(await rpc('np_pet_buy', { p_item: it.id }));
       delete tryOn[it.slot];
       if (it.slot === 'snack') { $('d-pet-shop').close(); openMeal(it); }
-      else { pet.dressed = true; toast(`${it.name} gekauft`); }
+      else { pet.dressed = it.slot; toast(`${it.name} gekauft`); }
     } else if (w) {
       delete tryOn[ITEMS.find(i => i.id === w.dataset.wear)?.slot || 'room'];
       if (w.dataset.wear === 'nacht') { const cur = view().worn?.room; if (cur) setRow(await rpc('np_pet_wear', { p_item: cur, p_on: false })); }
       else setRow(await rpc('np_pet_wear', { p_item: w.dataset.wear, p_on: w.dataset.on === '1' }));
-      pet.dressed = w.dataset.on === '1';
+      pet.dressed = w.dataset.on === '1' && (ITEMS.find(i => i.id === w.dataset.wear)?.slot || 'room');
     }
   } catch (err) { toast(petErr(err)); }
   if ($('d-pet-shop').open) renderShop();
@@ -929,7 +938,7 @@ async function adminLoad() {
 function adminRender(r) {
   ad.log = (r.log || []).map(l => ({ at: l.at, txt: l.txt }));
   const st = status(r), worn = r.worn || {}, owned = r.owned || [];
-  const wear = ITEMS.filter(i => i.slot !== 'snack');
+  const wear = ITEMS.filter(i => i.slot !== 'snack' && !(TEST && i.slot === 'deko')); // Deko kennt die Datenbank noch nicht
   $('ad-pet-form').innerHTML = `
     <div class="adp-top"><div class="adp-prev" id="adp-prev"></div><div><b id="adp-title"></b><p class="muted small" id="adp-sub"></p></div></div>
     <div class="adp-grid">
