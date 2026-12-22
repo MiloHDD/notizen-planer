@@ -184,7 +184,7 @@ function catSvg(p, mood, { size = 200, cls = '', dirt = 0 } = {}) {
 }
 
 /* ---------- Zustand ---------- */
-const pet = { row: null, channel: null, busy: false, wakeUntil: 0, said: '', lastStage: null, shopSlot: 'snack', ready: false };
+const pet = { row: null, channel: null, busy: false, wakeUntil: 0, until: 0, nextAt: 0, fresh: true, act: '', lastStage: null, shopSlot: 'snack', ready: false };
 const myTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin'; } catch { return 'Europe/Berlin'; } };
 // Testversion (/vorschau/): Essen, Sauberkeit, Spielen, Rekorde und die Uhr zum Vorspulen liegen nur auf diesem Gerät
 const TEST = document.documentElement.dataset.test === '1';
@@ -245,21 +245,41 @@ const partner = () => state.members.find(m => m.user_id !== state.user.id)?.disp
 const names = (x = {}) => ({ i: memberName(state.user.id), o: partner(), ...x });
 // need = Zustand hat sich gerade geändert: dann zuerst sagen, was fehlt
 function nextLine(st, need) {
-  const p = view();
+  const p = view(), next = MEALS[(MEALS.indexOf(st.meal) + 1) % 3];
   return spruch({
-    st, p, need, now: new Date(now()), day: st.day, me: memberName(state.user.id), other: partner(), entries: state.entries,
+    st, p, need, next: next.name, nextIn: (next.from - st.hour + 24) % 24, now: new Date(now()), day: st.day, me: memberName(state.user.id), other: partner(), entries: state.entries,
     fedByMe: p.last_fed_by === state.user.id, justFed: !!p.last_fed_at && now() - new Date(p.last_fed_at) < 3 * 3600e3,
   });
 }
-function sayLine(st) {
-  const key = [st.mood, st.fed, st.dirty, st.bored, st.stage.id].join();
-  if (pet.lineKey !== key || !pet.line) { pet.lineKey = key; pet.line = nextLine(st, true); }
-  return pet.line;
-}
-function bubble(t) {
-  const el = $('pet-say'); if (el.textContent === t) return;
-  el.setAttribute('aria-live', pet.said ? 'polite' : 'off'); // nur Antworten vorlesen lassen, nicht jeden Spruch
+/* Rhythmus: ein Spruch, genug Zeit zum Lesen, dann Pause. Niemand redet dazwischen, nur Antworten auf euch dürfen sofort kommen */
+const PAUSE = 11000, PAUSE_SLEEP = 20000;
+const readMs = t => Math.max(4500, Math.min(9000, 2500 + t.length * 75));
+function say(t, hold = 0, answer = true) {
+  const el = $('pet-say');
+  pet.until = Date.now() + Math.max(hold, readMs(t));
+  pet.nextAt = pet.until + PAUSE;
+  el.classList.remove('still');
+  if (el.textContent === t) return;
+  el.setAttribute('aria-live', answer ? 'polite' : 'off'); // nur Antworten vorlesen lassen, nicht jeden Spruch
   el.textContent = t; replay(el, 'neu');
+}
+function hush() { pet.until = 0; pet.nextAt = Date.now() + PAUSE; $('pet-say').classList.add('still'); }
+const talking = () => Date.now() < pet.until;
+// Von allein reden. Passt der Spruch zu einem Bedürfnis, zeigt es das auch (Bauch knurrt, Fliege, Wollknäuel)
+function chat(st, need) {
+  const { text, art } = nextLine(st, need);
+  say(text, 0, false);
+  if (st.mood === 'sleep') pet.nextAt = pet.until + PAUSE_SLEEP;
+  pet.act = art;
+}
+// Beim Reinkommen und sobald sich etwas ändert (hungrig, schmutzig, gelangweilt …) sagt es das zuerst
+function checkNeed(st) {
+  const key = [st.mood, st.fed, st.dirty, st.bored, st.happy < 50, st.stage.id].join();
+  if (!pet.fresh && pet.lineKey === key) return;
+  const fresh = pet.fresh; pet.lineKey = key; pet.fresh = false;
+  if (meal.on || (talking() && !fresh)) return;
+  const ok = st.fed && !st.dirty && !st.bored && st.happy >= 50 && !['sleep', 'sick', 'sad'].includes(st.mood) && st.stage.id !== 'egg';
+  if (fresh && ok) say(aus(TXT.komm, names()), 0, false); else chat(st, true);
 }
 const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
@@ -379,8 +399,7 @@ function paint() {
   if (!pet.anim && !pet.face) stageEl.innerHTML = catSvg(p, st.mood, { size: 220, cls: 'big', dirt: st.dirt });
   $('pet-zzz').hidden = st.mood !== 'sleep';
   const unread = p.msg && !p.msg_read && p.msg_from !== state.user.id;
-  const line = sayLine(st);
-  bubble(pet.said || line);
+  checkNeed(st);
   // Werte
   const egg = st.stage.id === 'egg';
   const who = id => id === state.user.id ? 'du' : esc(memberName(id));
@@ -403,7 +422,7 @@ ${st.stage.id === 'egg' ? '' : `
     bars.forEach((b, i) => { b.style.width = alt[i]; }); void $('pet-stats').offsetWidth; bars.forEach((b, i) => { b.style.width = neu[i]; });
   }
   // Hat inzwischen jemand anderes gefüttert, wird das Essen weggeräumt
-  if (meal.on && !meal.snack && st.fed && !pet.busy) { closeMeal(); say(aus(TXT.sattVon, names()), 5000); }
+  if (meal.on && !meal.snack && st.fed && !pet.busy) { closeMeal(); say(aus(TXT.sattVon, names())); }
   // Knöpfe
   const feed = $('pet-feed');
   feed.innerHTML = egg ? '🔥 Wärmen' : meal.on ? '✕ Aufhören' : '🍽️ Füttern';
@@ -442,7 +461,6 @@ function fx(emoji, n = 5) {
 }
 let bounceT;
 function bounce(cls, ms = 900) { const c = $('pet-cat'); clearTimeout(bounceT); c.className = 'pet-cat'; void c.offsetWidth; c.classList.add(cls); bounceT = setTimeout(() => c.classList.remove(cls), ms); }
-function say(t, ms = 4000) { pet.said = t; bubble(t); clearTimeout(pet.sayT); pet.sayT = setTimeout(() => { pet.said = ''; paint(); }, ms); }
 function notifyPartner(what) { sb.functions.invoke('np-push', { body: { action: 'pet', what } }).catch(() => {}); }
 
 /* Füttern: Essen aussuchen und zum Mund ziehen (oder antippen), drei Happen */
@@ -481,7 +499,7 @@ function openMeal(snack) {
 function closeMeal() {
   Object.assign(meal, { on: false, snack: null, el: null, face: '', busy: false });
   $('pet-tray').hidden = true; $('pet-dishes').innerHTML = ''; look(0, 0);
-  pet.anim = false; pet.said = ''; clearTimeout(pet.sayT);
+  pet.anim = false; hush();
 }
 // Mitte des Mundes auf dem Bildschirm
 function mouthPos() {
@@ -510,9 +528,9 @@ async function bite(el) {
   meal.busy = true;
   meal.bites++;
   el.dataset.bites = meal.bites;
-  setFace('chew'); bounce('nom', 420); crumbs(); say(aus(TXT.biss), 60000);
+  setFace('chew'); bounce('nom', 420); crumbs(); if (meal.bites === 1) say(aus(TXT.biss), 60000);
   try { navigator.vibrate?.(15); } catch { /* egal */ }
-  await wait(480);
+  await wait(700);
   if (!meal.on || meal.el !== el) return;
   meal.busy = false;
   if (meal.bites >= BITES) return finishMeal(meal.items[+el.dataset.i]);
@@ -521,7 +539,7 @@ async function bite(el) {
 async function finishMeal(dish) {
   const { snack, wish } = meal, st = status(), hit = wish === dish;
   if (snack) {
-    closeMeal(); paint(); grimace('lick', 1300); bounce('hop', 900); fx(snack.icon, 4); say(aus(TXT.snack), 5000); return;
+    closeMeal(); paint(); grimace('lick', 1300); bounce('hop', 900); fx(snack.icon, 4); say(aus(TXT.snack)); return;
   }
   pet.busy = true;
   try {
@@ -529,7 +547,7 @@ async function finishMeal(dish) {
     closeMeal(); setRow(r);
     if (!pet.anim) { // sonst wird gerade das Wachsen gefeiert
       grimace(hit ? 'bliss' : 'lick', 1500); bounce(hit ? 'spin' : 'hop', 1000); fx(hit ? '💖' : '💜', hit ? 9 : 5);
-      say(`${hit ? aus(TXT.treffer) : aus(TXT.daneben, { g: wish[1] })} (+1 Münze)`, 6000);
+      say(`${hit ? aus(TXT.treffer) : aus(TXT.daneben, { g: wish[1] })} (+1 Münze)`);
     }
     if (!TEST) notifyPartner('fed');
   } catch (e) { closeMeal(); toast(petErr(e)); } finally { pet.busy = false; paint(); }
@@ -541,7 +559,7 @@ async function finishMeal(dish) {
     if (!d) return;
     const { el, moved } = d; d = null;
     el.classList.remove('zieht'); el.firstElementChild.style.transform = '';
-    if (moved) { el.dataset.moved = '1'; setTimeout(() => delete el.dataset.moved, 60); if (meal.on && !meal.busy) { setFace('hungry'); if (!meal.bites) say(aus(TXT.weg), 60000); } }
+    if (moved) { el.dataset.moved = '1'; setTimeout(() => delete el.dataset.moved, 60); if (meal.on && !meal.busy) { setFace('hungry'); } }
     look(0, 0);
   };
   box.addEventListener('pointerdown', e => {
@@ -584,7 +602,7 @@ async function finishMeal(dish) {
 
 async function feed() {
   if (pet.busy || !pet.row) return;
-  if (meal.on) { const snack = meal.snack; closeMeal(); paint(); say(aus(snack ? TXT.snack : TXT.weg), 3000); return; }
+  if (meal.on) { const snack = meal.snack; closeMeal(); paint(); say(aus(snack ? TXT.snack : TXT.weg)); return; }
   if (status().stage.id !== 'egg') return openMeal();
   pet.busy = true; pet.wakeUntil = Date.now() + 120000; paint();
   try {
@@ -635,7 +653,7 @@ const ACTS = {
   walk: () => bounce('walk', 4200),
   spin: () => bounce('spin', 1000),
   look: () => { look(-3, 0); setTimeout(() => look(3, 0), 900); setTimeout(() => look(0, 0), 1800); },
-  sneeze: () => { grimace('yawn', 500); setTimeout(() => { if (!petOpen() || meal.on) return; bounce('shake', 600); fx('💨', 2); say('Hatschi!', 2200); }, 500); },
+  sneeze: () => { grimace('yawn', 500); setTimeout(() => { if (!petOpen() || meal.on) return; bounce('shake', 600); fx('💨', 2); }, 500); },
   butterfly: () => prop('🦋', 6000, q => [q * 112 - 6, 34 + Math.sin(q * 14) * 11, Math.sin(q * 30) * 14], () => bounce('hop', 900)),
   yarn: () => { prop('🧶', 3200, q => [q * 112 - 8, 88, q * 900]); setTimeout(() => { if (petOpen() && !meal.on) bounce('hop', 900); }, 1300); },
   mouse: () => prop('🐁', 2600, q => [108 - q * 118, 89, Math.sin(q * 40) * 4], () => bounce('hops', 1500)),
@@ -667,21 +685,18 @@ function actsFor(st) {
   if (st.happy >= 70) out.push('dance', 'hops', 'heart', 'spin', 'walk', 'butterfly', 'yarn');
   return out;
 }
-let actAt = 0, lineAt = 0, wasOpen = false, lastAct = '';
+let actAt = Date.now() + 4000, lastAct = '';
+document.addEventListener('visibilitychange', () => { if (document.hidden) pet.fresh = true; });
 setInterval(() => {
-  const open = petOpen(), t = Date.now();
-  if (!open) { wasOpen = wasOpen && !!document.querySelector('dialog[open]'); return; }
-  const st = status(), free = !meal.on && !pet.anim && !pet.busy && !pet.face && !actRaf;
-  if (!wasOpen) { // gerade reingekommen: begrüßen
-    wasOpen = true; actAt = t + 4000; lineAt = t + 6000;
-    if (free && !pet.said && st.fed && !['sleep', 'sick', 'sad'].includes(st.mood) && st.stage.id !== 'egg') { say(aus(TXT.komm, names()), 3500); if (!calm()) bounce('hop', 900); }
-    return;
-  }
-  if (free && t > lineAt && !pet.said) { lineAt = t + 9000 + Math.random() * 5000; pet.line = nextLine(st); bubble(pet.line); }
+  if (!petOpen()) { if (!document.querySelector('dialog[open]')) pet.fresh = true; return; }
+  const t = Date.now(), st = status(), free = !meal.on && !pet.anim && !pet.busy && !pet.face && !actRaf;
+  if (!talking()) $('pet-say').classList.add('still');
+  if (free && t > pet.nextAt) { chat(st); if (pet.act) actAt = t + 700; }
   if (free && t > actAt && !calm()) {
-    actAt = t + 4500 + Math.random() * 4500;
+    actAt = t + 5000 + Math.random() * 5000;
     const list = actsFor(st).filter(a => a !== lastAct);
-    ACTS[lastAct = list[Math.floor(Math.random() * list.length)]]();
+    ACTS[lastAct = pet.act || list[Math.floor(Math.random() * list.length)]]();
+    pet.act = '';
   }
 }, 500);
 // Maus: die Augen folgen dem Zeiger
@@ -690,19 +705,14 @@ $('pet-room').addEventListener('pointermove', e => {
   const m = mouthPos(); look((e.clientX - m.x) / 50, (e.clientY - m.y) / 50);
 });
 $('pet-room').addEventListener('pointerleave', () => { if (!meal.on && !actRaf) look(0, 0); });
-// Nach Bad, Spiel oder Umziehen reagiert es
-$('d-pet-play').addEventListener('close', () => {
-  if (!$('d-pet-play').querySelector('.pg-res')) return;
-  const bath = !$('d-pet-play').querySelector('[data-menu]'); // nur Spiele haben „Alle Spiele“
-  setTimeout(() => { if (!petOpen()) return; bounce(bath ? 'shake' : 'hops', bath ? 700 : 1500); fx(bath ? '✨' : '🎉', 6); say(aus(bath ? TXT.bad : TXT.spiel), 5000); }, 250);
-});
+// Nach dem Umziehen zeigt es sich
 $('d-pet-shop').addEventListener('close', () => {
   if (!pet.dressed) return;
   pet.dressed = false; tryOn = {};
-  setTimeout(() => { if (!petOpen() || meal.on) return; bounce('spin', 1000); fx('✨', 6); say(aus(TXT.huelle), 5000); }, 250);
+  setTimeout(() => { if (!petOpen() || meal.on) return; bounce('spin', 1000); fx('✨', 6); say(aus(TXT.huelle)); }, 250);
 });
 
-let patT = 0;
+let patT = 0, patSay = 0;
 async function pat() {
   if (!pet.row) return;
   pet.wakeUntil = Date.now() + 120000;
@@ -710,10 +720,11 @@ async function pat() {
   if (meal.on) return; // beim Essen nicht stören
   const asleep = $('pet-cat').querySelector('.mood-sleep');
   stopAct(); actAt = Date.now() + 5000;
-  if (egg) { bounce('wobble', 1100); say(aus(TXT.patEi), 2500); }
+  const answer = Date.now() > patSay; // schnelles Tippen: erst zu Ende lesen lassen
+  if (answer) { const t = aus(egg ? TXT.patEi : asleep ? TXT.weck : TXT.pat); say(t); patSay = Date.now() + 3500; }
+  if (egg) bounce('wobble', 1100);
   else { grimace('bliss', 900); const c = ['squish', 'squish', 'hop', 'tilt', 'purr'][Math.floor(Math.random() * 5)]; bounce(c, 900); }
   fx(egg ? '✨' : '💜', 3);
-  if (!egg) say(aus(asleep ? TXT.weck : TXT.pat), 2500);
   if (Date.now() - patT < 1500) return; // nicht jedes Antippen speichern
   patT = Date.now();
   try { const before = view().coins, r = await rpc('np_pet_pat'); setRow(r); if (r.coins > before) toast('+1 Münze fürs Streicheln'); } catch (e) { console.warn(e); }
@@ -809,10 +820,10 @@ function celebrate(from, to) {
     c.innerHTML = catSvg({ ...pet.row, care_days: 1 }, 'ok', { size: 220, cls: 'big' });
     bounce('wobble', 1200);
     setTimeout(() => { c.innerHTML = `<svg class="pet-svg big" viewBox="0 0 200 200" width="220" height="220">${hatchSvg(pet.row.species)}</svg>`; bounce('pop', 700); fx('✨', 6); }, 1300);
-    setTimeout(() => { pet.anim = false; paint(); bounce('pop', 700); fx('💜', 6); say('Hallo! Ich bin da! 💜', 6000); if (!pet.row.name) setTimeout(openName, 1200); }, 3000);
+    setTimeout(() => { pet.anim = false; paint(); bounce('pop', 700); fx('💜', 6); say('Hallo! Ich bin da! 💜'); if (!pet.row.name) setTimeout(openName, 1200); }, 3000);
   } else {
     bounce('pop', 700); fx('✨', 8);
-    setTimeout(() => { pet.anim = false; paint(); bounce('pop', 700); say(`Ich bin gewachsen! ✨`, 6000); }, 600);
+    setTimeout(() => { pet.anim = false; paint(); bounce('pop', 700); say(`Ich bin gewachsen! ✨`); }, 600);
   }
 }
 
@@ -840,7 +851,7 @@ $('pet-msg').addEventListener('click', async e => {
 $('pet-buddy').onclick = () => { state.tab = 'pet'; window.NP.store?.set('tab', 'pet'); window.NP.render(); window.scrollTo({ top: 0 }); };
 $('pet-help-btn').onclick = () => $('d-pet-help').showModal();
 
-$('pet-test-ff').onclick = () => { testState({ shift: testState().shift + 6 }); pet.said = ''; if (meal.on) closeMeal(); paint(); };
+$('pet-test-ff').onclick = () => { testState({ shift: testState().shift + 6 }); if (meal.on) closeMeal(); pet.lineKey = ''; pet.until = 0; paint(); };
 // Testversion: alle Aktionen der Reihe nach ansehen
 let testAct = 0;
 $('pet-test-act').onclick = () => {
@@ -849,7 +860,7 @@ $('pet-test-act').onclick = () => {
   stopAct(); actAt = Date.now() + 8000; $('pet-test-act').textContent = `🎬 Animation ${(testAct - 1) % ids.length + 1}/${ids.length}`;
   $('pet-room').scrollIntoView({ block: 'nearest' }); ACTS[id]();
 };
-$('pet-test-reset').onclick = () => { window.NP.store.set('petTest3', null); pet.said = ''; paint(); };
+$('pet-test-reset').onclick = () => { window.NP.store.set('petTest3', null); pet.lineKey = ''; pet.until = 0; paint(); };
 
 /* ---------- Admin: Kätzchen bearbeiten (nur Admin, im Admin-Bereich) ---------- */
 const ad = { row: null, log: [] };
@@ -957,6 +968,7 @@ window.NPpet = {
   // für play.js
   TEST, now, status, rpc, setRow, needs, testState, dirtSpots, dirtBlob, dirtCount,
   wake() { pet.wakeUntil = Date.now() + 120000; paint(); },
-  cheer(t) { paint(); bounce('squish', 700); fx('💜', 5); say(t); },
+  // nach Schaumbad oder Spiel
+  cheer(bath) { paint(); bounce(bath ? 'shake' : 'hops', bath ? 700 : 1500); fx(bath ? '✨' : '💜', 6); say(aus(bath ? TXT.bad : TXT.spiel)); },
 };
 }

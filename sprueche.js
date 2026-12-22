@@ -32,6 +32,17 @@ const T = {
     'Spielst du mit mir?', 'Mir ist langweilig …', 'Wollen wir was spielen?', 'Ich habe schon alle Sterne gezählt. Zweimal.', 'Verstecken? Ich zähle bis drei! Eins … zwei …', 'Mein Wollknäuel rollt nicht von alleine.', 'Ich wette, ich gewinne beim Paarefinden!', 'Wirfst du mir ein Leckerli zu?', 'Nur eine Runde! Bitte bitte!',
     'Ich habe so viel Energie und kein Spiel.', 'Schnapp mich, wenn du kannst!', 'Mein Schwanz und ich haben schon Fangen gespielt. Er war schneller.', 'Schlägst du heute deinen Rekord?',
   ],
+  // Bedürfnisse, genauer: schon länger, nur ein bisschen, bald
+  hungerLang: ['Seit gestern habe ich nichts gegessen …', 'Mein Napf ist schon so lange leer.', 'Mir ist ganz flau vor Hunger.', 'Bitte, erst Essen, dann alles andere.', 'Ich habe heute Nacht von einem vollen Napf geträumt.'],
+  dreckSehr: ['Ich erkenne mich im Spiegel nicht mehr. Bitte baden!', 'Der Matsch ist schon ganz hart geworden …', 'Bin das ich oder ein Matschklumpen?', 'Ohne Bad geht jetzt gar nichts mehr.', 'Sogar die Fliegen halten Abstand. Bitte in die Wanne!'],
+  fadSehr: ['So langweilig war mir noch nie. Spielst du kurz mit mir?', 'Ich habe tagelang nicht gespielt …', 'Mein Wollknäuel hat schon Staub angesetzt.', 'Weiß noch jemand, wie Spielen geht?', 'Bitte, nur ein kleines Spiel. Irgendeins.'],
+  dreckig2: ['Hunger und Matsch im Fell. Heute ist viel los.', 'Erst Essen, dann Wanne? Ich bin für alles bereit.'],
+  hungrigFad: ['Erst ein Happen, dann ein Spiel? Klingt perfekt.', 'Mit vollem Bauch spielt es sich besser. Also erst Futter!'],
+  dreckFad: ['Baden und danach spielen? Oder andersrum, Hauptsache mit dir!', 'Schmutzig und gelangweilt. Rettest du mich?'],
+  fleck: ['Ich habe da zwei kleine Flecken. Sieht man die?', 'Morgen vielleicht ein Schaumbad? Heute geht es noch.', 'Ein bisschen Matsch am Ohr. Halb so wild.', 'Bald muss ich mal wieder in die Wanne.'],
+  lust: ['Später noch eine Runde spielen?', 'Meine Pfoten kribbeln schon ein bisschen.', 'Ich hätte bald wieder Lust auf Leckerli fangen.', 'Was spielen wir als Nächstes?'],
+  kuscheln: ['Ich könnte ein paar Streicheleinheiten gebrauchen.', 'Krault mich jemand? Das macht mich froh.', 'Tipp mich an, dann schnurre ich.', 'Kuscheln hilft immer. Mir jedenfalls.', 'Eine Hand auf meinem Kopf wäre jetzt schön.', 'Ein Snack oder ein Kraulen, und ich strahle wieder.'],
+  baldEssen: ['In einer Stunde gibt es {z}, oder?', 'Mein Bauch weiß genau: Bald ist {z}.', 'Riecht es schon nach {z}?'],
   sad: ['Habt ihr mich vergessen?', 'Ich vermisse euch …', 'Nimmst du mich mal in den Arm?', 'Heute ist so ein grauer Tag.', 'Bleibst du kurz bei mir?', 'Ich hab ein bisschen geweint. Nur ein bisschen.', 'Wenn du mich streichelst, geht es gleich besser.', 'Ich habe an der Tür gewartet …', 'Es ist so still hier.', 'Schön, dass du da bist. Ich hab gewartet.', 'Mein Schnurrer ist gerade kaputt.', 'Ein bisschen Kuscheln würde helfen.'],
   sick: ['Mir geht es nicht gut …', 'Etwas Futter würde helfen …', 'Mein Bauch tut weh vor Hunger.', 'Ich ruhe mich ein bisschen aus …', 'Hast du eine warme Suppe für mich?', 'Hatschi … oh, mir ist so schwach.', 'Mit dir an meiner Seite werde ich schnell gesund.', 'Bitte bleib kurz da.'],
   sleep: [
@@ -141,35 +152,56 @@ const T = {
   daneben: ['Auch sehr lecker! Eigentlich dachte ich an {g}.', 'Mmmh, gute Wahl! Morgen dann {g}?', 'Es war {g}, aber das hier ist fast noch besser!', 'Lecker! Mein Wunsch war {g}, aber psst.'],
   weg: ['Oh … doch nicht?', 'Hey, mein Essen!', 'Später? Na gut …', 'Ich warte hier. Mit großen Augen.'],
   snack: ['Danke! Das war köstlich!', 'Ein Snack, nur für mich! Danke!', 'So darf jeder Tag sein!', 'Mmmh! Hast du noch einen?'],
-  bad: ['Blitzblank! Riech mal an mir!', 'Schüttel schüttel! Ups, jetzt bist du nass.', 'So flauschig war ich noch nie!', 'Das Schaumbad war herrlich.'],
-  spiel: ['Noch eine Runde? Bitte!', 'Puh, das hat Spaß gemacht!', 'Du bist richtig gut darin!', 'Ich bin ganz außer Puste!', 'Das machen wir morgen wieder, ja?'],
+  bad: ['Ich dufte nach Erdbeere!', 'Frisch wie neu! ✨', 'Blitzblank! Riech mal an mir!', 'Schüttel schüttel! Ups, jetzt bist du nass.', 'So flauschig war ich noch nie!', 'Das Schaumbad war herrlich.'],
+  spiel: ['Du bist mein Lieblingsmensch!', 'Noch eine Runde? Bitte!', 'Puh, das hat Spaß gemacht!', 'Du bist richtig gut darin!', 'Ich bin ganz außer Puste!', 'Das machen wir morgen wieder, ja?'],
   huelle: ['Wie sehe ich aus?', 'Schick, oder?', 'Ich fühle mich wie neu!', 'Ein Laufsteg, bitte!', 'So gehe ich jetzt überall hin.'],
 };
 
 const letzte = []; // zuletzt gesagte Sprüche, damit sich nichts schnell wiederholt
 function aus(arr, v = {}) {
   let frei = arr.filter(l => !letzte.includes(l));
-  if (!frei.length) frei = arr;
+  if (!frei.length) frei = [...arr].sort((a, b) => letzte.lastIndexOf(a) - letzte.lastIndexOf(b)).slice(0, Math.ceil(arr.length / 2)); // die ältesten zuerst wieder
   const l = frei[Math.floor(Math.random() * frei.length)];
   letzte.push(l); if (letzte.length > 120) letzte.shift();
   return l.replace(/\{(\w)\}/g, (_, k) => v[k] ?? '');
 }
 const kurz = t => { t = String(t || '').trim(); return t.length > 34 ? t.slice(0, 32).trim() + '…' : t; };
 
-// c: { st, p, now: Date, day, me, other, fedByMe, justFed, entries, need }
+// c: { st, p, now: Date, day, me, other, fedByMe, justFed, entries, need, next, nextIn }
+// Liefert { text, art }: art ist die passende kleine Aktion zum Bedürfnis (siehe ACTS in pet.js) oder ''
+let takt = 0, reihe = 0;
 function spruch(c) {
-  const { st, p } = c, v = { i: c.me, o: c.other, s: p.streak, c: p.coins };
-  if (st.stage.id === 'egg') return aus(st.fed || Math.random() < 0.4 ? T.egg : T.eggCold);
-  if (st.mood === 'sleep') return aus(T.sleep);
-  if (st.mood === 'sick') return aus(T.sick);
-  const needs = [!st.fed && [...T.hungry, ...T[st.meal.id]], st.dirty && T.dirty, st.bored && T.bored].filter(Boolean);
-  if (needs.length && (c.need || Math.random() < 0.6)) return aus(needs[Math.floor(Math.random() * needs.length)]);
-  if (st.mood === 'sad' && Math.random() < 0.8) return aus(T.sad);
-
+  const { st } = c, nur = arr => ({ text: aus(arr), art: '' });
+  if (st.stage.id === 'egg') return nur(st.fed ? T.egg : c.need || ++takt % 3 ? T.eggCold : T.egg);
+  if (st.mood === 'sleep') return nur(T.sleep);
+  const H = !st.fed, D = st.dirty, B = st.bored, needs = []; // das Dringendste zuerst
+  if (st.mood === 'sick') needs.push([T.sick, 'shiver']);
+  if (H) needs.push([st.unfed >= 2 ? T.hungerLang : [...T.hungry, ...T[st.meal.id]], 'rumble']);
+  if (D) needs.push([st.clean ? T.dirty : T.dreckSehr, 'flies']);
+  if (B) needs.push([st.fun ? T.bored : T.fadSehr, 'yarn']);
+  if (!needs.length && st.happy < 50) needs.push([T.kuscheln, 'look']);
+  const beide = H && D ? T.dreckig2 : H && B ? T.hungrigFad : D && B ? T.dreckFad : null;
+  // Takt: zweimal ein Bedürfnis (reihum), dann einmal etwas anderes
+  if (c.need) takt = reihe = 0;
+  if (needs.length && takt++ % 3 < 2) {
+    const [arr, art] = needs[reihe++ % needs.length];
+    return { text: aus(beide && reihe > needs.length && Math.random() < 0.4 ? beide : arr), art };
+  }
+  if (st.mood === 'sick') return nur(T.kuscheln);
+  if (st.mood === 'sad') return nur(T.sad);
+  return { text: frei(c, needs.length > 0), art: '' };
+}
+// Alles andere: Laune, Tageszeit, Kalender, Kleidung, Einträge. want = es fehlt gerade etwas
+function frei(c, want) {
+  const { st, p } = c, v = { i: c.me, o: c.other, s: p.streak, c: p.coins, z: c.next };
   const pools = []; // [Gewicht, Sprüche, Werte]
   const add = (w, arr, x) => { if (arr?.length) pools.push([w, arr, x ? { ...v, ...x } : v]); };
   const h = st.hour, m = c.now.getMonth(), md = c.day.slice(5);
-  add(5, st.happy >= 70 ? T.happy : T.ok);
+  add(5, st.happy >= 70 && !want ? T.happy : T.ok);
+  if (st.happy < 60) add(want ? 2 : 6, T.kuscheln);
+  if (st.clean < 60 && !st.dirty) add(4, T.fleck);
+  if (st.fun < 60 && !st.bored) add(4, T.lust);
+  if (st.fed && c.nextIn === 1) add(5, T.baldEssen);
   add(3, h < 5 || h >= 22 ? T.spaet : h < 11 ? T.morgen : h < 14 ? T.mittag : h < 18 ? T.nachmittag : T.abend);
   add(1, T.tag[new Date(c.day + 'T12:00:00').getDay()]);
   add(5, T.datum[md]);

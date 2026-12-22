@@ -304,7 +304,7 @@ body.addEventListener('click', e => {
 });
 dlg.addEventListener('close', () => {
   reset(); body.innerHTML = '';
-  if (played && state.tab === 'pet') P.cheer(pick(played === 'bad' ? ['Ich dufte nach Erdbeere!', 'So schön sauber!', 'Frisch wie neu! ✨'] : ['Das hat Spaß gemacht!', 'Nochmal, nochmal!', 'Du bist mein Lieblingsmensch!']));
+  if (played && state.tab === 'pet') P.cheer(played === 'bad');
   played = '';
 });
 }
