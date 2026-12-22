@@ -361,7 +361,7 @@ function renderShop() {
     else btn = `<button type="button" class="btn small-btn primary" data-buy="${i.id}" ${p.coins < i.price ? 'disabled' : ''}>🪙 ${i.price}</button>`;
     return `<li class="shop-item${worn ? ' worn' : ''}"><span class="shop-ico">${i.icon}</span><span class="shop-name">${esc(i.name)}${i.note ? `<small>${i.note}</small>` : ''}${owned && i.slot !== 'snack' ? '<small>gehört euch</small>' : ''}</span>${btn}</li>`;
   }).join('');
-  $('shop-note').textContent = egg && pet.shopSlot === 'snack' ? 'Snacks gibt es, sobald das Kätzchen geschlüpft ist. Sachen zum Anziehen könnt ihr schon kaufen.' : 'Münzen gibt es fürs Füttern, Streicheln, abgehakte To-dos, neue Einträge und wenn ihr beide am selben Tag reinschaut.';
+  $('shop-note').textContent = egg && pet.shopSlot === 'snack' ? 'Snacks gibt es, sobald das Kätzchen geschlüpft ist. Sachen zum Anziehen könnt ihr schon kaufen.' : 'Münzen gibt es fürs Füttern, Streicheln, Spielen, abgehakte To-dos, neue Einträge und wenn ihr beide am selben Tag reinschaut.';
   $('shop-preview').innerHTML = catSvg(p, 'happy', { size: 120 });
 }
 async function shopClick(e) {
@@ -550,5 +550,11 @@ document.addEventListener('click', async e => {
   }
 });
 
-window.NPpet = { tabHtml, bnavHtml, paint, catSvg, adminLoad, get row() { return pet.row; } };
+window.NPpet = {
+  tabHtml, bnavHtml, paint, catSvg, adminLoad, get row() { return pet.row; },
+  // für play.js
+  GEO, status, rpc, setRow,
+  wake() { pet.wakeUntil = Date.now() + 120000; paint(); },
+  cheer(t) { paint(); bounce('squish', 700); fx('💜', 5); say(t); },
+};
 }

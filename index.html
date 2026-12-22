@@ -116,6 +116,7 @@
         <button class="btn" id="pet-pat" type="button">🤚 Streicheln</button>
         <button class="btn" id="pet-shop-btn" type="button">🛍️ Shop</button>
         <button class="btn" id="pet-msg-btn" type="button">💌 Botschaft</button>
+        <button class="btn pet-play" id="pet-play-btn" type="button">🧶 Spielen</button>
       </div>
       <div class="pet-msg" id="pet-msg" hidden></div>
       <div class="pet-stats" id="pet-stats"></div>
@@ -387,6 +388,7 @@
     <div class="row"><span class="grow"></span><button class="btn primary" id="pm-send" type="button">Mitgeben</button></div>
   </div>
 </dialog>
+<dialog id="d-pet-play" class="pet-dlg play-dlg"><div class="set" id="play-body"></div></dialog>
 <dialog id="d-pet-help" class="pet-dlg">  <div class="set">
     <h2>So funktioniert euer Kätzchen</h2>
     <ul class="pet-help">
@@ -394,6 +396,7 @@
       <li><b>🐣 Wachsen:</b> Nach 2 Tagen Pflege schlüpft es, ab Tag 9 ist es ein Kind, ab Tag 29 groß. Nur Tage mit Futter zählen.</li>
       <li><b>💜 Laune:</b> sinkt langsam. Streicheln, Snacks, abgehakte To-dos und neue Einträge machen es glücklich.</li>
       <li><b>🥺 Vergessen?</b> Ohne Futter wird es hungrig, dann traurig, nach 3 Tagen kränklich. Sterben kann es nie, Füttern hilft sofort.</li>
+      <li><b>🧶 Spielen:</b> Leckerli fangen, Versteckspiel, Paare finden und Schaumbad. Jedes bringt jedem von euch einmal am Tag +2 Münzen, eure Rekorde stehen im Menü.</li>
       <li><b>🪙 Münzen:</b> Füttern +3, Streicheln +1 pro Tag, To-do erledigt oder Film gesehen +5, neuer Eintrag +2 (höchstens 40 am Tag durch Einträge), ihr beide am selben Tag da +5.</li>
       <li><b>🔥 Serie:</b> zählt die Tage in Folge, an denen ihr beide reingeschaut habt.</li>
       <li><b>💌 Botschaft:</b> Das Kätzchen richtet dem anderen eine kurze Nachricht aus.</li>
@@ -408,5 +411,6 @@
 <script src="app.js"></script>
 <script src="admin.js"></script>
 <script src="pet.js"></script>
+<script src="play.js"></script>
 </body>
 </html>
