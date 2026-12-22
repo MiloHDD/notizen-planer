@@ -1,4 +1,4 @@
--- Kätzchen: drei Mahlzeiten am Tag (erst beim Veröffentlichen anwenden)
+-- Kätzchen: drei Mahlzeiten am Tag
 -- meals: { "day": "2026-12-22", "m": "<user_id>", "n": ..., "a": ..., "h": Mahlzeit beim Schlüpfen }
 alter table public.np_pet add column if not exists meals jsonb not null default '{}';
 

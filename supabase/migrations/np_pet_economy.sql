@@ -1,4 +1,4 @@
--- Kätzchen: weniger Münzen, höhere Preise (erst beim Veröffentlichen anwenden, nach np_pet_meals.sql).
+-- Kätzchen: weniger Münzen, höhere Preise (nach np_pet_meals.sql).
 -- Vorhandene Münzen und gekaufte Sachen bleiben unangetastet.
 create or replace function public.np_pet_item(p_id text, out slot text, out price integer, out joy integer)
 returns record language sql immutable set search_path to '' as $function$
