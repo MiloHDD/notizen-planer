@@ -1,5 +1,14 @@
 [
   {
+    "version": "2026-12-23.4",
+    "date": "2026-12-23",
+    "title": "Abhaken ohne Rückfrage",
+    "items": [
+      "Ganz nach rechts wischen hakt jetzt sofort ab, ohne Rückfrage",
+      "Verwischt? Unten steht kurz „Rückgängig“. Löschen fragt weiterhin nach"
+    ]
+  },
+  {
     "version": "2026-12-23.3",
     "date": "2026-12-23",
     "title": "Abhaken mit einem Wisch",

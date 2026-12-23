@@ -731,6 +731,9 @@ button.pet-chip{cursor:pointer;padding:4px 8px}
 /* ---------- Feinschliff nach dem Test auf allen Geräten ---------- */
 /* Hinweis unten: liegt als Popover über offenen Fenstern */
 .toast[popover]{inset:auto;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));margin:0;border:0;width:max-content;pointer-events:none;box-shadow:0 6px 24px #0004}
+/* „Rückgängig“ im Hinweis: nur der Knopf ist antippbar */
+.toast button{pointer-events:auto;font:inherit;font-weight:700;color:inherit;background:none;border:0;border-left:1px solid color-mix(in srgb,var(--bg) 35%,transparent);min-height:44px;margin:-10px -16px -10px 14px;padding:0 16px;cursor:pointer}
+.toast button:focus-visible{outline:2px solid var(--bg);outline-offset:-4px;border-radius:12px}
 @media (max-width:640px){.toast[popover]{bottom:calc(150px + env(safe-area-inset-bottom))}}
 @media (min-width:960px){.toast[popover]{bottom:32px}}
 /* Großes Bild: Fenster so groß wie das Bild, ohne schwarze Balken, immer ganz sichtbar */

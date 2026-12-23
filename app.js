@@ -69,11 +69,15 @@ function show(view) {
   scrollTo(0, 0);
 }
 let toastT;
-function toast(msg) {
+function toast(msg, undo) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
+  if (undo) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Rückgängig';
+    b.onclick = () => { b.disabled = true; undo(); }; t.append(b);
+  }
   // Als Popover, damit der Hinweis auch über offenen Fenstern liegt und nicht dahinter verschwindet
   if (t.showPopover) { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); }
-  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; if (t.hidePopover && t.matches(':popover-open')) t.hidePopover(); }, 2600);
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; if (t.hidePopover && t.matches(':popover-open')) t.hidePopover(); }, undo ? 6000 : 2600);
 }
 function setMsg(el, text, err) { el.textContent = text || ''; el.classList.toggle('err', !!err); }
 
@@ -602,6 +606,7 @@ function pickCategory(entry) {
 }
 async function runAction(act, entry, li) {
   const t = `„${entry.title}“`;
+  const slid = li?.classList.contains('full'); // ganz durchgewischt
   let patch = null, ok;
   if (act === 'del') {
     if (!(await confirmBox(`${t} wirklich löschen?`, 'Löschen'))) return false;
@@ -611,9 +616,10 @@ async function runAction(act, entry, li) {
     state.entries = state.entries.filter(x => x.id !== entry.id); render(); toast('Gelöscht'); return true;
   }
   if (act === 'done') {
-    ok = entry.category === 'watch'
+    // Ganz durchgewischt: ohne Rückfrage, dafür mit „Rückgängig“ (Milos Wunsch). Löschen fragt immer
+    ok = slid || (entry.category === 'watch'
       ? await confirmBox(entry.done ? `${t} wieder auf die Watchlist setzen?` : `${t} als gesehen markieren?`, entry.done ? 'Wieder auf die Liste' : 'Gesehen', false)
-      : await confirmBox(entry.done ? `${t} wieder als offen markieren?` : `${t} als erledigt markieren?`, entry.done ? 'Als offen markieren' : 'Erledigt', false);
+      : await confirmBox(entry.done ? `${t} wieder als offen markieren?` : `${t} als erledigt markieren?`, entry.done ? 'Als offen markieren' : 'Erledigt', false));
     if (ok) patch = { done: !entry.done };
   } else if (act === 'pin') {
     ok = await confirmBox(entry.pinned ? `${t} nicht mehr hervorheben?` : `${t} hervorheben? Er steht dann oben und ist markiert.`, entry.pinned ? 'Nicht mehr hervorheben' : 'Hervorheben', false);
@@ -626,12 +632,11 @@ async function runAction(act, entry, li) {
   }
   if (!patch) return;
   // Ganz durchgewischt: Zeile schließt sich wie beim Löschen. Vor dem Speichern, sonst zeichnet die Live-Meldung die Liste mitten in der Bewegung neu
-  const slid = li?.classList.contains('full');
   if (slid) await collapse(li);
   const { data, error } = await sb.from('np_entries').update(patch).eq('id', entry.id).select().single();
   if (error) { if (slid) render(); return toast(errText(error)); }
   upsertLocal(data); render();
-  toast(act === 'move' ? `Verschoben nach ${catOf(patch.category).label}` : act === 'pin' ? (patch.pinned ? 'Hervorgehoben' : 'Nicht mehr hervorgehoben') : (entry.category === 'watch' ? (patch.done ? 'Gesehen' : 'Wieder auf der Watchlist') : patch.done ? 'Erledigt' : 'Wieder offen'));
+  toast(act === 'move' ? `Verschoben nach ${catOf(patch.category).label}` : act === 'pin' ? (patch.pinned ? 'Hervorgehoben' : 'Nicht mehr hervorgehoben') : (entry.category === 'watch' ? (patch.done ? 'Gesehen' : 'Wieder auf der Watchlist') : patch.done ? 'Erledigt' : 'Wieder offen'), slid && act === 'done' ? () => setDone(entry.id, !patch.done) : null);
   return true;
 }
 function onListKey(e) {
@@ -639,6 +644,11 @@ function onListKey(e) {
 }
 for (const id of ['list', 'cal-list']) { $(id).addEventListener('click', onListClick); $(id).addEventListener('keydown', onListKey); }
 
+async function setDone(id, done) {
+  const { data, error } = await sb.from('np_entries').update({ done }).eq('id', id).select().single();
+  if (error) return toast(errText(error));
+  upsertLocal(data); render(); toast('Rückgängig gemacht');
+}
 async function toggleDone(entry) {
   const done = !entry.done;
   entry.done = done; render();
@@ -1031,7 +1041,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-23.3'; // must match the newest version in changelog.json
+const BUILD = '2026-12-23.4'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
