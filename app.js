@@ -285,11 +285,12 @@ function itemHtml(e, today, dayKey) {
   const cat = catOf(e.category), isEv = e.category === 'event', isW = e.category === 'watch';
   const ev = isEv ? evMeta(e, dayKey || (e.due_date && nextOcc(e, today))) : null;
   const late = e.due_date && !e.done && e.due_date < today && e.category === 'todo';
+  const mine = !e.done && e.assigned_to === state.user.id; // für mich: leicht eingefärbt
   const edited = e.updated_at && new Date(e.updated_at) - new Date(e.created_at) > 60000;
   return `<li class="swipe" data-id="${esc(e.id)}">
   ${isEv ? '' : `<div class="acts acts-l"><button type="button" class="act act-done" data-act="done" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg><span>${isW ? (e.done ? 'Ungesehen' : 'Gesehen') : e.done ? 'Offen' : 'Erledigt'}</span></button></div>`}
   <div class="acts acts-r"><button type="button" class="act act-pin" data-act="pin" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.1-.6L12 2 9.1 8.7 2 9.3l5.4 4.7-1.6 7z"/></svg><span>${e.pinned ? 'Normal' : 'Hervorheben'}</span></button><button type="button" class="act act-move" data-act="move" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 4h7l2 2h7v4H4V4Zm0 8h16v8H4v-8Zm9 1v2H8v2h5v2l3-3-3-3Z"/></svg><span>Verschieben</span></button><button type="button" class="act act-del" data-act="del" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Z"/></svg><span>Löschen</span></button></div>
-  <div class="item${e.done ? ' done' : ''}${e.pinned ? ' pinned' : ''}${isEv ? ' event' : ''}" style="--c:${cat.color}">
+  <div class="item${e.done ? ' done' : ''}${e.pinned ? ' pinned' : ''}${mine ? ' mine' : ''}${isEv ? ' event' : ''}" style="--c:${cat.color}">
     ${isEv ? `<span class="ev-ico" aria-hidden="true">${esc(ev.t.icon)}</span>` : `<button class="check" type="button" aria-label="${e.done ? 'Als offen markieren' : 'Abhaken'}" aria-pressed="${e.done}"><span>${e.done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''}</span></button>`}
     <div class="body" role="button" tabindex="0" aria-label="Bearbeiten: ${esc(e.title)}">
       <div class="t">${esc(e.title)}</div>
@@ -445,7 +446,7 @@ function onListClick(e) {
 }
 
 /* ---------- Swipe actions ---------- */
-// Swipe right: Erledigt/Offen. Swipe left: Hervorheben, Verschieben, Löschen; all the way left = quick delete.
+// Swipe right: Erledigt/Offen, all the way right = done in one go. Swipe left: Hervorheben, Verschieben, Löschen; all the way left = quick delete.
 // Touch events (not pointer events) so iOS Safari and Android scroll and swipe smoothly side by side.
 const EASE = 'cubic-bezier(.22,1,.36,1)';
 const swipe = { li: null, it: null, x0: 0, y0: 0, x: 0, mode: null, base: 0, wl: 0, wr: 0, w: 0, full: false, justSwiped: false, open: null, timer: 0, raf: 0, samples: [] };
@@ -497,12 +498,15 @@ function move(cx, cy, ev) {
   ev?.cancelable && ev.preventDefault();
   const d = cx - swipe.x0;
   let x = swipe.base + d;
-  if (x > swipe.wl) x = swipe.wl + (x - swipe.wl) * 0.3;          // soft stop on the right
-  if (x < -swipe.w) x = -swipe.w;
+  // Ereignisse haben rechts keine Aktion, und wer nur die linken Knöpfe schließt, soll nichts abhaken: dort sanft bremsen
+  const canDone = swipe.wl > 0 && swipe.base >= 0;
+  if (!canDone && x > swipe.wl) x = swipe.wl + (x - swipe.wl) * 0.3;
+  x = Math.max(-swipe.w, Math.min(swipe.w, x));
   swipe.x = x;
   swipe.samples.push([performance.now(), cx]); if (swipe.samples.length > 6) swipe.samples.shift();
-  const full = x < -Math.min(Math.max(swipe.wr + 40, swipe.w * 0.5), swipe.w * 0.8);
-  if (full !== swipe.full) { swipe.full = full; swipe.li.classList.toggle('full', full); if (full) navigator.vibrate?.(12); }
+  const far = b => Math.min(Math.max(b + 40, swipe.w * 0.5), swipe.w * 0.8);
+  const full = x < -far(swipe.wr) ? 'del' : canDone && x > far(swipe.wl) ? 'done' : false;
+  if (full !== swipe.full) { swipe.full = full; swipe.li.classList.toggle('full', !!full); if (full) navigator.vibrate?.(12); }
   if (!swipe.raf) swipe.raf = requestAnimationFrame(() => { swipe.raf = 0; if (swipe.li) paint(swipe.li, swipe.x, 0); });
 }
 function end(ev) {
@@ -518,11 +522,12 @@ function end(ev) {
     const s = swipe.samples, a = s[0], z = s[s.length - 1];
     const v = z && a && z[0] > a[0] ? (z[1] - a[1]) / (z[0] - a[0]) : 0;
     const x = swipe.x, { wl, wr, w } = swipe;
-    if (swipe.full || (v < -1.0 && x < -wr * 0.8)) {
-      li.classList.add('full'); paint(li, -w, 220);
+    const go = swipe.full || (v < -1.0 && x < -wr * 0.8 ? 'del' : v > 1.0 && wl && swipe.base >= 0 && x > wl * 0.8 ? 'done' : false);
+    if (go) {
+      li.classList.add('full'); paint(li, go === 'del' ? -w : w, 220);
       const en = entryOf(li);
       setTimeout(async () => {
-        const gone = en && await runAction('del', en, li);
+        const gone = en && await runAction(go, en, li);
         if (!gone) { li.classList.remove('full', 'open'); settle(li, 0); }
       }, 200);
     } else if (x > 0 && wl && (x > wl * 0.4 || v > 0.5)) { li.classList.add('open'); swipe.open = li; settle(li, wl); }
@@ -620,10 +625,14 @@ async function runAction(act, entry, li) {
     if (ok) patch = { category: cat, ...(entry.category === 'event' ? { event_type: null, event_time: null, repeat_yearly: false } : {}) };
   }
   if (!patch) return;
+  // Ganz durchgewischt: Zeile schließt sich wie beim Löschen. Vor dem Speichern, sonst zeichnet die Live-Meldung die Liste mitten in der Bewegung neu
+  const slid = li?.classList.contains('full');
+  if (slid) await collapse(li);
   const { data, error } = await sb.from('np_entries').update(patch).eq('id', entry.id).select().single();
-  if (error) return toast(errText(error));
+  if (error) { if (slid) render(); return toast(errText(error)); }
   upsertLocal(data); render();
   toast(act === 'move' ? `Verschoben nach ${catOf(patch.category).label}` : act === 'pin' ? (patch.pinned ? 'Hervorgehoben' : 'Nicht mehr hervorgehoben') : (entry.category === 'watch' ? (patch.done ? 'Gesehen' : 'Wieder auf der Watchlist') : patch.done ? 'Erledigt' : 'Wieder offen'));
+  return true;
 }
 function onListKey(e) {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('body')) { e.preventDefault(); e.target.click(); }
@@ -1022,7 +1031,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-23.2'; // must match the newest version in changelog.json
+const BUILD = '2026-12-23.3'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {

@@ -323,6 +323,9 @@ input[type=color]{width:52px;height:46px;padding:4px;flex:none;margin:0 0 10px;c
 .item.pinned{background:linear-gradient(0deg,color-mix(in srgb,#f2b51f 10%,var(--card)),color-mix(in srgb,#f2b51f 10%,var(--card)));border-color:color-mix(in srgb,#f2b51f 55%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,#f2b51f 35%,transparent)}
 .pin-badge{flex:none;color:#d99a16;margin-top:10px;display:grid}
 .pin-badge svg{width:18px;height:18px}
+/* Für mich: Karte leicht in der Farbe des Bereichs. Gold (hervorgehoben) geht vor */
+.item.mine:not(.pinned){background:color-mix(in srgb,var(--c) 11%,var(--card));border-color:color-mix(in srgb,var(--c) 45%,var(--line));border-left-color:var(--c)}
+.item.mine .meta{color:color-mix(in srgb,var(--muted) 82%,var(--ink))}
 /* Action sheet */
 dialog.sheet{width:min(440px,calc(100% - 16px))}
 @media (max-width:640px){
@@ -337,7 +340,7 @@ dialog.sheet{width:min(440px,calc(100% - 16px))}
 .btn.wide{width:100%}
 @media (prefers-reduced-motion:reduce){.swipe .item{transition:none!important}}
 
-/* full swipe to delete + smoother swipe */
+/* full swipe (left = delete, right = done) + smoother swipe */
 .swipe{--p:0;--dx:0px}
 .acts-l,.acts-r{left:0;right:0}
 .acts-r{background:#c62828;justify-content:flex-end}
@@ -346,13 +349,14 @@ dialog.sheet{width:min(440px,calc(100% - 16px))}
 @media (max-width:480px){.act{width:80px;font-size:10.5px;padding:0 3px}.act-done{width:88px}}
 .swipe.full .act-pin,.swipe.full .act-move{width:0;padding:0;opacity:0}
 .swipe.full .act-del{width:100%;align-items:flex-start;padding-left:max(22px,calc(100% - var(--dx) + 22px))}
+.swipe.full .act-done{width:100%;align-items:flex-end;padding-right:max(22px,calc(100% - var(--dx) + 22px))}
 .swipe.dragging,.swipe.dragging *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .swipe .item{transform:translate3d(0,0,0);backface-visibility:hidden}
 .swipe.dragging .item{box-shadow:0 6px 18px #0000001f}
 .acts{opacity:calc(.35 + var(--p) * .65)}
 .act svg{transform:scale(calc(.6 + var(--p) * .4));transition:transform .18s cubic-bezier(.22,1,.36,1)}
 .act span{opacity:var(--p)}
-.swipe.full .act-del svg{transform:scale(1.2)}
+.swipe.full .act-del svg,.swipe.full .act-done svg{transform:scale(1.2)}
 @media (prefers-reduced-motion:reduce){.act,.act svg{transition:none}}
 
 /* ---------- Events (birthdays, appointments …) ---------- */
