@@ -19,10 +19,17 @@ const ITEMS = [
   { id: 'winter', slot: 'room', price: 130, icon: '❄️', name: 'Winterzimmer' },
   { id: 'garten', slot: 'room', price: 160, icon: '🌷', name: 'Garten' },
   { id: 'strand', slot: 'room', price: 190, icon: '🏖️', name: 'Strand' },
+  // Deko für eure Fotos, passt in jedes Zimmer (gezeichnet in album.js). Das Bücherregal hat jeder, weggeräumt steht worn.regal auf 'aus'
+  { id: 'kette', slot: 'deko', price: 120, icon: '💡', name: 'Lichterkette', note: 'Fotos zwischen Lämpchen' },
+  { id: 'baum', slot: 'deko', price: 180, icon: '🌸', name: 'Erinnerungsbaum', note: 'Wächst mit jedem Foto' },
+  { id: 'sterne', slot: 'deko', price: 220, icon: '⭐', name: 'Sternenhimmel', note: '24 Fotos werden ein Herz' },
 ];
 // Belohnungen, müssen zu den np_pet_*-Funktionen in der Datenbank passen
-const PAY = { meal: 1, pat: 1, game: 1 };
-const SLOTS = [['snack', 'Snacks'], ['hat', 'Kopf'], ['eyes', 'Brillen'], ['neck', 'Hals'], ['room', 'Zimmer']];
+const PAY = { meal: 1, pat: 1, game: 1, photo: 1 };
+const SLOTS = [['snack', 'Snacks'], ['hat', 'Kopf'], ['eyes', 'Brillen'], ['neck', 'Hals'], ['room', 'Zimmer'], ['deko', 'Deko']];
+// Was ohne Kauf da ist
+const FREI = { room: { id: 'nacht', slot: 'room', price: 0, icon: '🌙', name: 'Nachtzimmer', free: true }, deko: { id: 'regal', slot: 'deko', price: 0, icon: '📚', name: 'Bücherregal', note: 'Kostenlos dabei', free: true } };
+const slotOf = id => [...ITEMS, ...Object.values(FREI)].find(i => i.id === id)?.slot;
 const STAGES = [
   { id: 'egg', label: 'Ei', from: 0 },
   { id: 'baby', label: 'Baby', from: 2 },
@@ -267,6 +274,10 @@ function hush() { pet.until = 0; pet.nextAt = Date.now() + PAUSE; $('pet-say').c
 const talking = () => Date.now() < pet.until;
 // Von allein reden. Passt der Spruch zu einem Bedürfnis, zeigt es das auch (Bauch knurrt, Fliege, Wollknäuel)
 function chat(st, need) {
+  // Ab und zu denkt es an eure Fotos, aber nur wenn ihm gerade nichts fehlt
+  const gut = !need && st.fed && !st.dirty && !st.bored && ['happy', 'ok'].includes(st.mood);
+  const album = gut && Math.random() < 0.2 && window.NPalbum?.spruch();
+  if (album) { pet.act = ''; return say(album, 0, false); }
   const { text, art } = nextLine(st, need);
   say(text, 0, false);
   if (st.mood === 'sleep') pet.nextAt = pet.until + PAUSE_SLEEP;
@@ -302,9 +313,14 @@ const TEST_RPC = {
     return [snack ? {} : { owned: [...(p.owned || []), p_item], worn: { ...p.worn, [it.slot]: p_item } }, { milch: 3, fisch: 5, torte: 9 }[p_item] || 0, -it.price, snack ? 'hat einen Snack spendiert' : 'hat etwas im Shop gekauft'];
   },
   np_pet_wear(p, st, { p_item, p_on }) {
-    const worn = { ...p.worn }, { slot } = ITEMS.find(i => i.id === p_item);
-    if (p_on) worn[slot] = p_item; else delete worn[slot];
+    const worn = { ...p.worn }, slot = slotOf(p_item);
+    if (p_item === 'regal') { if (p_on) delete worn.regal; else worn.regal = 'aus'; }
+    else if (p_on) worn[slot] = p_item; else delete worn[slot];
     return [{ worn }, 0, 0, ''];
+  },
+  np_pet_photo(p, st) {
+    const mine = p.games?.[state.user.id] || {}, first = mine.foto?.day !== st.day;
+    return [{ games: { ...p.games, [state.user.id]: { ...mine, foto: { day: st.day } } } }, first ? 8 : 2, first ? PAY.photo : 0, `hat eine Erinnerung gebracht${first ? ' (+1 Münze)' : ''}`];
   },
   np_pet_play(p, st, { p_game, p_score }) {
     const mine = p.games?.[state.user.id] || {}, old = mine[p_game], bath = p_game === 'bad', at = new Date(now()).toISOString(), first = old?.day !== st.day;
@@ -390,6 +406,7 @@ function paint() {
   if (state.tab !== 'pet') return;
   const room = $('pet-room');
   room.className = 'pet-room room-' + (p.worn?.room || 'nacht') + (st.night ? ' is-night' : '') + (meal.on ? ' essen' : '');
+  window.NPalbum?.raum(p.worn?.room || 'nacht', st.hour >= 17 || st.hour < 8, p.worn?.deko || '', p.worn?.regal !== 'aus');
   $('pet-name').textContent = petName(p);
   $('pet-stage-lbl').textContent = st.stage.id === 'egg' ? `Ei · Tag ${p.care_days + 1}` : `${st.stage.label} · ${p.care_days} ${p.care_days === 1 ? 'Tag' : 'Tage'} umsorgt`;
   if ($('pet-coins').textContent !== String(p.coins)) { $('pet-coins').textContent = p.coins; replay($('pet-coins').parentNode, 'plus'); }
@@ -723,8 +740,8 @@ $('pet-room').addEventListener('pointerleave', () => { if (!meal.on && !actRaf) 
 // Nach dem Umziehen zeigt es sich
 $('d-pet-shop').addEventListener('close', () => {
   if (!pet.dressed) return;
-  pet.dressed = false; tryOn = {};
-  setTimeout(() => { if (!petOpen() || meal.on) return; bounce('spin', 1000); fx('✨', 6); say(aus(TXT.huelle)); }, 250);
+  const deko = pet.dressed === 'deko'; pet.dressed = false; tryOn = {};
+  setTimeout(() => { if (!petOpen() || meal.on) return; bounce(deko ? 'hops' : 'spin', deko ? 1500 : 1000); fx('✨', 6); say(aus(deko ? TXT.deko : TXT.huelle)); }, 250);
 });
 
 let patT = 0, patSay = 0;
@@ -745,6 +762,35 @@ async function pat() {
   try { const before = view().coins, r = await rpc('np_pet_pat'); setRow(r); if (r.coins > before) toast('+1 Münze fürs Streicheln'); } catch (e) { console.warn(e); }
 }
 
+/* Foto fürs Album: fliegt zum Kätzchen, das freut sich. Fertig, wenn es zu Ende geschaut hat */
+async function nimmFoto(url, text, aufhaengen) {
+  if (meal.on) closeMeal();
+  pet.wakeUntil = Date.now() + 120000; pet.fresh = false;
+  paint(); stopAct(); hush(); actAt = Date.now() + 9000;
+  const room = $('pet-room'), ruhig = calm();
+  room.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  if (!ruhig) {
+    const el = document.createElement('img'), rb = room.getBoundingClientRect(), m = mouthPos();
+    el.src = url; el.alt = ''; el.className = 'pet-foto'; room.appendChild(el);
+    const x = m.x - rb.left, y = m.y - rb.top;
+    look(0, 2.5);
+    await el.animate([
+      { transform: `translate(${x}px,${rb.height + 60}px) translate(-50%,-50%) rotate(-14deg)`, opacity: 1 },
+      { transform: `translate(${x}px,${y + 50}px) translate(-50%,-50%) rotate(5deg)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(${x}px,${y + 50}px) translate(-50%,-50%) rotate(-3deg)`, opacity: 1, offset: 0.85 },
+      { transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(.1)`, opacity: 0 },
+    ], { duration: 1900, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
+    el.remove(); look(0, 0);
+  }
+  if (view().care_days >= 2) {
+    try { const vor = view().coins, r = await rpc('np_pet_photo'); setRow(r); if (r.coins > vor) toast('+1 Münze für die Erinnerung'); } catch (e) { console.warn('photo', e); }
+  }
+  aufhaengen?.();
+  say(text); fx('💜', 6);
+  if (!ruhig) { grimace('bliss', 1800); bounce('hops', 1500); }
+  await new Promise(r => setTimeout(r, 2300));
+}
+
 /* Shop */
 // Anprobe: { Platz: Sache }, nur in der Vorschau, kostet nichts und wird nicht gespeichert
 let tryOn = {};
@@ -753,19 +799,21 @@ function renderShop() {
   $('shop-coins').textContent = p.coins;
   $('shop-tabs').innerHTML = SLOTS.map(([id, l]) => `<button type="button" class="chip${pet.shopSlot === id ? ' on' : ''}" data-slot="${id}">${l}</button>`).join('');
   const egg = p.care_days < 2;
-  $('shop-list').innerHTML = (pet.shopSlot === 'room' ? [{ id: 'nacht', slot: 'room', price: 0, icon: '🌙', name: 'Nachtzimmer', free: true }] : []).concat(ITEMS.filter(i => i.slot === pet.shopSlot)).map(i => {
-    const owned = i.free || p.owned?.includes(i.id), worn = (p.worn?.[i.slot] || (i.slot === 'room' ? 'nacht' : '')) === i.id;
+  $('shop-list').innerHTML = [FREI[pet.shopSlot]].filter(Boolean).concat(ITEMS.filter(i => i.slot === pet.shopSlot)).map(i => {
+    const owned = i.free || p.owned?.includes(i.id), worn = i.id === 'regal' ? p.worn?.regal !== 'aus' : (p.worn?.[i.slot] || (i.slot === 'room' ? 'nacht' : '')) === i.id;
+    const kleid = !['room', 'deko'].includes(i.slot);
     let btn;
     if (i.slot === 'snack') btn = `<button type="button" class="btn small-btn primary" data-buy="${i.id}" ${p.coins < i.price || egg ? 'disabled' : ''}>🪙 ${i.price}</button>`;
-    else if (owned) btn = `<button type="button" class="btn small-btn${worn ? '' : ' primary'}" data-wear="${i.id}" data-on="${worn ? 0 : 1}">${worn ? (i.slot === 'room' ? 'Aktiv' : 'Ausziehen') : (i.slot === 'room' ? 'Einrichten' : 'Anziehen')}</button>`;
+    else if (owned) btn = `<button type="button" class="btn small-btn${worn ? '' : ' primary'}" data-wear="${i.id}" data-on="${worn ? 0 : 1}">${worn ? (i.slot === 'room' ? 'Aktiv' : kleid ? 'Ausziehen' : 'Wegräumen') : (i.slot === 'room' ? 'Einrichten' : kleid ? 'Anziehen' : 'Aufstellen')}</button>`;
     else btn = `<button type="button" class="btn small-btn primary" data-buy="${i.id}" ${p.coins < i.price ? 'disabled' : ''}>🪙 ${i.price}</button>`;
-    return `<li class="shop-item${worn ? ' worn' : ''}"><span class="shop-ico">${i.icon}</span><span class="shop-name">${esc(i.name)}${i.note ? `<small>${i.note}</small>` : ''}${owned && i.slot !== 'snack' ? '<small>gehört euch</small>' : i.slot !== 'snack' ? `<button type="button" class="shop-try" data-try="${i.id}" aria-pressed="${tryOn[i.slot] === i.id}">${tryOn[i.slot] === i.id ? (i.slot === 'room' ? '✓ Wird gezeigt' : '✓ Anprobiert') : (i.slot === 'room' ? '👀 Ansehen' : '👀 Anprobieren')}</button>` : ''}</span>${btn}</li>`;
+    return `<li class="shop-item${worn ? ' worn' : ''}"><span class="shop-ico">${i.icon}</span><span class="shop-name">${esc(i.name)}${i.note ? `<small>${i.note}</small>` : ''}${owned && i.slot !== 'snack' ? '<small>gehört euch</small>' : i.slot !== 'snack' ? `<button type="button" class="shop-try" data-try="${i.id}" aria-pressed="${tryOn[i.slot] === i.id}">${tryOn[i.slot] === i.id ? (kleid ? '✓ Anprobiert' : '✓ Wird gezeigt') : (kleid ? '👀 Anprobieren' : '👀 Ansehen')}</button>` : ''}</span>${btn}</li>`;
   }).join('');
   $('shop-note').textContent = egg && pet.shopSlot === 'snack' ? 'Snacks gibt es, sobald das Kätzchen geschlüpft ist. Sachen zum Anziehen könnt ihr schon kaufen.' : 'Münzen gibt es fürs Füttern, Streicheln, Spielen, abgehakte To-dos, neue Einträge und wenn ihr beide am selben Tag reinschaut.';
   const trying = Object.keys(tryOn).length > 0, look = { ...p.worn, ...tryOn };
-  $('shop-preview').className = 'shop-preview room-' + (look.room || 'nacht');
+  const deko = pet.shopSlot === 'deko' || tryOn.deko ? window.NPalbum?.vorschau(look.deko, look.regal !== 'aus') : '';
+  $('shop-preview').className = 'shop-preview room-' + (look.room || 'nacht') + (deko ? ' mit-deko' : '');
   // Als Ei kann man nichts anziehen: dann zeigt die Anprobe es schon geschlüpft
-  $('shop-preview').innerHTML = catSvg({ ...p, care_days: trying ? Math.max(2, p.care_days) : p.care_days, worn: look }, 'happy', { size: 120 });
+  $('shop-preview').innerHTML = (deko || '') + catSvg({ ...p, care_days: trying ? Math.max(2, p.care_days) : p.care_days, worn: look }, 'happy', { size: 120 });
   $('shop-try-off').hidden = !trying;
 }
 async function shopClick(e) {
@@ -786,12 +834,12 @@ async function shopClick(e) {
       setRow(await rpc('np_pet_buy', { p_item: it.id }));
       delete tryOn[it.slot];
       if (it.slot === 'snack') { $('d-pet-shop').close(); openMeal(it); }
-      else { pet.dressed = true; toast(`${it.name} gekauft`); }
+      else { pet.dressed = it.slot; toast(`${it.name} gekauft`); }
     } else if (w) {
-      delete tryOn[ITEMS.find(i => i.id === w.dataset.wear)?.slot || 'room'];
+      if (w.dataset.wear !== 'regal') delete tryOn[slotOf(w.dataset.wear)];
       if (w.dataset.wear === 'nacht') { const cur = view().worn?.room; if (cur) setRow(await rpc('np_pet_wear', { p_item: cur, p_on: false })); }
       else setRow(await rpc('np_pet_wear', { p_item: w.dataset.wear, p_on: w.dataset.on === '1' }));
-      pet.dressed = w.dataset.on === '1';
+      pet.dressed = w.dataset.on === '1' && slotOf(w.dataset.wear);
     }
   } catch (err) { toast(petErr(err)); }
   if ($('d-pet-shop').open) renderShop();
@@ -927,7 +975,7 @@ function adminLog() {
 function adminRead() {
   const v = id => $(id).value;
   const owned = [...document.querySelectorAll('.adp-items li')].filter(li => li.querySelector('.adp-own').checked).map(li => li.dataset.id);
-  const worn = {};
+  const worn = ad.row.worn?.regal ? { regal: ad.row.worn.regal } : {}; // weggeräumtes Regal behalten
   document.querySelectorAll('.adp-items li').forEach(li => { if (li.querySelector('.adp-wear.on') && owned.includes(li.dataset.id)) worn[li.dataset.slot] = li.dataset.id; });
   return {
     name: v('adp-name').trim(), species: v('adp-species'),
@@ -983,6 +1031,7 @@ window.NPpet = {
   // für play.js
   TEST, now, status, rpc, setRow, needs, testState, dirtSpots, dirtBlob, dirtCount,
   wake() { pet.wakeUntil = Date.now() + 120000; paint(); },
+  nimmFoto,
   // nach Schaumbad oder Spiel
   cheer(bath) { paint(); bounce(bath ? 'shake' : 'hops', bath ? 700 : 1500); fx(bath ? '✨' : '💜', 6); say(aus(bath ? TXT.bad : TXT.spiel)); },
 };

@@ -1022,7 +1022,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-22.5'; // must match the newest version in changelog.json
+const BUILD = '2026-12-23.1'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
@@ -1294,7 +1294,7 @@ $('d-edit').addEventListener('cancel', async e => {
   if (await confirmBox('Änderungen verwerfen?', 'Verwerfen')) $('d-edit').close();
 });
 
-window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen, store, renderBnav, BUILD };
+window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen, store, renderBnav, shrinkImage, BUILD };
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
