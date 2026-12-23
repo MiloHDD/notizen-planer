@@ -1,5 +1,15 @@
 [
   {
+    "version": "2026-12-23.2",
+    "date": "2026-12-23",
+    "title": "Münzen selbst einstellen",
+    "items": [
+      "Im Admin-Bereich gibt es jetzt den Bereich „Münzen“: eine Liste, wofür es wie viele Münzen gibt. Jeder Wert lässt sich ändern",
+      "Neue Werte gelten sofort für euch beide. Eure Münzen bleiben, wie sie sind",
+      "Unter „Wie funktioniert das?“ beim Kätzchen stehen immer die Werte, die gerade gelten"
+    ]
+  },
+  {
     "version": "2026-12-23.1",
     "date": "2026-12-23",
     "title": "Euer Erinnerungsalbum",
