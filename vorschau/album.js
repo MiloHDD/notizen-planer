@@ -180,32 +180,40 @@ function zeigeAlle() {
     ${ansicht === 'fotos' ? `<div class="alb-grid">${fotos()}</div>` : `<div class="rg-kopf" aria-hidden="true">${P.row ? P.catSvg(P.row, 'happy', { size: 92 }) : ''}<span>Welches lesen wir?</span></div><div class="rg rg-gross">${regal(alle)}</div>`}`}
     <div class="row"><span class="grow"></span><button class="btn primary" data-alb="neu" type="button">📸 Fotos schicken</button></div>`);
 }
-// Seite 0 ist das Titelbild mit dem Brief, danach hat jedes weitere Foto seine eigene Seite
+// Seite 0 ist das Titelbild, Seite 1 der Brief, danach hat jedes weitere Foto seine eigene Seite. Alle Seiten sind gleich groß (style.css: .alb-seite)
+const seiten = m => m.photos.length + 1;
 // wie: 'auf' schlägt das Buch auf, 'vor' und 'zurueck' blättern
 function zeigeSeite(m, frisch, wie = 'auf', s = 0) {
   entwurf = null;
-  const i = alle.indexOf(m), a = anlass(m), p = P.row, n = m.photos.length, f = m.photos[s];
+  const i = alle.indexOf(m), a = anlass(m), p = P.row, n = seiten(m), k = Math.max(0, s - 1), f = m.photos[k];
   // Am Ende eines Buches geht es im nächsten weiter
   const pfeil = (dir, w, zeichen) => {
     const drin = s + dir >= 0 && s + dir < n, b = drin ? i : i + dir, da = !!alle[b];
-    return `<button class="alb-pfeil" data-alb="geh" data-to="${b}" data-s="${drin ? s + dir : dir < 0 && da ? alle[b].photos.length - 1 : 0}" data-wie="${w}" type="button" aria-label="${drin ? (dir < 0 ? 'Seite zurück' : 'Seite vor') : (dir < 0 ? 'Neuere Erinnerung' : 'Ältere Erinnerung')}" ${da ? '' : 'disabled'}>${zeichen}</button>`;
+    return `<button class="alb-pfeil" data-alb="geh" data-to="${b}" data-s="${drin ? s + dir : dir < 0 && da ? seiten(alle[b]) - 1 : 0}" data-wie="${w}" type="button" aria-label="${drin ? (dir < 0 ? 'Seite zurück' : 'Seite vor') : (dir < 0 ? 'Neuere Erinnerung' : 'Ältere Erinnerung')}" ${da ? '' : 'disabled'}>${zeichen}</button>`;
   };
-  const foto = `<div class="alb-foto${s % 2 ? ' andersrum' : ''}"><i class="alb-tape" aria-hidden="true"></i><img src="${esc(url(f))}" alt="${esc(f.text || titel(m))}">${f.text ? `<p class="alb-worte">${esc(f.text)}</p>` : ''}
-        ${(s ? [a.deko[s % 3]] : a.deko).map((d, k) => `<span class="alb-deko d${s ? s % 3 : k}" aria-hidden="true">${d}</span>`).join('')}</div>`;
+  const foto = () => `<div class="alb-foto${k % 2 ? ' andersrum' : ''}"><i class="alb-tape" aria-hidden="true"></i><img src="${esc(url(f))}" alt="${esc(f.text || titel(m))}">${f.text ? `<p class="alb-worte">${esc(f.text)}</p>` : ''}
+        ${(k ? [a.deko[k % 3]] : a.deko).map((d, j) => `<span class="alb-deko d${k ? k % 3 : j}" aria-hidden="true">${d}</span>`).join('')}</div>`;
   const brief = t => `<div class="alb-brief"><p>${esc(t)}</p><div class="alb-sig"><span>${esc(katze())} 🐾</span>${p ? P.catSvg(p, 'happy', { size: 84 }) : ''}</div></div>`;
-  const inhalt = s ? `<p class="alb-wann oben">${a.icon} ${esc(titel(m))}</p>${foto}${f.text ? '' : brief(f.say.replace('{s}', s + 1))}`
-    : `${foto}
+  const kopf = `<p class="alb-wann oben">${a.icon} ${esc(titel(m))}</p>`;
+  const inhalt = s > 1 ? kopf + foto() + (f.text ? '' : brief(f.say.replace('{s}', s + 1)))
+    : s ? `${kopf}${m.note && m.note.length > 90 ? `<blockquote>${esc(m.note)}</blockquote>` : ''}${brief(m.text)}`
+    : `${foto()}
       <h2>${esc(titel(m))}</h2>
       <p class="alb-wann">${a.icon} ${esc(datum(m.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${m.place && m.title ? ` · ${esc(m.place)}` : ''}</p>
-      ${n > 1 ? `<div class="alb-mehr">${m.photos.slice(1).map((x, k) => `<button type="button" data-alb="geh" data-to="${i}" data-s="${k + 1}" data-wie="vor" aria-label="Foto ${k + 2} von ${n} ansehen"><img src="${esc(url(x))}" alt=""></button>`).join('')}</div>` : ''}
-      ${m.note && m.note.length > 90 ? `<blockquote>${esc(m.note)}</blockquote>` : ''}
-      ${brief(m.text)}`;
+      ${m.photos.length > 1 ? `<div class="alb-mehr">${m.photos.slice(1).map((x, j) => `<button type="button" data-alb="geh" data-to="${i}" data-s="${j + 2}" data-wie="vor" aria-label="Foto ${j + 2} von ${m.photos.length} ansehen"><img src="${esc(url(x))}" alt=""></button>`).join('')}</div>` : ''}
+      <button class="alb-post" data-alb="geh" data-to="${i}" data-s="1" data-wie="vor" type="button">💌 ${esc(katze())} hat euch geschrieben</button>`;
   zeige(`<div class="alb-nav"><button class="link" data-alb="alle" type="button">‹ Regal</button><span class="grow"></span>
-      ${pfeil(-1, 'zurueck', '‹')}<small>${n > 1 ? `Seite ${s + 1} von ${n}` : `Buch ${i + 1} von ${alle.length}`}</small>${pfeil(1, 'vor', '›')}</div>
+      ${pfeil(-1, 'zurueck', '‹')}<small>Seite ${s + 1} von ${n}</small>${pfeil(1, 'vor', '›')}</div>
     <div class="buch ${wie}" style="--c:${farbe(m)}"><div class="buch-deckel" aria-hidden="true">${wie === 'auf' ? `<i>${a.icon}</i><b>${esc(titel(m))}</b><small>${esc(jahr(m))}</small>` : ''}</div>
-    <article class="alb-seite${frisch ? ' frisch' : ''}">${inhalt}</article></div>
-    <div class="alb-tun">${s && f.text ? '' : `<button class="btn" data-alb="anders" data-id="${esc(m.id)}" data-s="${s}" type="button">✨ Anders erzählen</button>`}<button class="btn" data-alb="aendern" data-id="${esc(m.id)}" type="button">✏️ Ändern</button><button class="btn danger" data-alb="weg" data-id="${esc(m.id)}" type="button">Löschen</button></div>
-    <p class="muted small">${n > 1 ? 'Fotos' : 'Foto'} von ${esc(m.byName)}</p>`);
+    <article class="alb-seite${frisch ? ' frisch' : ''}"><div class="alb-blatt${s === 1 ? ' nurbrief' : ''}">${inhalt}</div></article></div>
+    <div class="alb-fuss"><small>${m.photos.length > 1 ? 'Fotos' : 'Foto'} von ${esc(m.byName)}</small>${s === 1 || (s && !f.text) ? `<button class="link" data-alb="anders" data-id="${esc(m.id)}" data-s="${k}" type="button">✨ Anders erzählen</button>` : ''}</div>
+    <div class="alb-tun"><button class="btn" data-alb="aendern" data-id="${esc(m.id)}" type="button">✏️ Ändern</button><button class="btn danger" data-alb="weg" data-id="${esc(m.id)}" type="button">Löschen</button></div>`);
+  passeEin(); body.querySelector('.alb-foto img')?.addEventListener('load', passeEin, { once: true });
+}
+// Die Seite wächst nie mit. Ist zu viel darauf, werden Schrift und Foto etwas kleiner
+function passeEin() {
+  const b = body.querySelector('.alb-blatt'); if (!b) return;
+  for (let z = 1; z >= 0.4; z -= 0.04) { b.style.setProperty('--z', z.toFixed(2)); if (b.scrollHeight <= b.clientHeight + 1) return; }
 }
 function zeigeFormular() {
   const m = entwurf, n = m.photos.length, name = esc(P.row?.name || 'euer Kätzchen');
@@ -315,7 +323,7 @@ async function klick(e) {
     case 'anders': {
       const s = +b.dataset.s, neu = s ? { ...m, photos: m.photos.map((f, k) => k === s ? { ...f, say: texte.foto() } : f) } : { ...m, text: erzaehle(m) };
       try { await speicher.put(neu); } catch { return toast('Das ging gerade nicht.'); }
-      Object.assign(m, neu); const p = body.querySelector('.alb-brief p'); if (p) { p.textContent = s ? neu.photos[s].say.replace('{s}', s + 1) : neu.text; p.classList.remove('neu'); void p.offsetWidth; p.classList.add('neu'); }
+      Object.assign(m, neu); const p = body.querySelector('.alb-brief p'); if (p) { p.textContent = s ? neu.photos[s].say.replace('{s}', s + 2) : neu.text; passeEin(); p.classList.remove('neu'); void p.offsetWidth; p.classList.add('neu'); }
       return;
     }
     case 'weg':

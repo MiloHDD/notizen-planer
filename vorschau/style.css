@@ -988,31 +988,41 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
 .alb-nav small{color:var(--muted);font-size:13px;white-space:nowrap}
 .alb-pfeil{font:inherit;font-size:22px;line-height:1;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink);cursor:pointer;padding:0 0 3px}
 .alb-pfeil:disabled{opacity:.35;cursor:default}
-.alb-seite{background:#fff9ec repeating-linear-gradient(#0000 0 31px,#e9d9b855 31px 32px);color:#3a2a2d;border-radius:14px;padding:26px 18px 16px;box-shadow:inset 0 0 0 1px #ecdcbc,inset 14px 0 18px -16px #8a6a3a55;text-align:center}
-.alb-foto{position:relative;width:min(290px,88%);margin:0 auto 18px;padding:10px 10px 30px;background:#fff;border-radius:4px;box-shadow:0 8px 22px #0003;transform:rotate(-1.6deg)}
-.alb-foto img{display:block;width:100%;max-height:360px;object-fit:cover;border-radius:2px;background:#eee}
-/* Kleiner Text unter dem Foto, weitere Fotos auf der ersten Seite */
-.alb-worte{margin:12px 2px -14px;font:600 25px/1.15 Caveat,"Bradley Hand","Segoe Print",cursive;overflow-wrap:anywhere}
+/* Jede Buchseite hat dieselbe Größe (5:7). Innen rechnet alles in cqw/cqh, also Anteilen der Seite, damit sie auf jedem Gerät gleich aussieht. --z verkleinert volle Seiten (album.js: passeEin) */
+.alb-seite{container-type:size;aspect-ratio:5/7;overflow:hidden;background:#fff9ec;color:#3a2a2d;border-radius:14px;box-shadow:inset 0 0 0 1px #ecdcbc,inset 14px 0 18px -16px #8a6a3a55;text-align:center}
+.alb-blatt{--z:1;box-sizing:border-box;height:100%;padding:8cqw 6cqw 4cqw;display:flex;flex-direction:column;align-items:center;justify-content:safe center;background:repeating-linear-gradient(#0000 0 calc(10cqw - 1px),#e9d9b855 calc(10cqw - 1px) 10cqw)}
+.alb-blatt>*{flex:none;max-width:100%}
+.alb-foto{position:relative;margin:0 0 5cqw;padding:3cqw 3cqw 8cqw;background:#fff;border-radius:4px;box-shadow:0 8px 22px #0003;transform:rotate(-1.6deg)}
+.alb-foto img{display:block;max-width:74cqw;max-height:calc(50cqh*var(--z));border-radius:2px;background:#eee}
+.alb-foto:last-child img{max-height:calc(64cqh*var(--z))}
+/* Kleiner Text unter dem Foto (macht es nicht breiter), weitere Fotos auf der ersten Seite */
+.alb-worte{width:0;min-width:100%;margin:3cqw 0 -5cqw;font:600 calc(7.6cqw*var(--z))/1.15 Caveat,"Bradley Hand","Segoe Print",cursive;overflow-wrap:anywhere}
 .alb-foto.andersrum{transform:rotate(1.4deg)}
-.alb-wann.oben{margin:-10px 0 22px}
-.alb-mehr{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 0 14px}
-.alb-mehr button{padding:4px 4px 9px;border:0;border-radius:3px;background:#fff;box-shadow:0 2px 7px #0003;cursor:pointer;touch-action:manipulation}
+.alb-mehr{display:flex;justify-content:center;gap:1.6cqw;margin:0 0 3cqw}
+.alb-mehr button{flex:0 1 13cqw;min-width:0;padding:1cqw 1cqw 2.4cqw;border:0;border-radius:3px;background:#fff;box-shadow:0 2px 7px #0003;cursor:pointer;touch-action:manipulation}
 .alb-mehr button:nth-child(odd){transform:rotate(-3deg)}
 .alb-mehr button:nth-child(even){transform:rotate(2.5deg)}
-.alb-mehr img{display:block;width:50px;height:50px;object-fit:cover;border-radius:2px;background:#eee}
-.alb-tape{position:absolute;left:50%;top:-13px;width:96px;height:26px;margin-left:-48px;background:repeating-linear-gradient(45deg,#ffc2cfdd 0 8px,#ffd6dfdd 8px 16px);transform:rotate(2deg);z-index:1}
-.alb-deko{position:absolute;font-size:30px;line-height:1;filter:drop-shadow(0 2px 2px #0002)}
-.alb-deko.d0{left:-14px;bottom:26px;transform:rotate(-14deg)}
-.alb-deko.d1{right:-14px;top:22px;transform:rotate(12deg)}
-.alb-deko.d2{right:10px;bottom:-12px;transform:rotate(8deg);font-size:26px}
-.alb-seite h2{margin:0;padding:0;font:600 34px/1.1 Caveat,"Bradley Hand","Segoe Print",cursive;overflow-wrap:anywhere}
-.alb-wann{margin:4px 0 12px;font-size:14px;color:#7a6257;overflow-wrap:anywhere}
-.alb-seite blockquote{margin:0 0 12px;font-size:15px;font-style:italic;overflow-wrap:anywhere}
-.alb-brief{text-align:left}
-.alb-brief p{margin:0;font:500 23px/32px Caveat,"Bradley Hand","Segoe Print",cursive;overflow-wrap:anywhere}
-.alb-sig{display:flex;align-items:flex-end;justify-content:flex-end;gap:8px;font:600 25px/1.2 Caveat,"Bradley Hand","Segoe Print",cursive}
-.alb-sig span{padding-bottom:14px}
-.alb-tun{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.alb-mehr img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:2px;background:#eee}
+.alb-post{padding:1.5cqw 3cqw;border:0;background:none;color:#a83a62;text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px;font:600 max(15px,6.4cqw)/1.2 Caveat,"Bradley Hand","Segoe Print",cursive;cursor:pointer;touch-action:manipulation}
+.alb-tape{position:absolute;left:50%;top:-4cqw;width:30cqw;height:8cqw;margin-left:-15cqw;background:repeating-linear-gradient(45deg,#ffc2cfdd 0 8px,#ffd6dfdd 8px 16px);transform:rotate(2deg);z-index:1}
+.alb-deko{position:absolute;font-size:9.5cqw;line-height:1;filter:drop-shadow(0 2px 2px #0002)}
+.alb-deko.d0{left:-5.5cqw;top:36%;transform:rotate(-14deg)}
+.alb-deko.d1{right:-4.5cqw;top:6cqw;transform:rotate(12deg)}
+.alb-deko.d2{right:-3cqw;bottom:-4cqw;transform:rotate(8deg);font-size:8.5cqw}
+.alb-seite h2{margin:0;padding:0;font:600 calc(10.5cqw*var(--z))/1.1 Caveat,"Bradley Hand","Segoe Print",cursive;overflow-wrap:anywhere}
+.alb-wann{margin:1cqw 0 3.5cqw;font-size:4.6cqw;line-height:1.3;color:#7a6257;overflow-wrap:anywhere}
+.alb-wann.oben{margin:-3cqw 0 6cqw}
+.alb-seite blockquote{margin:0 0 3cqw;font-size:calc(5cqw*var(--z));line-height:1.35;font-style:italic;overflow-wrap:anywhere}
+.alb-brief{width:100%;text-align:left}
+.alb-brief p{margin:0;font:500 calc(7.6cqw*var(--z))/1.36 Caveat,"Bradley Hand","Segoe Print",cursive;overflow-wrap:anywhere}
+.alb-foto~.alb-brief p{text-align:center}
+.alb-sig{display:flex;align-items:flex-end;justify-content:flex-end;gap:2cqw;font:600 7.6cqw/1.2 Caveat,"Bradley Hand","Segoe Print",cursive}
+.alb-sig span{padding-bottom:3cqw;overflow-wrap:anywhere}
+.alb-sig svg{flex:none;width:24cqw;height:auto}
+.alb-foto~.alb-brief .alb-sig svg{width:17cqw}
+.alb-fuss{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin-top:6px;color:var(--muted)}
+.alb-fuss .link{padding:0;min-height:44px;white-space:nowrap}
+.alb-tun{display:flex;gap:8px;margin:0 0 6px}
 .alb-tun .btn{flex:1 1 auto;padding:0 12px}
 /* Formular: jedes Foto mit kleinem Text, das erste ist das Titelbild */
 .alb-liste{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:10px}
@@ -1026,7 +1036,6 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
 .alb-listentun>:not(.grow){white-space:nowrap}
 .alb-dazu{width:100%}
 .alb-dazu+p{margin:8px 0 14px}
-.alb-wann.oben~.alb-brief>p{text-align:center}
 .alb-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:14px}
 .alb-chips .chip{min-height:40px}
 .alb-zwei{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
@@ -1039,7 +1048,7 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
   .alb-seite.frisch .alb-foto{animation:albFoto .7s cubic-bezier(.3,1.4,.5,1) both}
   .alb-seite.frisch .alb-foto img{animation:albHell 1.8s ease-out both}
   .alb-seite.frisch .alb-deko{animation:petPop .4s ease-out .9s both}
-  .alb-seite.frisch h2,.alb-seite.frisch .alb-wann,.alb-seite.frisch blockquote,.alb-seite.frisch .alb-brief{animation:albText .7s ease-out .8s both}
+  .alb-seite.frisch h2,.alb-seite.frisch .alb-wann,.alb-seite.frisch blockquote,.alb-seite.frisch .alb-mehr,.alb-seite.frisch .alb-post{animation:albText .7s ease-out .8s both}
   .alb-brief p.neu{animation:albText .5s ease-out}
 }
 /* Hinter dem Kätzchen: Baum, Sternenherz oder Lichterkette, dazu das kleine Bücherregal */
@@ -1098,7 +1107,7 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
 .rg-kopf .pet-svg{flex:none;margin-bottom:-8px}
 .rg-kopf span{align-self:center;background:var(--soft);border-radius:14px;padding:6px 12px;font-weight:600;font-size:14px}
 /* Aufgeschlagenes Buch: Einband rundherum, der Deckel klappt nach links auf */
-.buch{touch-action:pan-y pinch-zoom;position:relative;padding:7px 7px 9px 15px;border-radius:8px 14px 14px 8px;background:linear-gradient(90deg,#0003,#0000 14px),var(--c);box-shadow:0 8px 22px #0003;perspective:1400px}
+.buch{width:min(100%,max(270px,calc((100dvh - 300px)*.72)));box-sizing:border-box;margin:0 auto;touch-action:pan-y pinch-zoom;position:relative;padding:7px 7px 9px 15px;border-radius:8px 14px 14px 8px;background:linear-gradient(90deg,#0003,#0000 14px),var(--c);box-shadow:0 8px 22px #0003;perspective:1400px}
 .buch-deckel{display:none}
 /* Sprechblase und der leere Rand um das Kätzchen fangen das Antippen der Fotos nicht ab */
 .pet-say-wrap{pointer-events:none}
@@ -1124,7 +1133,7 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
   .buch:not(.auf):not(.vor):not(.zurueck) .buch-deckel{display:none}
   .buch.auf .frisch .alb-foto{animation-delay:.9s}
   .buch.auf .frisch .alb-foto img{animation-delay:1s}
-  .buch.auf .frisch .alb-deko,.buch.auf .frisch h2,.buch.auf .frisch .alb-wann,.buch.auf .frisch blockquote,.buch.auf .frisch .alb-brief{animation-delay:1.7s}
+  .buch.auf .frisch .alb-deko,.buch.auf .frisch h2,.buch.auf .frisch .alb-wann,.buch.auf .frisch blockquote,.buch.auf .frisch .alb-mehr,.buch.auf .frisch .alb-post{animation-delay:1.7s}
 }
 @keyframes wandWeht{0%,100%{transform:rotate(var(--r,-3deg))}50%{transform:rotate(calc(var(--r,-3deg) * -.5))}}
 @keyframes albFoto{0%{transform:translateY(-40px) rotate(-12deg) scale(.8);opacity:0}100%{transform:rotate(-1.6deg);opacity:1}}
