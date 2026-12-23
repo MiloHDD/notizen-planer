@@ -1,7 +1,7 @@
 /* ---------- Erinnerungsalbum: Fotos für das Kätzchen, es bewahrt sie auf und schreibt etwas dazu ---------- */
 {
 const { state, $, esc, toast, confirmBox, shrinkImage } = window.NP;
-const { aus } = window.NPsprueche;
+const texte = window.NPalbumTexte;
 const P = window.NPpet;
 
 const ANLASS = {
@@ -16,46 +16,16 @@ const ANLASS = {
 };
 const anlass = m => ANLASS[m.occasion] || ANLASS.sonst;
 
-/* ---------- Was das Kätzchen dazu schreibt ---------- */
-// {w} Wochentag, {m} Monat, {d} Datum, {p} Ort, {n} schönster Moment, {i} wer das Foto geschickt hat, {o} der andere
-const W = {
-  date: ['Ihr zwei auf einem Date! Ich habe mir das Foto ganz nah vor die Nase gehalten und geschnurrt.', 'Ein Date an einem {w}. Mein Herz hat beim Anschauen einen kleinen Hüpfer gemacht.', 'So sieht also Verliebtsein aus. Ich habe es gleich erkannt.', 'Ich wette, ihr habt euch an diesem {w} ganz oft angelächelt.'],
-  ausflug: ['Ihr wart unterwegs, und ich durfte mit dem Foto ein bisschen mitkommen.', 'Ein Abenteuer an einem {w}! Meine Pfoten haben beim Anschauen gekribbelt.', 'Ich habe an dem Foto geschnuppert. Es riecht nach frischer Luft und nach euch.', 'So viel zu sehen da draußen! Am längsten habe ich aber euch angeschaut.'],
-  essen: ['Mmmh! Ich habe kurz an dem Foto geleckt. Nur ganz kurz.', 'Zusammen essen ist das Schönste. Das weiß ich, weil ihr mich auch füttert.', 'Ein voller Bauch und ihr zwei an einem Tisch. Besser wird ein {w} nicht.', 'Ich hoffe, ihr habt geteilt. Und beim nächsten Mal bitte auch mit mir!'],
-  film: ['Ein Filmabend! Ich habe mir vorgestellt, ich liege zwischen euch auf der Decke.', 'Licht aus, Film an, ihr zwei nebeneinander. Genau so mag ich euch.', 'Welcher Film es war, vergesse ich vielleicht. Dass ihr zusammen wart, nicht.', 'Ein gemütlicher {w}. Beim Anschauen bin ich fast eingeschnurrt.'],
-  feier: ['Ein Fest! Ich habe mir für das Foto extra das Fell gekämmt.', 'Konfetti, Lachen und ihr mittendrin. Das bekommt einen Ehrenplatz.', 'So eine Feier darf man nie vergessen. Zum Glück habt ihr ja mich.', 'An diesem {w} habt ihr bestimmt bis zum Schluss getanzt. Ich auch, hier im Zimmer.'],
-  reise: ['So weit weg wart ihr! Und trotzdem habt ihr an mich gedacht.', 'Beim nächsten Mal passe ich in den Koffer. Ich mache mich ganz klein.', 'Die Welt ist groß, aber am schönsten ist sie da, wo ihr zusammen seid.', 'Ich habe das Foto schon dreimal angeschaut und jedes Mal ein bisschen Fernweh bekommen.'],
-  zuhause: ['Nichts Großes, einfach ihr zwei zu Hause. Das sind die besten Tage.', 'So sieht Geborgenheit aus. Ich habe mich gleich dazugekuschelt.', 'Ein ganz normaler {w}. Und genau deshalb hebe ich ihn auf.', 'Zuhause ist, wo ihr seid. Das habe ich auf die Rückseite geschrieben.'],
-  sonst: ['Dieses Foto habe ich sofort in mein Lieblingsfach gelegt.', 'Ich weiß gar nicht, wohin ich zuerst gucken soll. Es ist alles schön!', 'Es war ein {w} im {m}, und jetzt gehört er für immer euch.', 'Manche Momente sind klein und trotzdem riesig. So wie dieser.'],
-};
-const ORT = ['„{p}“ hat auf meiner Landkarte jetzt ein Herzchen.', 'Bei „{p}“ muss ich ab heute immer an euch denken.', '„{p}“: Den Namen habe ich mir extra aufgeschrieben.', 'Nehmt ihr mich auch mal mit? „{p}“ klingt nach einem guten Ort für Pfoten.'];
-const MOMENT = ['Das Schönste war: „{n}“ Das habe ich gleich zweimal gelesen.', '„{n}“ Genau so soll es hier stehen bleiben.', 'Und dann steht da noch: „{n}“ Da musste ich ganz doll schnurren.', '„{n}“ Das ist jetzt auch mein Lieblingsmoment.'];
-const MOMENT_LANG = ['Euren schönsten Moment habe ich ganz in Ruhe gelesen und dick unterstrichen.', 'Was ihr dazu geschrieben habt, hebe ich genauso gut auf wie das Foto.'];
-const ZEIT = [['Draußen war Winter, aber auf dem Foto ist es ganz warm.', 'Ein kalter {m} und zwei warme Herzen.'], ['Der Frühling steht euch gut.', 'Überall hat es geblüht, und ihr auch ein bisschen.'], ['Ein Sommertag zum Einrahmen.', 'Ich spüre die Sommersonne bis in die Schnurrhaare.'], ['Der Herbst war bunt, aber ihr wart bunter.', 'Ein {m} zum Einkuscheln.']];
-const ENDE = ['Ich passe gut darauf auf. Versprochen.', 'Wenn ihr mal traurig seid, zeige ich es euch wieder.', 'Danke, {i}, dass du es mir gebracht hast.', 'Macht ihr bald wieder so etwas Schönes? Im Regal ist noch Platz.', 'Das Buch stelle ich ganz vorne ins Regal.', 'Ich habe einen Pfotenabdruck daruntergesetzt, damit jeder weiß: Das ist wichtig.', 'Heute Nacht träume ich davon.'];
-const ENDE2 = ['{i} und {o}, ihr seid mein Lieblingsbild.', 'So will ich euch immer sehen, {i} und {o}.'];
-const DANKE = ['Oh! Ein Foto von euch? Daraus mache ich ein Buch!', 'Für mich? Das kommt sofort ins Regal!', 'Wie schön! Warte, ich schreibe etwas dazu …', 'Das ist ja wunderschön! Ich hole schnell meinen Stift.'];
-const DENK = ['Weißt du noch? „{t}“, am {d}.', 'Ich habe gerade in einem Buch geblättert. „{t}“ ist so ein schönes Foto!', 'Bei „{t}“ muss ich jedes Mal lächeln.', 'Ich habe von „{t}“ geträumt.', 'Schaust du dir mit mir noch mal „{t}“ an?'];
-const LEER = ['In meinem Regal ist noch ganz viel Platz.', 'Bringst du mir mal ein Foto von euch mit?'];
-
 const tag = s => new Date(s + 'T12:00:00');
 const datum = (s, o = { day: 'numeric', month: 'long', year: 'numeric' }) => tag(s).toLocaleDateString('de-DE', o);
 const heute = () => { const d = new Date(P.now()); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const satz = s => /[.!?…]$/.test(s) ? s : s + '.';
 const katze = () => P.row?.name || 'Euer Kätzchen';
 const titel = m => m.title || (m.place ? m.place : anlass(m).label);
 const ich = () => state.members.find(m => m.user_id === state.user.id)?.display_name || '';
+const ohneMich = id => state.members.find(m => m.user_id !== id)?.display_name || '';
 
-function erzaehle(m) {
-  const other = state.members.find(x => x.user_id !== m.by)?.display_name || '';
-  const v = { w: datum(m.date, { weekday: 'long' }), m: datum(m.date, { month: 'long' }), p: m.place, n: satz(m.note || ''), i: m.byName, o: other };
-  const teile = [aus(W[m.occasion] || W.sonst, v)];
-  if (m.place) teile.push(aus(ORT, v));
-  if (m.note) teile.push(m.note.length <= 90 ? aus(MOMENT, v) : aus(MOMENT_LANG));
-  if (teile.length < 3) teile.push(aus(ZEIT[Math.floor((tag(m.date).getMonth() + 1) % 12 / 3)], v));
-  teile.push(aus(other && Math.random() < 0.3 ? ENDE2 : ENDE, v));
-  return teile.join(' ');
-}
+// Die Sätze dazu stehen in album-texte.js
+const erzaehle = m => texte.erzaehle(m, { w: datum(m.date, { weekday: 'long' }), m: datum(m.date, { month: 'long' }), i: m.byName, o: ohneMich(m.by) }, m.photos.length);
 
 /* ---------- Speicher ---------- */
 // Testversion: Fotos und Texte liegen nur in diesem Browser (IndexedDB). Der gemeinsame Speicher kommt mit der Veröffentlichung.
@@ -76,8 +46,16 @@ const speicher = {
   del(id) { return this.run('readwrite', s => s.delete(id)); },
 };
 let alle = [];
+// photos: [{ id, blob, text (eure Worte), say (Satz vom Kätzchen, falls text leer ist) }], das erste ist das Titelbild
+const MAX = 10;
+const mitFotos = ({ blob, ...m }) => m.photos ? m : { ...m, photos: [{ id: m.id, blob, text: '', say: '' }] }; // früher gab es nur ein Foto
 const urls = new Map();
-const bild = m => { if (!urls.has(m.id)) urls.set(m.id, URL.createObjectURL(m.blob)); return urls.get(m.id); };
+const url = f => { if (!urls.has(f.id)) urls.set(f.id, URL.createObjectURL(f.blob)); return urls.get(f.id); };
+const bild = m => url(m.photos[0]);
+function raeumeAuf() { // Bilder freigeben, die in keinem Buch mehr stecken
+  const da = new Set(alle.flatMap(m => m.photos.map(f => f.id)));
+  for (const [id, u] of urls) if (!da.has(id)) { URL.revokeObjectURL(u); urls.delete(id); }
+}
 const sortiere = () => alle.sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
 
 /* ---------- Bücher: jede Erinnerung ist eins ---------- */
@@ -88,15 +66,15 @@ const jahr = m => m.date.slice(0, 4);
 // Dicke und Höhe hängen an der Erinnerung, damit jedes Buch immer gleich aussieht
 function buch(m, neu) {
   const h = hash(m.id);
-  return `<button type="button" class="rg-buch${m.id === neu ? ' neu' : ''}" data-mem="${esc(m.id)}" style="--c:${farbe(m)};--h:${(84 + h % 17) / 100};--b:${38 + (h >> 5) % 11}px" aria-label="Buch „${esc(titel(m))}“, ${esc(datum(m.date))}, aufschlagen"><span>${esc(titel(m))}</span><i aria-hidden="true">${anlass(m).icon}</i></button>`;
+  return `<button type="button" class="rg-buch${m.id === neu ? ' neu' : ''}" data-mem="${esc(m.id)}" style="--c:${farbe(m)};--h:${(84 + h % 17) / 100};--b:${38 + (h >> 5) % 11 + Math.min(m.photos.length - 1, 6) * 2}px" aria-label="Buch „${esc(titel(m))}“, ${esc(datum(m.date))}, aufschlagen"><span>${esc(titel(m))}</span><i aria-hidden="true">${anlass(m).icon}</i></button>`;
 }
 const regal = (liste, neu) => { let j = ''; return liste.map(m => { const n = jahr(m) !== j; j = jahr(m); return `<span class="rg-fach">${n ? `<span class="rg-jahr">${esc(j)}</span>` : ''}${buch(m, neu)}</span>`; }).join(''); };
-const polaroid = m => `<button type="button" class="alb-pola" data-mem="${esc(m.id)}"><img src="${esc(bild(m))}" alt=""><span>${esc(titel(m))}</span></button>`;
+const polaroid = m => `<button type="button" class="alb-pola" data-mem="${esc(m.id)}"><img src="${esc(bild(m))}" alt="">${m.photos.length > 1 ? `<b aria-label="${m.photos.length} Fotos">+${m.photos.length - 1}</b>` : ''}<span>${esc(titel(m))}</span></button>`;
 function paint() {
-  $('pet-photo-btn').textContent = `📸 Foto für ${P.row?.name || 'das Kätzchen'}`;
+  $('pet-photo-btn').textContent = `📸 Fotos für ${P.row?.name || 'das Kätzchen'}`;
   $('pet-album').innerHTML = `<div class="pet-log-head"><h3>Erinnerungen${alle.length ? ` <small>${alle.length}</small>` : ''}</h3>${alle.length ? '<button class="link" data-alb="alle" type="button">Regal öffnen</button>' : ''}</div>`
     + (alle.length ? `<div class="rg rg-eins">${regal(alle.slice(0, 12))}</div>`
-      : `<p class="alb-leer">Schickt ${esc(P.row?.name || 'eurem Kätzchen')} ein Foto von eurem Treffen. ${esc(katze())} macht ein kleines Buch daraus, stellt es ins Regal und schreibt euch etwas Liebes dazu.</p>`);
+      : `<p class="alb-leer">Schickt ${esc(P.row?.name || 'eurem Kätzchen')} Fotos von eurem Treffen. ${esc(katze())} macht ein kleines Buch daraus, stellt es ins Regal und schreibt euch etwas Liebes dazu.</p>`);
 }
 
 /* ---------- Das Zimmer: Bücherregal, dazu Lichterkette, Baum oder Sternenherz aus dem Shop ---------- */
@@ -200,31 +178,44 @@ function zeigeAlle() {
   zeige(`<h2>Unser Bücherregal</h2><p class="muted small">Testversion: Diese Fotos bleiben nur auf diesem Gerät.</p>
     ${!alle.length ? '<p class="alb-leer">Noch steht kein Buch im Regal.</p>' : `<div class="rg-wahl">${[['regal', '📚 Bücher'], ['fotos', '🖼️ Fotos']].map(([id, t]) => `<button type="button" class="chip${ansicht === id ? ' on' : ''}" data-alb="ansicht" data-id="${id}" aria-pressed="${ansicht === id}">${t}</button>`).join('')}</div>
     ${ansicht === 'fotos' ? `<div class="alb-grid">${fotos()}</div>` : `<div class="rg-kopf" aria-hidden="true">${P.row ? P.catSvg(P.row, 'happy', { size: 92 }) : ''}<span>Welches lesen wir?</span></div><div class="rg rg-gross">${regal(alle)}</div>`}`}
-    <div class="row"><span class="grow"></span><button class="btn primary" data-alb="neu" type="button">📸 Foto schicken</button></div>`);
+    <div class="row"><span class="grow"></span><button class="btn primary" data-alb="neu" type="button">📸 Fotos schicken</button></div>`);
 }
+// Seite 0 ist das Titelbild mit dem Brief, danach hat jedes weitere Foto seine eigene Seite
 // wie: 'auf' schlägt das Buch auf, 'vor' und 'zurueck' blättern
-function zeigeSeite(m, frisch, wie = 'auf') {
+function zeigeSeite(m, frisch, wie = 'auf', s = 0) {
   entwurf = null;
-  const i = alle.indexOf(m), a = anlass(m), p = P.row;
-  zeige(`<div class="alb-nav"><button class="link" data-alb="alle" type="button">‹ Regal</button><span class="grow"></span>
-      <button class="alb-pfeil" data-alb="geh" data-to="${i - 1}" data-wie="zurueck" type="button" aria-label="Neuere Erinnerung" ${i > 0 ? '' : 'disabled'}>‹</button><small>${i + 1} von ${alle.length}</small><button class="alb-pfeil" data-alb="geh" data-to="${i + 1}" data-wie="vor" type="button" aria-label="Ältere Erinnerung" ${i < alle.length - 1 ? '' : 'disabled'}>›</button></div>
-    <div class="buch ${wie}" style="--c:${farbe(m)}"><div class="buch-deckel" aria-hidden="true">${wie === 'auf' ? `<i>${a.icon}</i><b>${esc(titel(m))}</b><small>${esc(jahr(m))}</small>` : ''}</div>
-    <article class="alb-seite${frisch ? ' frisch' : ''}">
-      <div class="alb-foto"><i class="alb-tape" aria-hidden="true"></i><img src="${esc(bild(m))}" alt="${esc(titel(m))}">
-        ${a.deko.map((d, k) => `<span class="alb-deko d${k}" aria-hidden="true">${d}</span>`).join('')}</div>
+  const i = alle.indexOf(m), a = anlass(m), p = P.row, n = m.photos.length, f = m.photos[s];
+  // Am Ende eines Buches geht es im nächsten weiter
+  const pfeil = (dir, w, zeichen) => {
+    const drin = s + dir >= 0 && s + dir < n, b = drin ? i : i + dir, da = !!alle[b];
+    return `<button class="alb-pfeil" data-alb="geh" data-to="${b}" data-s="${drin ? s + dir : dir < 0 && da ? alle[b].photos.length - 1 : 0}" data-wie="${w}" type="button" aria-label="${drin ? (dir < 0 ? 'Seite zurück' : 'Seite vor') : (dir < 0 ? 'Neuere Erinnerung' : 'Ältere Erinnerung')}" ${da ? '' : 'disabled'}>${zeichen}</button>`;
+  };
+  const foto = `<div class="alb-foto${s % 2 ? ' andersrum' : ''}"><i class="alb-tape" aria-hidden="true"></i><img src="${esc(url(f))}" alt="${esc(f.text || titel(m))}">${f.text ? `<p class="alb-worte">${esc(f.text)}</p>` : ''}
+        ${(s ? [a.deko[s % 3]] : a.deko).map((d, k) => `<span class="alb-deko d${s ? s % 3 : k}" aria-hidden="true">${d}</span>`).join('')}</div>`;
+  const brief = t => `<div class="alb-brief"><p>${esc(t)}</p><div class="alb-sig"><span>${esc(katze())} 🐾</span>${p ? P.catSvg(p, 'happy', { size: 84 }) : ''}</div></div>`;
+  const inhalt = s ? `<p class="alb-wann oben">${a.icon} ${esc(titel(m))}</p>${foto}${f.text ? '' : brief(f.say.replace('{s}', s + 1))}`
+    : `${foto}
       <h2>${esc(titel(m))}</h2>
       <p class="alb-wann">${a.icon} ${esc(datum(m.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${m.place && m.title ? ` · ${esc(m.place)}` : ''}</p>
+      ${n > 1 ? `<div class="alb-mehr">${m.photos.slice(1).map((x, k) => `<button type="button" data-alb="geh" data-to="${i}" data-s="${k + 1}" data-wie="vor" aria-label="Foto ${k + 2} von ${n} ansehen"><img src="${esc(url(x))}" alt=""></button>`).join('')}</div>` : ''}
       ${m.note && m.note.length > 90 ? `<blockquote>${esc(m.note)}</blockquote>` : ''}
-      <div class="alb-brief"><p>${esc(m.text)}</p><div class="alb-sig"><span>${esc(katze())} 🐾</span>${p ? P.catSvg(p, 'happy', { size: 84 }) : ''}</div></div>
-    </article></div>
-    <div class="alb-tun"><button class="btn" data-alb="anders" data-id="${esc(m.id)}" type="button">✨ Anders erzählen</button><button class="btn" data-alb="aendern" data-id="${esc(m.id)}" type="button">✏️ Ändern</button><button class="btn danger" data-alb="weg" data-id="${esc(m.id)}" type="button">Löschen</button></div>
-    <p class="muted small">Foto von ${esc(m.byName)}</p>`);
+      ${brief(m.text)}`;
+  zeige(`<div class="alb-nav"><button class="link" data-alb="alle" type="button">‹ Regal</button><span class="grow"></span>
+      ${pfeil(-1, 'zurueck', '‹')}<small>${n > 1 ? `Seite ${s + 1} von ${n}` : `Buch ${i + 1} von ${alle.length}`}</small>${pfeil(1, 'vor', '›')}</div>
+    <div class="buch ${wie}" style="--c:${farbe(m)}"><div class="buch-deckel" aria-hidden="true">${wie === 'auf' ? `<i>${a.icon}</i><b>${esc(titel(m))}</b><small>${esc(jahr(m))}</small>` : ''}</div>
+    <article class="alb-seite${frisch ? ' frisch' : ''}">${inhalt}</article></div>
+    <div class="alb-tun">${s && f.text ? '' : `<button class="btn" data-alb="anders" data-id="${esc(m.id)}" data-s="${s}" type="button">✨ Anders erzählen</button>`}<button class="btn" data-alb="aendern" data-id="${esc(m.id)}" type="button">✏️ Ändern</button><button class="btn danger" data-alb="weg" data-id="${esc(m.id)}" type="button">Löschen</button></div>
+    <p class="muted small">${n > 1 ? 'Fotos' : 'Foto'} von ${esc(m.byName)}</p>`);
 }
 function zeigeFormular() {
-  const m = entwurf;
-  zeige(`<h2>${m.neu ? `Ein Foto für ${esc(P.row?.name || 'euer Kätzchen')}` : 'Erinnerung ändern'}</h2>
+  const m = entwurf, n = m.photos.length, name = esc(P.row?.name || 'euer Kätzchen');
+  zeige(`<h2>${m.neu ? `Fotos für ${name}` : 'Erinnerung ändern'}</h2>
     <form id="alb-form">
-      <div class="alb-wahl"><img src="${esc(m.url)}" alt="Ausgewähltes Foto"><button class="link" data-alb="tausch" type="button">Anderes Foto</button></div>
+      <ul class="alb-liste">${m.photos.map((f, i) => `<li><img src="${esc(url(f))}" alt="Foto ${i + 1}"><div>
+        <input data-worte="${esc(f.id)}" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="Kleiner Text zu Foto ${i + 1}" placeholder="Kleiner Text dazu" value="${esc(f.text)}">
+        <div class="alb-listentun">${i ? `<button class="link" data-alb="titelbild" data-foto="${esc(f.id)}" type="button">Als Titelbild</button>` : '<span>⭐ Titelbild</span>'}<span class="grow"></span>${n > 1 ? `<button class="link" data-alb="raus" data-foto="${esc(f.id)}" type="button" aria-label="Foto ${i + 1} entfernen">Entfernen</button>` : ''}</div></div></li>`).join('')}</ul>
+      ${n < MAX ? '<button class="btn alb-dazu" data-alb="dazu" type="button">＋ Fotos hinzufügen</button>' : ''}
+      <p class="muted small">${n < MAX ? `Bis zu ${MAX} Fotos in einem Buch. ` : `Das Buch ist mit ${MAX} Fotos voll. `}Wo ihr nichts dazuschreibt, fällt ${name} etwas ein.</p>
       <div class="alb-chips" role="radiogroup" aria-label="Was war das?">${Object.entries(ANLASS).map(([id, a]) => `<button type="button" class="chip${m.occasion === id ? ' on' : ''}" role="radio" aria-checked="${m.occasion === id}" data-anlass="${id}">${a.icon} ${a.label}</button>`).join('')}</div>
       <label>Überschrift (optional)<input id="alb-title" maxlength="40" autocomplete="off" placeholder="z. B. Glühwein zu zweit" value="${esc(m.title)}"></label>
       <div class="alb-zwei"><label>Wann war das?<input id="alb-date" type="date" required max="${heute()}" value="${esc(m.date)}"></label>
@@ -233,7 +224,12 @@ function zeigeFormular() {
       <div class="row"><span class="grow"></span><button class="btn primary" id="alb-ok" type="submit">${m.neu ? `💜 ${esc(P.row?.name || 'Dem Kätzchen')} geben` : 'Speichern'}</button></div>
     </form>`);
 }
-function lies() { for (const k of ['title', 'date', 'place', 'note']) entwurf[k] = $('alb-' + k).value.trim(); }
+function lies() {
+  for (const k of ['title', 'date', 'place', 'note']) entwurf[k] = $('alb-' + k).value.trim();
+  for (const f of entwurf.photos) f.text = body.querySelector(`[data-worte="${f.id}"]`)?.value.trim() || '';
+}
+// Neu zeichnen, ohne dass die Ansicht nach oben springt
+function listeNeu() { const y = dlg.scrollTop; zeigeFormular(); dlg.scrollTop = y; }
 
 /* ---------- Foto wählen ---------- */
 // Aufnahmetag aus dem Foto lesen (EXIF DateTimeOriginal), damit das Datum meistens schon stimmt
@@ -253,32 +249,46 @@ async function aufnahmetag(file) {
 }
 const waehle = () => $('alb-file').click();
 $('alb-file').addEventListener('change', async e => {
-  const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
-  try {
-    const [blob, am] = await Promise.all([shrinkImage(f), aufnahmetag(f)]);
-    if (!blob) throw new Error('no blob');
-    if (entwurf) lies();
-    else entwurf = { neu: true, id: crypto.randomUUID(), occasion: 'date', title: '', place: '', note: '', date: am || heute() };
-    if (entwurf.blob && entwurf.neu) URL.revokeObjectURL(entwurf.url);
-    Object.assign(entwurf, { blob, url: URL.createObjectURL(blob), getauscht: true });
-    zeigeFormular();
-  } catch { toast('Dieses Bild kann ich leider nicht öffnen'); }
+  const ziel = entwurf, platz = MAX - (ziel ? ziel.photos.length : 0), wahl = [...e.target.files]; e.target.value = '';
+  const files = wahl.slice(0, platz); if (!files.length) return;
+  if (!ziel) zeige('<h2>Einen Moment …</h2><p class="alb-leer" id="alb-lade" role="status"></p>');
+  const stand = ziel ? body.querySelector('.alb-dazu') : $('alb-lade'), ok = $('alb-ok');
+  if (ziel) stand.disabled = ok.disabled = true;
+  const fotos = []; let am = '';
+  for (const [i, f] of files.entries()) { // nacheinander, viele große Bilder auf einmal schafft nicht jedes Handy
+    stand.textContent = `Foto ${i + 1} von ${files.length} wird vorbereitet …`;
+    try {
+      const blob = await shrinkImage(f); if (!blob) throw new Error('no blob');
+      fotos.push({ id: crypto.randomUUID(), blob, text: '', say: '' });
+      am ||= await aufnahmetag(f);
+    } catch { /* unten gemeldet */ }
+  }
+  if (!dlg.open || !stand.isConnected) return; // inzwischen geschlossen
+  const kaputt = files.length - fotos.length;
+  if (kaputt) toast(kaputt === 1 ? 'Ein Bild kann ich leider nicht öffnen' : `${kaputt} Bilder kann ich leider nicht öffnen`);
+  else if (wahl.length > platz) toast(`In ein Buch passen ${MAX} Fotos`);
+  if (ziel) { lies(); ziel.photos.push(...fotos); return listeNeu(); }
+  if (!fotos.length) return dlg.close();
+  entwurf = { neu: true, id: crypto.randomUUID(), occasion: 'date', title: '', place: '', note: '', date: am || heute(), photos: fotos };
+  zeigeFormular();
 });
 
 async function speichere() {
   lies();
-  const { neu, url, getauscht, ...m } = entwurf, b = $('alb-ok');
+  const { neu, ...m } = entwurf, b = $('alb-ok'), alt = alle.find(x => x.id === m.id);
   if (!m.date) return $('alb-date').focus();
   b.disabled = true;
   if (neu) Object.assign(m, { by: state.user.id, byName: ich(), at: new Date().toISOString() });
-  m.text = erzaehle(m);
-  try { await speicher.put(m); } catch (err) { console.warn('album', err); b.disabled = false; return toast('Das Foto konnte nicht gespeichert werden.'); }
+  m.photos.forEach((f, i) => { if (i && !f.text && !f.say) f.say = texte.foto(); });
+  // Den Brief nur neu schreiben, wenn er nicht mehr stimmt
+  const n = alt?.photos.length;
+  if (neu || ['occasion', 'date', 'place', 'note'].some(k => m[k] !== alt[k]) || (n !== m.photos.length && m.text.includes(`${n} Bilder`))) m.text = erzaehle(m);
+  try { await speicher.put(m); } catch (err) { console.warn('album', err); b.disabled = false; return toast('Die Fotos konnten nicht gespeichert werden.'); }
   alle = alle.filter(x => x.id !== m.id).concat(m); sortiere();
-  if (getauscht) urls.set(m.id, url);
   entwurf = null; paint();
-  if (!neu) { wand(); return zeigeSeite(m, false, ''); }
-  dlg.close();
-  await P.nimmFoto(url, aus(DANKE), () => wand(m.id));
+  if (!neu) { wand(); zeigeSeite(m, false, ''); return raeumeAuf(); }
+  dlg.close(); raeumeAuf();
+  await P.nimmFoto(bild(m), texte.danke({ i: ich() }), () => wand(m.id));
   // Inzwischen woanders hingetippt? Dann nicht dazwischenplatzen
   if (state.tab === 'pet' && !document.querySelector('dialog[open]')) zeigeSeite(m, true);
 }
@@ -292,24 +302,40 @@ async function klick(e) {
   const m = alle.find(x => x.id === b.dataset.id);
   switch (b.dataset.alb) {
     case 'alle': return zeigeAlle();
-    case 'neu': case 'tausch': return waehle();
-    case 'geh': return zeigeSeite(alle[+b.dataset.to], false, b.dataset.wie);
+    case 'neu': case 'dazu': return waehle();
+    case 'geh': return zeigeSeite(alle[+b.dataset.to], false, b.dataset.wie, +b.dataset.s);
+    case 'titelbild': case 'raus': {
+      lies();
+      const l = entwurf.photos, [f] = l.splice(l.findIndex(x => x.id === b.dataset.foto), 1);
+      if (b.dataset.alb === 'titelbild') l.unshift(f);
+      return listeNeu();
+    }
     case 'ansicht': ansicht = b.dataset.id; return zeigeAlle();
-    case 'aendern': entwurf = { ...m, url: bild(m) }; return zeigeFormular();
+    case 'aendern': entwurf = { ...m, photos: m.photos.map(f => ({ ...f })) }; return zeigeFormular();
     case 'anders': {
-      const text = erzaehle(m);
-      try { await speicher.put({ ...m, text }); } catch { return toast('Das ging gerade nicht.'); }
-      m.text = text; const p = body.querySelector('.alb-brief p'); if (p) { p.textContent = text; p.classList.remove('neu'); void p.offsetWidth; p.classList.add('neu'); }
+      const s = +b.dataset.s, neu = s ? { ...m, photos: m.photos.map((f, k) => k === s ? { ...f, say: texte.foto() } : f) } : { ...m, text: erzaehle(m) };
+      try { await speicher.put(neu); } catch { return toast('Das ging gerade nicht.'); }
+      Object.assign(m, neu); const p = body.querySelector('.alb-brief p'); if (p) { p.textContent = s ? neu.photos[s].say.replace('{s}', s + 1) : neu.text; p.classList.remove('neu'); void p.offsetWidth; p.classList.add('neu'); }
       return;
     }
     case 'weg':
-      if (!(await confirmBox(`„${titel(m)}“ aus dem Regal nehmen und löschen? Das Foto ist dann weg.`))) return;
+      if (!(await confirmBox(`„${titel(m)}“ aus dem Regal nehmen und löschen? ${m.photos.length > 1 ? `Alle ${m.photos.length} Fotos sind` : 'Das Foto ist'} dann weg.`))) return;
       try { await speicher.del(m.id); } catch { return toast('Das ging gerade nicht.'); }
-      alle = alle.filter(x => x !== m); URL.revokeObjectURL(bild(m)); urls.delete(m.id);
-      paint(); wand(); zeigeAlle(); toast('Gelöscht');
+      alle = alle.filter(x => x !== m);
+      paint(); wand(); zeigeAlle(); raeumeAuf(); toast('Gelöscht');
   }
 }
 body.addEventListener('click', klick);
+// Blättern: mit dem Finger wischen oder mit den Pfeiltasten
+const blaettere = dir => body.querySelectorAll('.alb-pfeil')[dir > 0 ? 1 : 0]?.click();
+let start = null;
+body.addEventListener('touchstart', e => { start = e.touches.length === 1 && e.target.closest('.buch') ? e.touches[0] : null; }, { passive: true });
+body.addEventListener('touchend', e => {
+  if (!start) return;
+  const t = e.changedTouches[0], x = t.clientX - start.clientX, y = t.clientY - start.clientY; start = null;
+  if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(y) * 2) blaettere(-x);
+}, { passive: true });
+document.addEventListener('keydown', e => { if (dlg.open && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) blaettere(e.key === 'ArrowRight' ? 1 : -1); });
 $('pet-album').addEventListener('click', klick);
 $('pet-wand').addEventListener('click', klick);
 $('pet-wand').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('g[data-mem]')) { e.preventDefault(); klick(e); } });
@@ -329,19 +355,19 @@ body.addEventListener('submit', e => { e.preventDefault(); speichere(); });
 dlg.addEventListener('cancel', async e => {
   if (e.target !== dlg || !entwurf) return;
   e.preventDefault();
-  if (await confirmBox(entwurf.neu ? 'Foto doch nicht schicken?' : 'Änderungen verwerfen?', 'Verwerfen')) { entwurf = null; dlg.close(); }
+  if (await confirmBox(entwurf.neu ? 'Fotos doch nicht schicken?' : 'Änderungen verwerfen?', 'Verwerfen')) { entwurf = null; dlg.close(); raeumeAuf(); }
 });
 
 /* ---------- Das Kätzchen erinnert sich ---------- */
 function spruch() {
-  if (!alle.length) return Math.random() < 0.3 ? aus(LEER) : '';
+  if (!alle.length) return Math.random() < 0.3 ? texte.leer() : '';
   const h = heute(), jahrestag = alle.find(m => m.date < h && m.date.slice(5) === h.slice(5));
-  if (jahrestag && Math.random() < 0.6) { const n = +h.slice(0, 4) - +jahrestag.date.slice(0, 4); return `Heute vor ${n === 1 ? 'einem Jahr' : n + ' Jahren'}: „${titel(jahrestag)}“. Weißt du noch?`; }
+  if (jahrestag && Math.random() < 0.6) { const n = +h.slice(0, 4) - +jahrestag.date.slice(0, 4); return texte.jahrestag({ j: n === 1 ? 'einem Jahr' : n + ' Jahren', t: titel(jahrestag) }); }
   const m = alle[Math.floor(Math.random() * alle.length)];
-  return aus(DENK, { t: titel(m), d: datum(m.date, { day: 'numeric', month: 'long' }) });
+  return texte.denk({ t: titel(m), d: datum(m.date, { day: 'numeric', month: 'long' }), o: ohneMich(state.user.id) });
 }
 
 window.NPalbum = { paint, spruch, raum, vorschau };
 paint(); wand(); if (state.tab === 'pet') P.paint();
-speicher.all().then(r => { alle = r; sortiere(); paint(); wand(); }).catch(e => console.warn('album', e));
+speicher.all().then(r => { alle = r.map(mitFotos); sortiere(); paint(); wand(); }).catch(e => console.warn('album', e));
 }
