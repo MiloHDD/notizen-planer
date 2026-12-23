@@ -338,7 +338,7 @@ const TEST_RPC = {
   },
   np_pet_photo(p, st) {
     const mine = p.games?.[state.user.id] || {}, first = mine.foto?.day !== st.day;
-    return [{ games: { ...p.games, [state.user.id]: { ...mine, foto: { day: st.day } } } }, first ? 8 : 2, first ? rate('photo') : 0, `hat ein Foto geschickt${first ? plus(rate('photo')) : ''}`];
+    return [{ games: { ...p.games, [state.user.id]: { ...mine, foto: { day: st.day } } } }, first ? 8 : 2, first ? rate('photo') : 0, `hat eine Erinnerung gebracht${first ? plus(rate('photo')) : ''}`];
   },
   np_pet_play(p, st, { p_game, p_score }) {
     const mine = p.games?.[state.user.id] || {}, old = mine[p_game], bath = p_game === 'bad', at = new Date(now()).toISOString(), first = old?.day !== st.day, n = first ? rate(bath ? 'bath' : 'game') : 0;
@@ -826,7 +826,7 @@ function renderShop() {
     else btn = `<button type="button" class="btn small-btn primary" data-buy="${i.id}" ${p.coins < i.price ? 'disabled' : ''}>🪙 ${i.price}</button>`;
     return `<li class="shop-item${worn ? ' worn' : ''}"><span class="shop-ico">${i.icon}</span><span class="shop-name">${esc(i.name)}${i.note ? `<small>${i.note}</small>` : ''}${owned && i.slot !== 'snack' ? '<small>gehört euch</small>' : i.slot !== 'snack' ? `<button type="button" class="shop-try" data-try="${i.id}" aria-pressed="${tryOn[i.slot] === i.id}">${tryOn[i.slot] === i.id ? (kleid ? '✓ Anprobiert' : '✓ Wird gezeigt') : (kleid ? '👀 Anprobieren' : '👀 Ansehen')}</button>` : ''}</span>${btn}</li>`;
   }).join('');
-  $('shop-note').textContent = egg && pet.shopSlot === 'snack' ? 'Snacks gibt es, sobald das Kätzchen geschlüpft ist. Sachen zum Anziehen könnt ihr schon kaufen.' : 'Wofür es wie viele Münzen gibt, steht in der Hilfe (?) beim Kätzchen.';
+  $('shop-note').textContent = egg && pet.shopSlot === 'snack' ? 'Snacks gibt es, sobald das Kätzchen geschlüpft ist. Sachen zum Anziehen könnt ihr schon kaufen.' : 'Wofür es wie viele Münzen gibt, steht beim Kätzchen unter „Wie funktioniert das?“.';
   const trying = Object.keys(tryOn).length > 0, look = { ...p.worn, ...tryOn };
   const deko = pet.shopSlot === 'deko' || tryOn.deko ? window.NPalbum?.vorschau(look.deko, look.regal !== 'aus') : '';
   $('shop-preview').className = 'shop-preview room-' + (look.room || 'nacht') + (deko ? ' mit-deko' : '');
@@ -971,7 +971,7 @@ async function adminLoad() {
 function adminRender(r) {
   ad.log = (r.log || []).map(l => ({ at: l.at, txt: l.txt }));
   const st = status(r), worn = r.worn || {}, owned = r.owned || [];
-  const wear = ITEMS.filter(i => i.slot !== 'snack' && !(TEST && i.slot === 'deko')); // Deko kennt die Datenbank noch nicht
+  const wear = ITEMS.filter(i => i.slot !== 'snack');
   $('ad-pet-form').innerHTML = `
     <div class="adp-top"><div class="adp-prev" id="adp-prev"></div><div><b id="adp-title"></b><p class="muted small" id="adp-sub"></p></div></div>
     <div class="adp-grid">
@@ -1007,7 +1007,7 @@ function adminLog() {
 function adminRead() {
   const v = id => $(id).value;
   const owned = [...document.querySelectorAll('.adp-items li')].filter(li => li.querySelector('.adp-own').checked).map(li => li.dataset.id);
-  const worn = {};
+  const worn = ad.row.worn?.regal ? { regal: ad.row.worn.regal } : {}; // weggeräumtes Regal behalten
   document.querySelectorAll('.adp-items li').forEach(li => { if (li.querySelector('.adp-wear.on') && owned.includes(li.dataset.id)) worn[li.dataset.slot] = li.dataset.id; });
   return {
     name: v('adp-name').trim(), species: v('adp-species'),

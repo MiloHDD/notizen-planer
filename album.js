@@ -1,6 +1,6 @@
 /* ---------- Erinnerungsalbum: Fotos für das Kätzchen, es bewahrt sie auf und schreibt etwas dazu ---------- */
 {
-const { state, $, esc, toast, confirmBox, shrinkImage } = window.NP;
+const { sb, state, $, esc, toast, confirmBox, shrinkImage, store } = window.NP;
 const texte = window.NPalbumTexte;
 const P = window.NPpet;
 
@@ -21,40 +21,123 @@ const datum = (s, o = { day: 'numeric', month: 'long', year: 'numeric' }) => tag
 const heute = () => { const d = new Date(P.now()); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const katze = () => P.row?.name || 'Euer Kätzchen';
 const titel = m => m.title || (m.place ? m.place : anlass(m).label);
-const ich = () => state.members.find(m => m.user_id === state.user.id)?.display_name || '';
-const ohneMich = id => state.members.find(m => m.user_id !== id)?.display_name || '';
+const ich = () => state.me?.display_name || '';
+const ausser = name => state.members.find(m => m.display_name !== name)?.display_name || '';
 
 // Die Sätze dazu stehen in album-texte.js
-const erzaehle = m => texte.erzaehle(m, { w: datum(m.date, { weekday: 'long' }), m: datum(m.date, { month: 'long' }), i: m.byName, o: ohneMich(m.by) }, m.photos.length);
+const erzaehle = m => texte.erzaehle(m, { w: datum(m.date, { weekday: 'long' }), m: datum(m.date, { month: 'long' }), i: m.byName, o: ausser(m.byName) }, m.photos.length);
 
-/* ---------- Speicher ---------- */
-// Testversion: Fotos und Texte liegen nur in diesem Browser (IndexedDB). Der gemeinsame Speicher kommt mit der Veröffentlichung.
+/* ---------- Gemeinsamer Speicher ---------- */
+// Ein Buch ist eine Zeile in np_memories, die Fotos liegen im privaten Bucket unter <space>/album/<foto>.jpg
+// photos: [{ id, path, text (eure Worte), say (Satz vom Kätzchen, falls text leer ist) }], das erste ist das Titelbild. Neu gewählte haben statt path noch blob
+const MAX = 10, BUCKET = 'np-images', WOCHE = 7 * 864e5;
+const ausDb = r => ({ id: r.id, occasion: r.occasion, title: r.title, place: r.place, note: r.note, date: r.date, text: r.text, photos: r.photos, byName: r.created_by_name, at: r.created_at });
+const zuDb = m => ({ occasion: m.occasion, title: m.title, place: m.place, note: m.note, date: m.date, text: m.text, photos: m.photos.map(({ id, path, text, say }) => ({ id, path, text: text || '', say: say || '' })) });
+const ok = ({ data, error }) => { if (error) throw error; return data; };
 const speicher = {
-  open: () => new Promise((ok, no) => {
-    const r = indexedDB.open('np-album-test', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('m', { keyPath: 'id' });
-    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
-  }),
-  async run(mode, fn) {
-    const db = await this.open();
-    try {
-      return await new Promise((ok, no) => { const t = db.transaction('m', mode), q = fn(t.objectStore('m')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); });
-    } finally { db.close(); }
+  async all() { return ok(await sb.from('np_memories').select('*').eq('space_id', state.me.space_id).order('date', { ascending: false })).map(ausDb); },
+  async neu(m) { return ausDb(ok(await sb.from('np_memories').insert({ id: m.id, space_id: state.me.space_id, created_by_name: m.byName, created_at: m.at, ...zuDb(m) }).select().single())); },
+  async aendern(m) { return ausDb(ok(await sb.from('np_memories').update(zuDb(m)).eq('id', m.id).select().single())); },
+  async weg(m) { ok(await sb.from('np_memories').delete().eq('id', m.id)); this.fotosWeg(m.photos); },
+  // Drei Fotos gleichzeitig. upsert: nach einem Abbruch darf derselbe Name noch einmal kommen
+  async hoch(photos, melde) {
+    const offen = photos.filter(f => !f.path), n = offen.length; let fertig = 0;
+    const weiter = async () => {
+      for (let f; (f = offen.shift());) {
+        const path = `${state.me.space_id}/album/${f.id}.jpg`;
+        ok(await sb.storage.from(BUCKET).upload(path, f.blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: true }));
+        f.path = path; melde?.(++fertig, n);
+      }
+    };
+    if (n) melde?.(0, n);
+    await Promise.all([weiter(), weiter(), weiter()]);
   },
-  all() { return this.run('readonly', s => s.getAll()); },
-  put(m) { return this.run('readwrite', s => s.put(m)); },
-  del(id) { return this.run('readwrite', s => s.delete(id)); },
+  fotosWeg(photos) { const p = photos.map(f => f.path).filter(Boolean); if (p.length) sb.storage.from(BUCKET).remove(p).catch(e => console.warn('album', e)); },
 };
-let alle = [];
-// photos: [{ id, blob, text (eure Worte), say (Satz vom Kätzchen, falls text leer ist) }], das erste ist das Titelbild
-const MAX = 10;
-const mitFotos = ({ blob, ...m }) => m.photos ? m : { ...m, photos: [{ id: m.id, blob, text: '', say: '' }] }; // früher gab es nur ein Foto
-const urls = new Map();
-const url = f => { if (!urls.has(f.id)) urls.set(f.id, URL.createObjectURL(f.blob)); return urls.get(f.id); };
+let alle = [], geladen = false, kaputt = false;
+const urls = new Map(); // Foto-Id: Adresse, die der Browser anzeigen kann
+const url = f => { if (!urls.has(f.id) && f.blob) urls.set(f.id, URL.createObjectURL(f.blob)); return urls.get(f.id) || ''; };
 const bild = m => url(m.photos[0]);
 function raeumeAuf() { // Bilder freigeben, die in keinem Buch mehr stecken
   const da = new Set(alle.flatMap(m => m.photos.map(f => f.id)));
   for (const [id, u] of urls) if (!da.has(id)) { URL.revokeObjectURL(u); urls.delete(id); }
+}
+// Die Adressen gelten eine Woche und werden gemerkt, so kommen die Fotos beim nächsten Mal aus dem Browser-Speicher
+async function verlinke(buecher) {
+  const alt = store.get('albumLinks', {}), neu = {}, fotos = buecher.flatMap(m => m.photos), bald = Date.now() + 864e5, fehlt = [];
+  for (const { path } of fotos) if (alt[path]?.exp > bald) neu[path] = alt[path]; else fehlt.push(path);
+  for (let i = 0; i < fehlt.length; i += 200) {
+    const data = ok(await sb.storage.from(BUCKET).createSignedUrls(fehlt.slice(i, i + 200), WOCHE / 1000));
+    for (const d of data || []) if (d.signedUrl) neu[d.path] = { url: d.signedUrl, exp: Date.now() + WOCHE };
+  }
+  store.set('albumLinks', neu);
+  for (const f of fotos) if (neu[f.path] && !urls.get(f.id)?.startsWith('blob:')) urls.set(f.id, neu[f.path].url);
+}
+const stand = l => JSON.stringify(l.map(m => [m.id, m.byName, zuDb(m)]));
+let runde = 0;
+async function laden() {
+  if (!state.me) return;
+  const nr = ++runde;
+  try {
+    const l = await speicher.all();
+    await verlinke(l);
+    if (nr !== runde) return;
+    const gleich = geladen && stand(l) === stand([...alle].sort((a, b) => l.findIndex(x => x.id === a.id) - l.findIndex(x => x.id === b.id)));
+    geladen = true; kaputt = false;
+    if (gleich) return;
+    alle = l; sortiere(); paint(); wand(); raeumeAuf(); offenesFenster();
+  } catch (e) { console.warn('album', e); if (!geladen) { kaputt = true; paint(); } }
+}
+// Hat der andere etwas geändert, während das Album offen ist: Regal neu zeichnen, eine gelesene Seite in Ruhe lassen
+function offenesFenster() {
+  if (!dlg.open || entwurf || $('alb-lade')) return;
+  const offen = body.querySelector('[data-alb=aendern]')?.dataset.id;
+  if (offen && alle.some(m => m.id === offen)) return;
+  const y = dlg.scrollTop; zeigeAlle(); dlg.scrollTop = y;
+}
+let kanal = null, wer = '', kurz = 0;
+function verbinde() {
+  if (wer !== state.user.id) { wer = state.user.id; alle = []; geladen = false; paint(); wand(); }
+  laden(); altesSuchen();
+  if (kanal) sb.removeChannel(kanal);
+  kanal = sb.channel('np-album-' + state.me.space_id)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'np_memories' }, () => { clearTimeout(kurz); kurz = setTimeout(laden, 400); })
+    .subscribe();
+}
+
+/* ---------- Bücher aus der ersten Testversion ---------- */
+// Die lagen nur im Browser (IndexedDB). Übernommen werden sie erst auf Knopfdruck, dort gelöscht wird nichts
+let altes = [];
+const mitFotos = ({ blob, ...m }) => m.photos ? m : { ...m, photos: [{ id: m.id, blob, text: '', say: '' }] };
+async function altesSuchen() {
+  try {
+    if (!(await indexedDB.databases()).some(d => d.name === 'np-album-test')) return;
+    const l = await new Promise((gut, nein) => {
+      const q = indexedDB.open('np-album-test', 1);
+      q.onerror = () => nein(q.error);
+      q.onsuccess = () => { const db = q.result, a = db.transaction('m').objectStore('m').getAll(); a.onsuccess = () => { db.close(); gut(a.result); }; a.onerror = () => { db.close(); nein(a.error); }; };
+    });
+    const erledigt = store.get('albumUmzug', []);
+    altes = l.filter(m => !erledigt.includes(m.id)).map(mitFotos);
+    if (altes.length) paint();
+  } catch (e) { console.warn('album', e); }
+}
+const erledigt = ids => store.set('albumUmzug', [...store.get('albumUmzug', []), ...ids]);
+async function uebernimm(b) {
+  for (const x of b.parentElement.children) x.disabled = true;
+  const n = altes.length;
+  try {
+    while (altes.length) {
+      const m = altes[0];
+      b.textContent = n > 1 ? `Buch ${n - altes.length + 1} von ${n} …` : 'Einen Moment …';
+      const photos = m.photos.map(f => ({ ...f }));
+      await speicher.hoch(photos);
+      try { await speicher.neu({ ...m, photos }); } catch (e) { if (e.code !== '23505') throw e; } // schon da
+      erledigt([m.id]); altes.shift();
+    }
+    toast(n === 1 ? 'Das Buch steht jetzt im Regal' : `${n} Bücher stehen jetzt im Regal`);
+  } catch (e) { console.warn('album', e); toast('Das hat nicht ganz geklappt. Versuch es bitte noch einmal.'); }
+  await laden(); paint();
 }
 const sortiere = () => alle.sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
 
@@ -72,9 +155,11 @@ const regal = (liste, neu) => { let j = ''; return liste.map(m => { const n = ja
 const polaroid = m => `<button type="button" class="alb-pola" data-mem="${esc(m.id)}"><img src="${esc(bild(m))}" alt="">${m.photos.length > 1 ? `<b aria-label="${m.photos.length} Fotos">+${m.photos.length - 1}</b>` : ''}<span>${esc(titel(m))}</span></button>`;
 function paint() {
   $('pet-photo-btn').textContent = `📸 Fotos für ${P.row?.name || 'das Kätzchen'}`;
+  const umzug = altes.length ? `<div class="alb-umzug"><p>Auf diesem Gerät ${altes.length === 1 ? 'liegt noch ein Buch' : `liegen noch ${altes.length} Bücher`} aus der Testversion. Ins gemeinsame Regal stellen?</p><div><button class="btn small-btn primary" data-alb="uebernehmen" type="button">Übernehmen</button><button class="btn small-btn" data-alb="lassen" type="button">Nein, danke</button></div></div>` : '';
   $('pet-album').innerHTML = `<div class="pet-log-head"><h3>Erinnerungen${alle.length ? ` <small>${alle.length}</small>` : ''}</h3>${alle.length ? '<button class="link" data-alb="alle" type="button">Regal öffnen</button>' : ''}</div>`
     + (alle.length ? `<div class="rg rg-eins">${regal(alle.slice(0, 12))}</div>`
-      : `<p class="alb-leer">Schickt ${esc(P.row?.name || 'eurem Kätzchen')} Fotos von eurem Treffen. ${esc(katze())} macht ein kleines Buch daraus, stellt es ins Regal und schreibt euch etwas Liebes dazu.</p>`);
+      : !geladen ? `<p class="alb-leer">${kaputt ? 'Eure Erinnerungen konnten gerade nicht geladen werden. <button class="link" data-alb="nochmal" type="button">Noch einmal versuchen</button>' : 'Eure Erinnerungen werden geladen …'}</p>`
+      : `<p class="alb-leer">Schickt ${esc(P.row?.name || 'eurem Kätzchen')} Fotos von eurem Treffen. ${esc(katze())} macht ein kleines Buch daraus, stellt es ins Regal und schreibt euch etwas Liebes dazu.</p>`) + umzug;
 }
 
 /* ---------- Das Zimmer: Bücherregal, dazu Lichterkette, Baum oder Sternenherz aus dem Shop ---------- */
@@ -176,7 +261,7 @@ function zeigeAlle() {
   entwurf = null;
   let monat = '';
   const fotos = () => alle.map(m => { const k = datum(m.date, { month: 'long', year: 'numeric' }), neu = k !== monat; monat = k; return (neu ? `<h3>${esc(k)}</h3>` : '') + polaroid(m); }).join('');
-  zeige(`<h2>Unser Bücherregal</h2><p class="muted small">Testversion: Diese Fotos bleiben nur auf diesem Gerät.</p>
+  zeige(`<h2>Unser Bücherregal</h2>${P.TEST ? '<p class="muted small">Testversion: Diese Bücher gehören nur zu den Testdaten.</p>' : ''}
     ${!alle.length ? '<p class="alb-leer">Noch steht kein Buch im Regal.</p>' : `<div class="rg-wahl">${[['regal', '📚 Bücher'], ['fotos', '🖼️ Fotos']].map(([id, t]) => `<button type="button" class="chip${ansicht === id ? ' on' : ''}" data-alb="ansicht" data-id="${id}" aria-pressed="${ansicht === id}">${t}</button>`).join('')}</div>
     ${ansicht === 'fotos' ? `<div class="alb-grid">${fotos()}</div>` : `<div class="rg-kopf" aria-hidden="true">${P.row ? P.catSvg(P.row, 'happy', { size: 92 }) : ''}<span>Welches lesen wir?</span></div><div class="rg rg-gross">${regal(alle)}</div>`}`}
     <div class="row"><span class="grow"></span><button class="btn primary" data-alb="neu" type="button">📸 Fotos schicken</button></div>`);
@@ -186,11 +271,12 @@ const seiten = m => m.photos.length + 1;
 // wie: 'auf' schlägt das Buch auf, 'vor' und 'zurueck' blättern
 function zeigeSeite(m, frisch, wie = 'auf', s = 0) {
   entwurf = null;
-  const i = alle.indexOf(m), a = anlass(m), p = P.row, n = seiten(m), k = Math.max(0, s - 1), f = m.photos[k];
+  s = Math.min(s, seiten(m) - 1);
+  const i = alle.findIndex(x => x.id === m.id), a = anlass(m), p = P.row, n = seiten(m), k = Math.max(0, s - 1), f = m.photos[k];
   // Am Ende eines Buches geht es im nächsten weiter
   const pfeil = (dir, w, zeichen) => {
     const drin = s + dir >= 0 && s + dir < n, b = drin ? i : i + dir, da = !!alle[b];
-    return `<button class="alb-pfeil" data-alb="geh" data-to="${b}" data-s="${drin ? s + dir : dir < 0 && da ? seiten(alle[b]) - 1 : 0}" data-wie="${w}" type="button" aria-label="${drin ? (dir < 0 ? 'Seite zurück' : 'Seite vor') : (dir < 0 ? 'Neuere Erinnerung' : 'Ältere Erinnerung')}" ${da ? '' : 'disabled'}>${zeichen}</button>`;
+    return `<button class="alb-pfeil" data-alb="geh" data-to="${esc(alle[b]?.id || '')}" data-s="${drin ? s + dir : dir < 0 && da ? seiten(alle[b]) - 1 : 0}" data-wie="${w}" type="button" aria-label="${drin ? (dir < 0 ? 'Seite zurück' : 'Seite vor') : (dir < 0 ? 'Neuere Erinnerung' : 'Ältere Erinnerung')}" ${da ? '' : 'disabled'}>${zeichen}</button>`;
   };
   const foto = () => `<div class="alb-foto${k % 2 ? ' andersrum' : ''}"><i class="alb-tape" aria-hidden="true"></i><img src="${esc(url(f))}" alt="${esc(f.text || titel(m))}">${f.text ? `<p class="alb-worte">${esc(f.text)}</p>` : ''}
         ${(k ? [a.deko[k % 3]] : a.deko).map((d, j) => `<span class="alb-deko d${k ? k % 3 : j}" aria-hidden="true">${d}</span>`).join('')}</div>`;
@@ -201,8 +287,8 @@ function zeigeSeite(m, frisch, wie = 'auf', s = 0) {
     : `${foto()}
       <h2>${esc(titel(m))}</h2>
       <p class="alb-wann">${a.icon} ${esc(datum(m.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${m.place && m.title ? ` · ${esc(m.place)}` : ''}</p>
-      ${m.photos.length > 1 ? `<div class="alb-mehr">${m.photos.slice(1).map((x, j) => `<button type="button" data-alb="geh" data-to="${i}" data-s="${j + 2}" data-wie="vor" aria-label="Foto ${j + 2} von ${m.photos.length} ansehen"><img src="${esc(url(x))}" alt=""></button>`).join('')}</div>` : ''}
-      <button class="alb-post" data-alb="geh" data-to="${i}" data-s="1" data-wie="vor" type="button">💌 ${esc(katze())} hat euch geschrieben</button>`;
+      ${m.photos.length > 1 ? `<div class="alb-mehr">${m.photos.slice(1).map((x, j) => `<button type="button" data-alb="geh" data-to="${esc(m.id)}" data-s="${j + 2}" data-wie="vor" aria-label="Foto ${j + 2} von ${m.photos.length} ansehen"><img src="${esc(url(x))}" alt=""></button>`).join('')}</div>` : ''}
+      <button class="alb-post" data-alb="geh" data-to="${esc(m.id)}" data-s="1" data-wie="vor" type="button">💌 ${esc(katze())} hat euch geschrieben</button>`;
   const html = `<div class="alb-nav"><button class="link" data-alb="alle" type="button">‹ Regal</button><span class="grow"></span>
       ${pfeil(-1, 'zurueck', '‹')}<small>Seite ${s + 1} von ${n}</small>${pfeil(1, 'vor', '›')}</div>
     <div class="buch ${wie}" style="--c:${farbe(m)}"><div class="buch-deckel" aria-hidden="true">${wie === 'auf' ? `<i>${a.icon}</i><b>${esc(titel(m))}</b><small>${esc(jahr(m))}</small>` : ''}</div>
@@ -210,6 +296,7 @@ function zeigeSeite(m, frisch, wie = 'auf', s = 0) {
     <div class="alb-fuss"><small>${m.photos.length > 1 ? 'Fotos' : 'Foto'} von ${esc(m.byName)}</small>${s === 1 || (s && !f.text) ? `<button class="link" data-alb="anders" data-id="${esc(m.id)}" data-s="${k}" type="button">✨ Anders erzählen</button>` : ''}</div>
     <div class="alb-tun"><button class="btn" data-alb="aendern" data-id="${esc(m.id)}" type="button">✏️ Ändern</button><button class="btn danger" data-alb="weg" data-id="${esc(m.id)}" type="button">Löschen</button></div>`;
   if ((wie === 'vor' || wie === 'zurueck') && body.querySelector('.buch')) return blaettereUm(html, wie === 'vor');
+  for (const f of m.photos) new Image().src = url(f); // zum Blättern bereitlegen
   zeige(html); passeEin(); body.querySelector('.alb-foto img')?.addEventListener('load', passeEin, { once: true });
 }
 // Das Buch bleibt stehen, nur das Blatt bewegt sich: vorwärts klappt die alte Seite weg, rückwärts legt sich die neue darüber
@@ -217,7 +304,7 @@ let fertig = null; // beendet das laufende Umblättern sofort
 async function blaettereUm(html, vor) {
   const nr = ++zug, neu = document.createElement('div'); neu.innerHTML = html;
   const seite = neu.querySelector('.alb-seite');
-  await Promise.all([...seite.querySelectorAll('img')].map(i => i.decode().catch(() => {}))); // erst blättern, wenn die Fotos bereit sind
+  await Promise.race([Promise.all([...seite.querySelectorAll('img')].map(i => i.decode().catch(() => {}))), new Promise(r => setTimeout(r, 1500))]); // erst blättern, wenn die Fotos bereit sind
   if (nr !== zug) return;
   fertig?.();
   const b = body.querySelector('.buch'), alt = b.querySelector('.alb-seite'), fokus = [...body.querySelectorAll('.alb-pfeil')].indexOf(document.activeElement);
@@ -226,7 +313,7 @@ async function blaettereUm(html, vor) {
   alt.classList.add('alt'); alt.inert = true; alt.after(seite);
   for (const k of ['.alb-nav', '.alb-fuss', '.alb-tun']) { const x = body.querySelector(k), y = neu.querySelector(k); if (!x.isEqualNode(y)) x.replaceWith(y); }
   if (fokus >= 0) body.querySelectorAll('.alb-pfeil')[fokus].focus({ preventScroll: true });
-  passeEin();
+  passeEin(); const gross = seite.querySelector('.alb-foto img'); if (gross && !gross.complete) gross.addEventListener('load', passeEin, { once: true });
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) return alt.remove();
   const blatt = vor ? alt : seite, schatten = document.createElement('i'), o = { duration: 520, easing: 'ease-in-out', direction: vor ? 'normal' : 'reverse', fill: 'both' };
   schatten.className = 'alb-schatten'; blatt.append(schatten); blatt.classList.add('dreht');
@@ -310,19 +397,26 @@ async function speichere() {
   const { neu, ...m } = entwurf, b = $('alb-ok'), alt = alle.find(x => x.id === m.id);
   if (!m.date) return $('alb-date').focus();
   b.disabled = true;
-  if (neu) Object.assign(m, { by: state.user.id, byName: ich(), at: new Date().toISOString() });
+  if (neu) Object.assign(m, { byName: ich(), at: new Date().toISOString() });
   m.photos.forEach((f, i) => { if (i && !f.text && !f.say) f.say = texte.foto(); });
   // Den Brief nur neu schreiben, wenn er nicht mehr stimmt
   const n = alt?.photos.length;
   if (neu || ['occasion', 'date', 'place', 'note'].some(k => m[k] !== alt[k]) || (n !== m.photos.length && m.text.includes(`${n} Bilder`))) m.text = erzaehle(m);
-  try { await speicher.put(m); } catch (err) { console.warn('album', err); b.disabled = false; return toast('Die Fotos konnten nicht gespeichert werden.'); }
-  alle = alle.filter(x => x.id !== m.id).concat(m); sortiere();
+  const text = b.textContent;
+  let fertig;
+  try {
+    await speicher.hoch(m.photos, (i, von) => { b.textContent = `Foto ${Math.min(i + 1, von)} von ${von} …`; });
+    fertig = await (neu ? speicher.neu(m) : speicher.aendern(m));
+  } catch (err) { console.warn('album', err); b.disabled = false; b.textContent = text; return toast('Die Fotos konnten nicht gespeichert werden. Bist du online?'); }
+  if (alt) speicher.fotosWeg(alt.photos.filter(f => !fertig.photos.some(x => x.id === f.id)));
+  m.photos.forEach(url);
+  alle = alle.filter(x => x.id !== m.id).concat(fertig); sortiere();
   entwurf = null; paint();
-  if (!neu) { wand(); zeigeSeite(m, false, ''); return raeumeAuf(); }
+  if (!neu) { wand(); if (dlg.open) zeigeSeite(fertig, false, ''); return raeumeAuf(); }
   dlg.close(); raeumeAuf();
-  await P.nimmFoto(bild(m), texte.danke({ i: ich() }), () => wand(m.id));
+  await P.nimmFoto(bild(fertig), texte.danke({ i: ich() }), () => wand(m.id));
   // Inzwischen woanders hingetippt? Dann nicht dazwischenplatzen
-  if (state.tab === 'pet' && !document.querySelector('dialog[open]')) zeigeSeite(m, true);
+  if (state.tab === 'pet' && !document.querySelector('dialog[open]')) zeigeSeite(fertig, true);
 }
 
 /* ---------- Knöpfe ---------- */
@@ -335,7 +429,10 @@ async function klick(e) {
   switch (b.dataset.alb) {
     case 'alle': return zeigeAlle();
     case 'neu': case 'dazu': return waehle();
-    case 'geh': return zeigeSeite(alle[+b.dataset.to], false, b.dataset.wie, +b.dataset.s);
+    case 'nochmal': kaputt = false; paint(); return laden();
+    case 'uebernehmen': return uebernimm(b);
+    case 'lassen': erledigt(altes.map(x => x.id)); altes = []; return paint();
+    case 'geh': { const x = alle.find(m => m.id === b.dataset.to); return x ? zeigeSeite(x, false, b.dataset.wie, +b.dataset.s) : zeigeAlle(); }
     case 'titelbild': case 'raus': {
       lies();
       const l = entwurf.photos, [f] = l.splice(l.findIndex(x => x.id === b.dataset.foto), 1);
@@ -346,13 +443,13 @@ async function klick(e) {
     case 'aendern': entwurf = { ...m, photos: m.photos.map(f => ({ ...f })) }; return zeigeFormular();
     case 'anders': {
       const s = +b.dataset.s, neu = s ? { ...m, photos: m.photos.map((f, k) => k === s ? { ...f, say: texte.foto() } : f) } : { ...m, text: erzaehle(m) };
-      try { await speicher.put(neu); } catch { return toast('Das ging gerade nicht.'); }
+      try { await speicher.aendern(neu); } catch { return toast('Das ging gerade nicht.'); }
       Object.assign(m, neu); const p = body.querySelector('.alb-seite:not(.alt) .alb-brief p'); if (p) { p.textContent = s ? neu.photos[s].say.replace('{s}', s + 2) : neu.text; passeEin(); p.classList.remove('neu'); void p.offsetWidth; p.classList.add('neu'); }
       return;
     }
     case 'weg':
       if (!(await confirmBox(`„${titel(m)}“ aus dem Regal nehmen und löschen? ${m.photos.length > 1 ? `Alle ${m.photos.length} Fotos sind` : 'Das Foto ist'} dann weg.`))) return;
-      try { await speicher.del(m.id); } catch { return toast('Das ging gerade nicht.'); }
+      try { await speicher.weg(m); } catch { return toast('Das ging gerade nicht.'); }
       alle = alle.filter(x => x !== m);
       paint(); wand(); zeigeAlle(); raeumeAuf(); toast('Gelöscht');
   }
@@ -396,10 +493,14 @@ function spruch() {
   const h = heute(), jahrestag = alle.find(m => m.date < h && m.date.slice(5) === h.slice(5));
   if (jahrestag && Math.random() < 0.6) { const n = +h.slice(0, 4) - +jahrestag.date.slice(0, 4); return texte.jahrestag({ j: n === 1 ? 'einem Jahr' : n + ' Jahren', t: titel(jahrestag) }); }
   const m = alle[Math.floor(Math.random() * alle.length)];
-  return texte.denk({ t: titel(m), d: datum(m.date, { day: 'numeric', month: 'long' }), o: ohneMich(state.user.id) });
+  return texte.denk({ t: titel(m), d: datum(m.date, { day: 'numeric', month: 'long' }), o: ausser(ich()) });
 }
 
 window.NPalbum = { paint, spruch, raum, vorschau };
 paint(); wand(); if (state.tab === 'pet') P.paint();
-speicher.all().then(r => { alle = r.map(mitFotos); sortiere(); paint(); wand(); }).catch(e => console.warn('album', e));
+if (state.me) verbinde(); // App war schneller fertig als dieses Skript
+document.addEventListener('np:ready', verbinde);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) laden(); });
+// Abgemeldet: nichts von den Fotos auf dem Gerät lassen
+sb.auth.onAuthStateChange(e => { if (e === 'SIGNED_OUT') { store.set('albumLinks', {}); wer = ''; alle = []; geladen = false; raeumeAuf(); paint(); wand(); if (dlg.open) dlg.close(); } });
 }
