@@ -1,6 +1,6 @@
 {
-const SUPABASE_URL = 'https://msbdquvnucydyktlonks.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_xoDRFdeWfV8X1_vBJKNrIg_fVQUcwnD';
+const SUPABASE_URL = 'https://oryrmxrhrcoorusokrlv.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IyLhNMUiVGR3E4IenLywZA_SSHJAPjM';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
 const CATS = [
@@ -58,8 +58,8 @@ const catOf = id => id === 'event' ? EVENT : CATS.find(c => c.id === id) || CATS
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('np_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('np_' + k, JSON.stringify(v)); } catch {} },
+  get(k, d) { try { const v = localStorage.getItem('nptest_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('nptest_' + k, JSON.stringify(v)); } catch {} },
 };
 
 const state = { user: null, me: null, space: null, members: [], entries: [], tab: store.get('tab', 'notiz'), q: '', hideDone: store.get('hideDone', false), onlyMe: store.get('onlyMe', false), channel: null, editing: null };

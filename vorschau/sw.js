@@ -1,4 +1,4 @@
-const CACHE = 'vorschau-v4';
+const CACHE = 'vorschau-v5';
 const ZIEL = 'planer-ziel'; // merkt sich, welche Erinnerung angetippt wurde
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'admin.js', 'look.js', 'supabase.js', 'icon.svg', 'manifest.webmanifest', 'changelog.json', 'sprueche.js', 'pet.js', 'play.js', 'tiere.js', 'album-texte.js', 'album.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(a => new Request(a, { cache: 'reload' }))))); self.skipWaiting(); });

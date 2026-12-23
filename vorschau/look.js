@@ -14,7 +14,9 @@
     { id: 'dark', label: 'Dunkel', icon: '🌙' },
     { id: 'auto', label: 'Auto', icon: '🌓' },
   ];
-  const KEY = 'np_look';
+  const KEY = 'nptest_look';
+  // Einmalig: was in der Testversion schon ausprobiert wurde (Kätzchen, Farben), mitnehmen
+  try { for (const k of ['petTest3', 'look']) { const v = localStorage.getItem('np_' + k); if (v !== null && localStorage.getItem('nptest_' + k) === null) localStorage.setItem('nptest_' + k, v); } } catch {}
   const DEF = { mode: 'auto', theme: 'standard' };
   const clean = l => ({
     mode: MODES.some(m => m.id === l?.mode) ? l.mode : DEF.mode,
