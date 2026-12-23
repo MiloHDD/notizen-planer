@@ -201,13 +201,14 @@ async function loadEntries() {
   render();
 }
 
+const live = { hold: 0, late: false };
 function subscribe() {
   if (state.channel) sb.removeChannel(state.channel);
   state.channel = sb.channel('np-' + state.me.space_id)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'np_entries', filter: 'space_id=eq.' + state.me.space_id }, p => {
       if (p.eventType === 'DELETE') state.entries = state.entries.filter(x => x.id !== p.old.id);
       else upsertLocal(p.new);
-      render();
+      if (live.hold) live.late = true; else render();
     })
     .subscribe();
 }
@@ -469,6 +470,7 @@ function settle(li, x) {
   const cur = new DOMMatrixReadOnly(getComputedStyle(it).transform).m41 || 0;
   const ms = Math.round(Math.min(420, 180 + Math.abs(x - cur) * 0.8));
   paint(li, x, ms);
+  return ms;
 }
 function closeSwipe() {
   const li = swipe.open; if (!li) return;
@@ -527,9 +529,10 @@ function end(ev) {
     const v = z && a && z[0] > a[0] ? (z[1] - a[1]) / (z[0] - a[0]) : 0;
     const x = swipe.x, { wl, wr, w } = swipe;
     const go = swipe.full || (v < -1.0 && x < -wr * 0.8 ? 'del' : v > 1.0 && wl && swipe.base >= 0 && x > wl * 0.8 ? 'done' : false);
-    if (go) {
+    const en = go && entryOf(li);
+    if (go === 'done' && en) swipeDone(en, li);
+    else if (go) {
       li.classList.add('full'); paint(li, go === 'del' ? -w : w, 220);
-      const en = entryOf(li);
       setTimeout(async () => {
         const gone = en && await runAction(go, en, li);
         if (!gone) { li.classList.remove('full', 'open'); settle(li, 0); }
@@ -606,7 +609,6 @@ function pickCategory(entry) {
 }
 async function runAction(act, entry, li) {
   const t = `„${entry.title}“`;
-  const slid = li?.classList.contains('full'); // ganz durchgewischt
   let patch = null, ok;
   if (act === 'del') {
     if (!(await confirmBox(`${t} wirklich löschen?`, 'Löschen'))) return false;
@@ -616,11 +618,11 @@ async function runAction(act, entry, li) {
     state.entries = state.entries.filter(x => x.id !== entry.id); render(); toast('Gelöscht'); return true;
   }
   if (act === 'done') {
-    // Ganz durchgewischt: ohne Rückfrage, dafür mit „Rückgängig“ (Milos Wunsch). Löschen fragt immer
-    ok = slid || (entry.category === 'watch'
+    ok = entry.category === 'watch'
       ? await confirmBox(entry.done ? `${t} wieder auf die Watchlist setzen?` : `${t} als gesehen markieren?`, entry.done ? 'Wieder auf die Liste' : 'Gesehen', false)
-      : await confirmBox(entry.done ? `${t} wieder als offen markieren?` : `${t} als erledigt markieren?`, entry.done ? 'Als offen markieren' : 'Erledigt', false));
-    if (ok) patch = { done: !entry.done };
+      : await confirmBox(entry.done ? `${t} wieder als offen markieren?` : `${t} als erledigt markieren?`, entry.done ? 'Als offen markieren' : 'Erledigt', false);
+    if (ok && await setDone(entry.id, !entry.done)) toast(doneMsg(entry, !entry.done));
+    return ok;
   } else if (act === 'pin') {
     ok = await confirmBox(entry.pinned ? `${t} nicht mehr hervorheben?` : `${t} hervorheben? Er steht dann oben und ist markiert.`, entry.pinned ? 'Nicht mehr hervorheben' : 'Hervorheben', false);
     if (ok) patch = { pinned: !entry.pinned };
@@ -631,12 +633,10 @@ async function runAction(act, entry, li) {
     if (ok) patch = { category: cat, ...(entry.category === 'event' ? { event_type: null, event_time: null, repeat_yearly: false } : {}) };
   }
   if (!patch) return;
-  // Ganz durchgewischt: Zeile schließt sich wie beim Löschen. Vor dem Speichern, sonst zeichnet die Live-Meldung die Liste mitten in der Bewegung neu
-  if (slid) await collapse(li);
   const { data, error } = await sb.from('np_entries').update(patch).eq('id', entry.id).select().single();
-  if (error) { if (slid) render(); return toast(errText(error)); }
+  if (error) return toast(errText(error));
   upsertLocal(data); render();
-  toast(act === 'move' ? `Verschoben nach ${catOf(patch.category).label}` : act === 'pin' ? (patch.pinned ? 'Hervorgehoben' : 'Nicht mehr hervorgehoben') : (entry.category === 'watch' ? (patch.done ? 'Gesehen' : 'Wieder auf der Watchlist') : patch.done ? 'Erledigt' : 'Wieder offen'), slid && act === 'done' ? () => setDone(entry.id, !patch.done) : null);
+  toast(act === 'move' ? `Verschoben nach ${catOf(patch.category).label}` : patch.pinned ? 'Hervorgehoben' : 'Nicht mehr hervorgehoben');
   return true;
 }
 function onListKey(e) {
@@ -644,18 +644,51 @@ function onListKey(e) {
 }
 for (const id of ['list', 'cal-list']) { $(id).addEventListener('click', onListClick); $(id).addEventListener('keydown', onListKey); }
 
-async function setDone(id, done) {
-  const { data, error } = await sb.from('np_entries').update({ done }).eq('id', id).select().single();
-  if (error) return toast(errText(error));
-  upsertLocal(data); render(); toast('Rückgängig gemacht');
+/* ---------- Erledigen: Die Karte bleibt die ganze Zeit sichtbar und gleitet an ihren neuen Platz ---------- */
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// Zeichnet die Liste neu und lässt jede Karte von ihrer alten an die neue Stelle gleiten
+async function glide(id) {
+  const rows = () => [...document.querySelectorAll('#list .swipe,#cal-list .swipe')].filter(l => l.offsetParent);
+  const from = new Map(rows().map(l => [l.dataset.id, l.getBoundingClientRect()]));
+  render();
+  if (calm() || !from.size) return;
+  for (const l of rows()) {
+    const a = from.get(l.dataset.id), z = l.getBoundingClientRect();
+    if (l.dataset.id === id) { l.style.zIndex = 2; setTimeout(() => (l.style.zIndex = ''), 340); }
+    if (!a) l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease' });
+    else if (a.left !== z.left || a.top !== z.top) l.animate([{ transform: `translate(${a.left - z.left}px,${a.top - z.top}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.4,0,.2,1)' });
+  }
+  await wait(340);
 }
-async function toggleDone(entry) {
-  const done = !entry.done;
-  entry.done = done; render();
-  const { data, error } = await sb.from('np_entries').update({ done }).eq('id', entry.id).select().single();
-  if (error) { entry.done = !done; render(); return toast(errText(error)); }
+async function setDone(id, done, li) {
+  const mark = d => { const e = state.entries.find(x => x.id === id); if (e) upsertLocal({ ...e, done: d }); };
+  const save = sb.from('np_entries').update({ done }).eq('id', id).select().single().then(r => r); // sofort speichern, die Bewegung läuft nebenher
+  live.hold++; // Live-Meldungen zeichnen die Liste erst nach der Bewegung neu
+  try {
+    if (li && done && state.hideDone && li.closest('#list')) { paint(li, li.offsetWidth, 220); await wait(200); await collapse(li); } // Erledigte sind ausgeblendet: hinaus
+    else if (li) {
+      const c = li.querySelector('.check span');
+      if (c) { c.style.background = done ? 'var(--c)' : 'transparent'; c.innerHTML = done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''; }
+      li.classList.remove('full', 'open'); if (swipe.open === li) swipe.open = null;
+      const ms = settle(li, 0);
+      li.classList.add('show-l'); li.style.setProperty('--p', 1); // Grün bleibt dahinter, bis die Karte wieder da ist
+      await wait(calm() ? 0 : ms * 0.75); // die Bewegung ist da schon praktisch am Ziel
+    }
+    mark(done); await glide(id);
+  } finally { live.hold--; if (live.late && !live.hold) { live.late = false; render(); } }
+  const { data, error } = await save;
+  if (error) { mark(!done); glide(id); toast(errText(error)); return false; }
   upsertLocal(data); render();
+  return true;
 }
+const doneMsg = (entry, done) => entry.category === 'watch' ? (done ? 'Gesehen' : 'Wieder auf der Watchlist') : done ? 'Erledigt' : 'Wieder offen';
+// Ganz durchgewischt: ohne Rückfrage, dafür mit „Rückgängig“ (Milos Wunsch). Löschen fragt immer
+async function swipeDone(entry, li) {
+  const done = !entry.done;
+  if (await setDone(entry.id, done, li)) toast(doneMsg(entry, done), async () => { if (await setDone(entry.id, !done)) toast('Rückgängig gemacht'); });
+}
+const toggleDone = entry => setDone(entry.id, !entry.done);
 
 /* ---------- Editor ---------- */
 applySettings({});
@@ -1041,7 +1074,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-23.4'; // must match the newest version in changelog.json
+const BUILD = '2026-12-23.5'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
