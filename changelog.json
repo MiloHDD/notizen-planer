@@ -1,5 +1,13 @@
 [
   {
+    "version": "2026-12-23.7",
+    "date": "2026-12-23",
+    "title": "Grüner Balken beim Abhaken",
+    "items": [
+      "Beim Durchwischen läuft der grüne Balken jetzt einmal ganz durch, wie der rote beim Löschen. Danach kommt der Eintrag mit Haken zurück"
+    ]
+  },
+  {
     "version": "2026-12-23.6",
     "date": "2026-12-23",
     "title": "Erinnerungen auf Android einschalten",

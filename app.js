@@ -666,14 +666,15 @@ async function setDone(id, done, li) {
   const save = sb.from('np_entries').update({ done }).eq('id', id).select().single().then(r => r); // sofort speichern, die Bewegung läuft nebenher
   live.hold++; // Live-Meldungen zeichnen die Liste erst nach der Bewegung neu
   try {
-    if (li && done && state.hideDone && li.closest('#list')) { paint(li, li.offsetWidth, 220); await wait(200); await collapse(li); } // Erledigte sind ausgeblendet: hinaus
+    if (li) { li.classList.add('full'); paint(li, li.offsetWidth, calm() ? 0 : 220); await wait(calm() ? 0 : 340); } // Grün läuft einmal ganz durch, wie Rot beim Löschen
+    if (li && done && state.hideDone && li.closest('#list')) await collapse(li); // Erledigte sind ausgeblendet: hinaus
     else if (li) {
       const c = li.querySelector('.check span');
       if (c) { c.style.background = done ? 'var(--c)' : 'transparent'; c.innerHTML = done ? '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg>' : ''; }
       li.classList.remove('full', 'open'); if (swipe.open === li) swipe.open = null;
-      const ms = settle(li, 0);
+      paint(li, 0, calm() ? 0 : 320);
       li.classList.add('show-l'); li.style.setProperty('--p', 1); // Grün bleibt dahinter, bis die Karte wieder da ist
-      await wait(calm() ? 0 : ms * 0.75); // die Bewegung ist da schon praktisch am Ziel
+      await wait(calm() ? 0 : 240); // die Bewegung ist da schon praktisch am Ziel
     }
     mark(done); await glide(id);
   } finally { live.hold--; if (live.late && !live.hold) { live.late = false; render(); } }
@@ -1074,7 +1075,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-23.6'; // must match the newest version in changelog.json
+const BUILD = '2026-12-23.7'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
