@@ -1024,6 +1024,8 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
 .alb-fuss .link{padding:0;min-height:44px;white-space:nowrap}
 .alb-tun{display:flex;gap:8px;margin:0 0 6px}
 .alb-tun .btn{flex:1 1 auto;padding:0 12px}
+.alb-umzug{margin-top:12px;padding:12px 14px;border-radius:var(--radius);background:var(--soft);font-size:15px}
+.alb-umzug p{margin:0 0 10px}.alb-umzug div{display:flex;flex-wrap:wrap;gap:8px}
 /* Formular: jedes Foto mit kleinem Text, das erste ist das Titelbild */
 .alb-liste{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:10px}
 .alb-liste li{display:flex;gap:12px;align-items:center;padding:8px;border:1.5px solid var(--line);border-radius:var(--radius)}

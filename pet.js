@@ -320,7 +320,7 @@ const TEST_RPC = {
   },
   np_pet_photo(p, st) {
     const mine = p.games?.[state.user.id] || {}, first = mine.foto?.day !== st.day;
-    return [{ games: { ...p.games, [state.user.id]: { ...mine, foto: { day: st.day } } } }, first ? 8 : 2, first ? PAY.photo : 0, `hat ein Foto geschickt${first ? ' (+1 Münze)' : ''}`];
+    return [{ games: { ...p.games, [state.user.id]: { ...mine, foto: { day: st.day } } } }, first ? 8 : 2, first ? PAY.photo : 0, `hat eine Erinnerung gebracht${first ? ' (+1 Münze)' : ''}`];
   },
   np_pet_play(p, st, { p_game, p_score }) {
     const mine = p.games?.[state.user.id] || {}, old = mine[p_game], bath = p_game === 'bad', at = new Date(now()).toISOString(), first = old?.day !== st.day;
@@ -939,7 +939,7 @@ async function adminLoad() {
 function adminRender(r) {
   ad.log = (r.log || []).map(l => ({ at: l.at, txt: l.txt }));
   const st = status(r), worn = r.worn || {}, owned = r.owned || [];
-  const wear = ITEMS.filter(i => i.slot !== 'snack' && !(TEST && i.slot === 'deko')); // Deko kennt die Datenbank noch nicht
+  const wear = ITEMS.filter(i => i.slot !== 'snack');
   $('ad-pet-form').innerHTML = `
     <div class="adp-top"><div class="adp-prev" id="adp-prev"></div><div><b id="adp-title"></b><p class="muted small" id="adp-sub"></p></div></div>
     <div class="adp-grid">
@@ -975,7 +975,7 @@ function adminLog() {
 function adminRead() {
   const v = id => $(id).value;
   const owned = [...document.querySelectorAll('.adp-items li')].filter(li => li.querySelector('.adp-own').checked).map(li => li.dataset.id);
-  const worn = {};
+  const worn = ad.row.worn?.regal ? { regal: ad.row.worn.regal } : {}; // weggeräumtes Regal behalten
   document.querySelectorAll('.adp-items li').forEach(li => { if (li.querySelector('.adp-wear.on') && owned.includes(li.dataset.id)) worn[li.dataset.slot] = li.dataset.id; });
   return {
     name: v('adp-name').trim(), species: v('adp-species'),
