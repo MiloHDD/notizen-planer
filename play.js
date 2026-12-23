@@ -55,7 +55,7 @@ async function save(id, score) {
 function menu() {
   reset();
   const st = P.status(), egg = st.stage.id === 'egg', sick = st.mood === 'sick';
-  const hint = egg ? 'Spielen geht, sobald das Ei geschlüpft ist.' : sick ? `${esc(Cap(catName()))} ist zu schlapp zum Spielen. Erst füttern, dann geht’s wieder.` : `${st.bored ? `${esc(Cap(catName()))} will unbedingt spielen!` : 'Ein Spiel am Tag muss sein.'} Jedes bringt dir einmal am Tag eine Münze.`;
+  const hint = egg ? 'Spielen geht, sobald das Ei geschlüpft ist.' : sick ? `${esc(Cap(catName()))} ist zu schlapp zum Spielen. Erst füttern, dann geht’s wieder.` : `${st.bored ? `${esc(Cap(catName()))} will unbedingt spielen!` : 'Ein Spiel am Tag muss sein.'} ${P.rate('game') ? `Jedes bringt dir einmal am Tag ${P.muenzen(P.rate('game'))}.` : ''}`;
   body.innerHTML = `
     <div class="pg-top"><div class="shop-preview">${cat(egg || sick ? st.mood : 'happy', 120)}</div><div><h2>Spielen</h2><p class="muted small">${hint}</p></div></div>
     <div class="pg-menu">${GAMES.filter(g => !g.noScore).map(g => `<button type="button" class="pg-card" data-game="${g.id}" ${egg || sick ? 'disabled' : ''}><span class="pg-ico" aria-hidden="true">${g.icon}</span><span><b>${g.name}</b><small>${esc(bestTxt(g.id))}</small></span></button>`).join('')}</div>

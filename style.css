@@ -295,7 +295,7 @@ input[type=color]{width:52px;height:46px;padding:4px;flex:none;margin:0 0 10px;c
 .radio:has(input:checked){border-color:var(--accent)}
 @media (max-width:640px){
   .wrap.admin{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
-  .panel{padding:16px 14px}
+  .panel{padding:16px 14px;scroll-margin-top:175px}
   .ad-list li .grow{display:none}
   .ad-list li .btn{flex:1 1 auto;justify-content:center}
   .bk-info{flex-basis:100%}
@@ -710,6 +710,14 @@ button.pet-chip{cursor:pointer;padding:4px 8px}
 .adp-log .adp-txt{margin:2px 0 0;min-height:0;resize:vertical;padding:8px 10px;font-size:15px}
 #adp-log-add{margin-top:8px}
 .adp-actions{margin-top:20px}
+@media (max-width:380px){.panel{scroll-margin-top:220px}}
+.rate-list li{flex-wrap:nowrap;padding:8px 8px 8px 12px}
+.rate-list label{flex:1;min-width:0;margin:0;color:var(--ink);font-weight:600}
+.rate-list small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.rate-num{flex:none;display:flex;gap:4px;align-items:center}
+.rate-num input{width:60px;margin:0;min-height:44px;padding:0 4px;text-align:center;appearance:textfield;-moz-appearance:textfield}
+.rate-num input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.ad-list.rate-list .rate-num .btn{flex:none;width:44px;min-height:44px;padding:0;justify-content:center;font-size:20px}
 
 /* Dunkle Farbthemen haben helle Knöpfe: dunkle Schrift darauf ist besser lesbar */
 [data-theme=rose],[data-theme=ozean],[data-theme=wald],[data-theme=lavendel],[data-theme=winter]{--accent-ink:light-dark(#ffffff,#10151c)}

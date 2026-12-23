@@ -24,8 +24,26 @@ const ITEMS = [
   { id: 'baum', slot: 'deko', price: 180, icon: '🌸', name: 'Erinnerungsbaum', note: 'Wächst mit jedem Foto' },
   { id: 'sterne', slot: 'deko', price: 220, icon: '⭐', name: 'Sternenhimmel', note: '24 Fotos werden ein Herz' },
 ];
-// Belohnungen, müssen zu den np_pet_*-Funktionen in der Datenbank passen
-const PAY = { meal: 1, pat: 1, game: 1, photo: 1 };
+// Münzwerte: [id, Name, Standard, Zusatz]. Standard muss zu np_pet_rate in der Datenbank passen, Geändertes steht in np_pet.rates
+const RATES = [
+  ['Einträge', [
+    ['new', 'Neuer Eintrag', 1],
+    ['done_notiz', c => `${c} abgeschlossen`, 0], ['done_todo', c => `${c} erledigt`, 3], ['done_date', c => `${c} erledigt`, 3],
+    ['done_watch', 'Film oder Serie gesehen', 3], ['done_sonstiges', c => `${c} erledigt`, 3],
+    ['day_max', 'Höchstens am Tag', 15, 'für alle Einträge zusammen'],
+  ]],
+  ['Kätzchen', [
+    ['meal', 'Mahlzeit', 1, 'jede der drei am Tag'], ['pat', 'Streicheln', 1, 'einmal am Tag für jeden'],
+    ['game', 'Spiel', 1, 'jedes Spiel einmal am Tag für jeden'], ['bath', 'Schaumbad', 1, 'einmal am Tag für jeden'],
+    ['photo', 'Erinnerungsbuch', 1, 'das erste am Tag für jeden'], ['egg', 'Ei wärmen', 1, 'einmal am Tag, nur solange es ein Ei ist'],
+  ]],
+  ['Gemeinsam', [['both', 'Beide am selben Tag da', 3]]],
+];
+const STD = Object.fromEntries(RATES.flatMap(([, l]) => l.map(r => [r[0], r[2]])));
+const rate = k => pet.row?.rates?.[k] ?? STD[k];
+const muenzen = n => `${n} ${n === 1 ? 'Münze' : 'Münzen'}`;
+const plus = n => n > 0 ? ` (+${muenzen(n)})` : '';
+const rateName = ([id, name]) => typeof name === 'function' ? name(window.NP.catOf(id.slice(5)).label) : name;
 const SLOTS = [['snack', 'Snacks'], ['hat', 'Kopf'], ['eyes', 'Brillen'], ['neck', 'Hals'], ['room', 'Zimmer'], ['deko', 'Deko']];
 // Was ohne Kauf da ist
 const FREI = { room: { id: 'nacht', slot: 'room', price: 0, icon: '🌙', name: 'Nachtzimmer', free: true }, deko: { id: 'regal', slot: 'deko', price: 0, icon: '📚', name: 'Bücherregal', note: 'Kostenlos dabei', free: true } };
@@ -300,11 +318,11 @@ const TEST_RPC = {
   np_pet_feed(p, st) {
     if (st.fed) throw new Error('pet_already_fed');
     const { mday, meal } = mealNow(st.day, st.hour);
-    return [{ last_fed_day: mday, last_fed_by: state.user.id, last_fed_at: new Date(now()).toISOString(), meals: { ...st.eaten, day: mday, [meal.id]: state.user.id } }, 4, PAY.meal, `hat ${meal.name} serviert (+1 Münze)`];
+    return [{ last_fed_day: mday, last_fed_by: state.user.id, last_fed_at: new Date(now()).toISOString(), meals: { ...st.eaten, day: mday, [meal.id]: state.user.id } }, 4, rate('meal'), `hat ${meal.name} serviert${plus(rate('meal'))}`];
   },
   np_pet_pat(p, st) {
     const first = p.pats?.[state.user.id] !== st.day;
-    return [{ pats: { ...p.pats, [state.user.id]: st.day } }, 3, first ? PAY.pat : 0, first && 'hat gestreichelt (+1 Münze)'];
+    return [{ pats: { ...p.pats, [state.user.id]: st.day } }, 3, first ? rate('pat') : 0, first && `hat gestreichelt${plus(rate('pat'))}`];
   },
   np_pet_buy(p, st, { p_item }) {
     const it = ITEMS.find(i => i.id === p_item), snack = it.slot === 'snack';
@@ -320,13 +338,13 @@ const TEST_RPC = {
   },
   np_pet_photo(p, st) {
     const mine = p.games?.[state.user.id] || {}, first = mine.foto?.day !== st.day;
-    return [{ games: { ...p.games, [state.user.id]: { ...mine, foto: { day: st.day } } } }, first ? 8 : 2, first ? PAY.photo : 0, `hat ein Foto geschickt${first ? ' (+1 Münze)' : ''}`];
+    return [{ games: { ...p.games, [state.user.id]: { ...mine, foto: { day: st.day } } } }, first ? 8 : 2, first ? rate('photo') : 0, `hat ein Foto geschickt${first ? plus(rate('photo')) : ''}`];
   },
   np_pet_play(p, st, { p_game, p_score }) {
-    const mine = p.games?.[state.user.id] || {}, old = mine[p_game], bath = p_game === 'bad', at = new Date(now()).toISOString(), first = old?.day !== st.day;
+    const mine = p.games?.[state.user.id] || {}, old = mine[p_game], bath = p_game === 'bad', at = new Date(now()).toISOString(), first = old?.day !== st.day, n = first ? rate(bath ? 'bath' : 'game') : 0;
     const best = bath ? null : old?.best == null ? p_score : Math[p_game === 'paare' ? 'min' : 'max'](old.best, p_score);
     return [{ games: { ...p.games, [state.user.id]: { ...mine, [p_game]: { best, day: st.day } } }, ...(bath ? { clean: 100, clean_at: at } : { fun: Math.min(100, st.fun + 50), fun_at: at }) },
-      first ? 6 : 2, first ? PAY.game : 0, first && (bath ? 'hat gebadet: alles wieder sauber (+1 Münze)' : 'hat gespielt (+1 Münze)')];
+      first ? 6 : 2, n, first && (bath ? 'hat gebadet: alles wieder sauber' : 'hat gespielt') + plus(n)];
   },
 };
 function testRpc(fn, args) {
@@ -341,7 +359,7 @@ async function rpc(fn, args) {
   if (error) throw error;
   return data;
 }
-const PET_ERR = { pet_already_fed: 'Diese Mahlzeit gab es schon. Bis zur nächsten!', pet_coins: 'Dafür reichen die Münzen noch nicht.', pet_owned: 'Das habt ihr schon.', pet_egg: 'Snacks gibt es erst, wenn das Kätzchen geschlüpft ist.', pet_bad_name: 'Der Name darf 1 bis 16 Zeichen haben.', pet_bad_msg: 'Die Botschaft darf bis zu 140 Zeichen haben.', pet_bad_species: 'Diese Katze gibt es nicht.' };
+const PET_ERR = { pet_already_fed: 'Diese Mahlzeit gab es schon. Bis zur nächsten!', pet_coins: 'Dafür reichen die Münzen noch nicht.', pet_owned: 'Das habt ihr schon.', pet_egg: 'Snacks gibt es erst, wenn das Kätzchen geschlüpft ist.', pet_bad_name: 'Der Name darf 1 bis 16 Zeichen haben.', pet_bad_msg: 'Die Botschaft darf bis zu 140 Zeichen haben.', pet_bad_species: 'Diese Katze gibt es nicht.', pet_bad_rate: 'Bitte nur ganze Zahlen eintragen, höchstens 99 (am Tag höchstens 999).' };
 const petErr = e => { const m = String(e?.message || ''); const k = Object.keys(PET_ERR).find(k => m.includes(k)); return k ? PET_ERR[k] : errText(e); };
 
 function setRow(r) {
@@ -570,7 +588,7 @@ async function finishMeal(dish) {
     setRow(await rpc('np_pet_feed'));
     if (!pet.anim) { // sonst wird gerade das Wachsen gefeiert
       bounce(hit ? 'spin' : 'hop', 1000); fx(hit ? '💖' : '💜', hit ? 9 : 5);
-      say(`${hit ? aus(TXT.treffer) : aus(TXT.daneben, { g: wish[1] })} (+1 Münze)`);
+      say(`${hit ? aus(TXT.treffer) : aus(TXT.daneben, { g: wish[1] })}${plus(rate('meal'))}`);
     }
     if (!TEST) notifyPartner('fed');
   } catch (e) { toast(petErr(e)); } finally { pet.busy = false; paint(); }
@@ -639,7 +657,7 @@ async function feed() {
   pet.busy = true; pet.wakeUntil = Date.now() + 120000; paint();
   try {
     setRow(await rpc('np_pet_feed'));
-    if (stageOf(pet.row.care_days).id === 'egg') { bounce('wobble', 1200); fx('🔥', 4); say('Ahh, schön warm! (+1 Münze)'); }
+    if (stageOf(pet.row.care_days).id === 'egg') { bounce('wobble', 1200); fx('🔥', 4); say(`Ahh, schön warm!${plus(rate('egg'))}`); }
     if (!TEST) notifyPartner('fed');
   } catch (e) { toast(petErr(e)); } finally { pet.busy = false; paint(); }
 }
@@ -759,7 +777,7 @@ async function pat() {
   fx(egg ? '✨' : '💜', 3);
   if (Date.now() - patT < 1500) return; // nicht jedes Antippen speichern
   patT = Date.now();
-  try { const before = view().coins, r = await rpc('np_pet_pat'); setRow(r); if (r.coins > before) toast('+1 Münze fürs Streicheln'); } catch (e) { console.warn(e); }
+  try { const before = view().coins, r = await rpc('np_pet_pat'); setRow(r); if (r.coins > before) toast(`+${muenzen(r.coins - before)} fürs Streicheln`); } catch (e) { console.warn(e); }
 }
 
 /* Foto fürs Album: fliegt zum Kätzchen, das freut sich. Fertig, wenn es zu Ende geschaut hat */
@@ -783,7 +801,7 @@ async function nimmFoto(url, text, aufhaengen) {
     el.remove(); look(0, 0);
   }
   if (view().care_days >= 2) {
-    try { const vor = view().coins, r = await rpc('np_pet_photo'); setRow(r); if (r.coins > vor) toast('+1 Münze für die Erinnerung'); } catch (e) { console.warn('photo', e); }
+    try { const vor = view().coins, r = await rpc('np_pet_photo'); setRow(r); if (r.coins > vor) toast(`+${muenzen(r.coins - vor)} für die Erinnerung`); } catch (e) { console.warn('photo', e); }
   }
   aufhaengen?.();
   say(text); fx('💜', 6);
@@ -808,7 +826,7 @@ function renderShop() {
     else btn = `<button type="button" class="btn small-btn primary" data-buy="${i.id}" ${p.coins < i.price ? 'disabled' : ''}>🪙 ${i.price}</button>`;
     return `<li class="shop-item${worn ? ' worn' : ''}"><span class="shop-ico">${i.icon}</span><span class="shop-name">${esc(i.name)}${i.note ? `<small>${i.note}</small>` : ''}${owned && i.slot !== 'snack' ? '<small>gehört euch</small>' : i.slot !== 'snack' ? `<button type="button" class="shop-try" data-try="${i.id}" aria-pressed="${tryOn[i.slot] === i.id}">${tryOn[i.slot] === i.id ? (kleid ? '✓ Anprobiert' : '✓ Wird gezeigt') : (kleid ? '👀 Anprobieren' : '👀 Ansehen')}</button>` : ''}</span>${btn}</li>`;
   }).join('');
-  $('shop-note').textContent = egg && pet.shopSlot === 'snack' ? 'Snacks gibt es, sobald das Kätzchen geschlüpft ist. Sachen zum Anziehen könnt ihr schon kaufen.' : 'Münzen gibt es fürs Füttern, Streicheln, Spielen, abgehakte To-dos, neue Einträge und wenn ihr beide am selben Tag reinschaut.';
+  $('shop-note').textContent = egg && pet.shopSlot === 'snack' ? 'Snacks gibt es, sobald das Kätzchen geschlüpft ist. Sachen zum Anziehen könnt ihr schon kaufen.' : 'Wofür es wie viele Münzen gibt, steht in der Hilfe (?) beim Kätzchen.';
   const trying = Object.keys(tryOn).length > 0, look = { ...p.worn, ...tryOn };
   const deko = pet.shopSlot === 'deko' || tryOn.deko ? window.NPalbum?.vorschau(look.deko, look.regal !== 'aus') : '';
   $('shop-preview').className = 'shop-preview room-' + (look.room || 'nacht') + (deko ? ' mit-deko' : '');
@@ -912,7 +930,7 @@ $('pet-msg').addEventListener('click', async e => {
   try { setRow(await rpc('np_pet_msg_seen')); fx('💜', 4); } catch (err) { toast(petErr(err)); }
 });
 $('pet-buddy').onclick = () => { state.tab = 'pet'; window.NP.store?.set('tab', 'pet'); window.NP.render(); window.scrollTo({ top: 0 }); };
-$('pet-help-btn').onclick = () => $('d-pet-help').showModal();
+$('pet-help-btn').onclick = () => { helpCoins(); $('d-pet-help').showModal(); };
 
 $('pet-test-ff').onclick = () => { testState({ shift: testState().shift + 6 }); if (meal.on) closeMeal(); pet.lineKey = ''; pet.until = 0; paint(); };
 // Testversion: alle Aktionen der Reihe nach ansehen
@@ -925,6 +943,19 @@ $('pet-test-act').onclick = () => {
 };
 $('pet-test-reset').onclick = () => { window.NP.store.set('petTest3', null); pet.lineKey = ''; pet.until = 0; paint(); };
 
+// Hilfe: zeigt immer die Werte, die gerade gelten. Was nichts gibt, steht nicht da
+function helpCoins() {
+  const list = ids => ids.filter(([k]) => rate(k)).map(([k, t]) => `${t} +${rate(k)}`).join(', ');
+  const all = Object.fromEntries(RATES[0][1].map(r => [r[0], rateName(r)]));
+  const cat = list([['meal', 'jede Mahlzeit'], ['pat', 'Streicheln'], ['game', 'jedes Spiel'], ['bath', 'Schaumbad'], ['photo', 'Erinnerungsbuch']]);
+  const ent = rate('day_max') ? list(Object.keys(all).filter(k => k !== 'day_max').map(k => [k, all[k]])) : '';
+  $('help-coins').textContent = [
+    cat && `Beim Kätzchen: ${cat} (Streicheln, Baden, Erinnerungsbuch und jedes Spiel zählen einmal am Tag für jeden).`,
+    ent && `Einträge: ${ent} (zusammen höchstens ${rate('day_max')} am Tag).`,
+    rate('both') && `Ihr beide am selben Tag da: +${rate('both')}.`,
+  ].filter(Boolean).join(' ') || 'Gerade gibt es für nichts Münzen.';
+}
+
 /* ---------- Admin: Kätzchen bearbeiten (nur Admin, im Admin-Bereich) ---------- */
 const ad = { row: null, log: [] };
 const STAGE_DAYS = { egg: 0, baby: 2, kind: 9, gross: 29 };
@@ -933,6 +964,7 @@ async function adminLoad() {
   if (!box) return;
   box.innerHTML = '<p class="muted small">Lade Kätzchen …</p>';
   try { ad.row = await rpc('np_admin_pet'); } catch (e) { box.innerHTML = `<p class="muted small">${esc(petErr(e))}</p>`; return; }
+  ratesRender(ad.row?.rates);
   if (!ad.row) { box.innerHTML = '<p class="muted small">Noch kein Kätzchen da. Es entsteht, sobald jemand den Kätzchen-Tab öffnet.</p>'; return; }
   adminRender(ad.row);
 }
@@ -1026,8 +1058,33 @@ document.addEventListener('click', async e => {
   }
 });
 
+/* ---------- Admin: Münzwerte ---------- */
+function ratesRender(r = {}) {
+  $('ad-rates').innerHTML = RATES.map(([title, rows]) => `<h3>${title}</h3><ul class="ad-list rate-list">${rows.map(row => {
+    const [id, , std, note] = row;
+    return `<li><label for="rt-${id}">${esc(rateName(row))}<small>${note ? note + ' · ' : ''}Standard ${std}</small></label>
+      <span class="rate-num"><button type="button" class="btn" data-step="-1" aria-label="weniger">−</button><input id="rt-${id}" data-rate="${id}" type="number" min="0" max="${id === 'day_max' ? 999 : 99}" step="1" inputmode="numeric" value="${r[id] ?? std}"><button type="button" class="btn" data-step="1" aria-label="mehr">+</button></span></li>`;
+  }).join('')}</ul>`).join('');
+}
+$('ad-rates').addEventListener('click', e => {
+  const b = e.target.closest('[data-step]'); if (!b) return;
+  const i = b.parentNode.querySelector('input');
+  i.value = Math.max(0, Math.min(+i.max, (parseInt(i.value, 10) || 0) + +b.dataset.step));
+});
+$('ad-rates-std').onclick = () => { ratesRender(); toast('Standardwerte eingetragen. Zum Übernehmen auf Speichern tippen.'); };
+$('ad-rates-save').onclick = async () => {
+  const p = {};
+  for (const i of document.querySelectorAll('[data-rate]')) {
+    const n = Number(i.value);
+    if (i.value.trim() === '' || !Number.isInteger(n) || n < 0 || n > +i.max) { i.focus(); return toast(`Bitte eine ganze Zahl von 0 bis ${i.max} eintragen.`); }
+    p[i.dataset.rate] = n;
+  }
+  try { const r = await rpc('np_admin_rates_save', { p }); setRow({ ...r }); if (ad.row) ad.row.rates = r.rates; ratesRender(r.rates); toast('Münzwerte gespeichert, sie gelten ab sofort'); }
+  catch (e) { toast(petErr(e)); }
+};
+
 window.NPpet = {
-  tabHtml, bnavHtml, paint, catSvg, adminLoad, get row() { return view(); }, PAY,
+  tabHtml, bnavHtml, paint, catSvg, adminLoad, get row() { return view(); }, rate, muenzen,
   // für play.js
   TEST, now, status, rpc, setRow, needs, testState, dirtSpots, dirtBlob, dirtCount,
   wake() { pet.wakeUntil = Date.now() + 120000; paint(); },

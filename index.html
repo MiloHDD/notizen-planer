@@ -153,7 +153,7 @@
       <div class="brand"><div><h1>Admin-Bereich</h1><p class="muted small">Nur für dich sichtbar</p></div></div>
     </div>
     <nav class="ad-nav" id="ad-nav">
-      <a href="#ad-general">Allgemein</a><a href="#ad-members">Mitglieder</a><a href="#ad-pet">Kätzchen</a><a href="#ad-backups">Backups</a><a href="#ad-versions">Website-Versionen</a>
+      <a href="#ad-general">Allgemein</a><a href="#ad-members">Mitglieder</a><a href="#ad-pet">Kätzchen</a><a href="#ad-coins">Münzen</a><a href="#ad-backups">Backups</a><a href="#ad-versions">Website-Versionen</a>
     </nav>
   </header>
   <main class="wrap admin">
@@ -182,6 +182,13 @@
       <h2>Kätzchen</h2>
       <p class="muted">Hier kannst du alles am Kätzchen geradebiegen, falls etwas falsch eingetragen ist.</p>
       <div id="ad-pet-form"></div>
+    </section>
+
+    <section class="panel" id="ad-coins">
+      <h2>Münzen</h2>
+      <p class="muted">So viele Münzen gibt es wofür. Bei 0 gibt es nichts. Änderungen gelten ab dem Speichern für euch beide, schon verdiente Münzen bleiben.</p>
+      <div id="ad-rates"></div>
+      <div class="row adp-actions"><button class="btn" id="ad-rates-std" type="button">Standard wiederherstellen</button><span class="grow"></span><button class="btn primary" id="ad-rates-save" type="button">Speichern</button></div>
     </section>
     <section class="panel" id="ad-backups">
       <h2>Backups</h2>
@@ -408,11 +415,11 @@
       <li><b>🛁 Baden:</b> Mit der Zeit wird es schmutzig, etwa alle 2 Tage muss es in die Wanne. Die Flecken seht ihr.</li>
       <li><b>🧶 Spielen:</b> Einmal am Tag will es spielen: Leckerli fangen, Versteckspiel oder Paare finden. Eure Rekorde stehen im Menü.</li>
       <li><b>🥺 Schmutzig oder gelangweilt?</b> Dann wird es nicht mehr richtig glücklich, und ganz vergessen wird es traurig.</li>
-      <li><b>🪙 Münzen:</b> Jede Mahlzeit +1, Streicheln, Baden und jedes Spiel einmal am Tag +1 für jeden, neuer Eintrag +1, To-do erledigt oder Film gesehen +3 (durch Einträge höchstens 15 am Tag), ihr beide am selben Tag da +3.</li>
+      <li><b>🪙 Münzen:</b> <span id="help-coins"></span></li>
       <li><b>🔥 Serie:</b> zählt die Tage in Folge, an denen ihr beide reingeschaut habt.</li>
       <li><b>👀 Anprobieren:</b> Im Shop könnt ihr alles kostenlos anprobieren, bevor ihr es kauft, auch mehrere Sachen zusammen.</li>
       <li><b>💌 Botschaft:</b> Das Kätzchen richtet dem anderen eine kurze Nachricht aus.</li>
-      <li><b>📸 Erinnerungen:</b> Schickt ihm Fotos von euch. Daraus wird ein Buch im Regal, mit ein paar lieben Worten dazu. In ein Buch passen bis zu 10 Fotos: ein Titelbild und weitere Seiten, jede mit einem kleinen Text von euch oder vom Kätzchen. Im Shop unter „Deko“ gibt es Lichterkette, Erinnerungsbaum und Sternenhimmel für eure Fotos. Dort könnt ihr auch das Regal wegräumen, eure Bücher findet ihr dann weiter unten unter „Erinnerungen“. Das erste Buch am Tag bringt +1 Münze.</li>
+      <li><b>📸 Erinnerungen:</b> Schickt ihm Fotos von euch. Daraus wird ein Buch im Regal, mit ein paar lieben Worten dazu. In ein Buch passen bis zu 10 Fotos: ein Titelbild und weitere Seiten, jede mit einem kleinen Text von euch oder vom Kätzchen. Im Shop unter „Deko“ gibt es Lichterkette, Erinnerungsbaum und Sternenhimmel für eure Fotos. Dort könnt ihr auch das Regal wegräumen, eure Bücher findet ihr dann weiter unten unter „Erinnerungen“.</li>
       <li><b>🌙 Nachts</b> (22 bis 7 Uhr) schläft es. Antippen weckt es kurz.</li>
     </ul>
   </div>
