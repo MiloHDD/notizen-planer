@@ -171,21 +171,21 @@ function regalKlein(l, neu) {
   const b = l.slice(-12).reverse().map((m, i) => { const h = hash(m.id + i); return `<i class="${m.id && m.id === neu ? 'neu' : ''}" style="--c:${farbe(m)};--h:${66 + h % 34}%;--b:${8 + h % 4}"></i>`; });
   return `<button type="button" class="pet-regal" data-alb="alle" aria-label="Bücherregal mit ${alle.length} ${alle.length === 1 ? 'Erinnerung' : 'Erinnerungen'} öffnen"><span>${b.slice(0, 6).join('')}</span><span>${b.slice(6).join('')}</span></button>`;
 }
-// Deko gibt es im Shop (pet.js: ITEMS, Platz „deko“), das Regal steht immer da
+// Deko gibt es im Shop (pet.js: ITEMS, Platz „deko“), das Regal hat jeder und kann es dort wegräumen
 const SZENEN = { baum, sterne: himmel };
 const hinten = (id, l, neu) => SZENEN[id] ? `<svg class="szene" viewBox="0 0 350 380" preserveAspectRatio="xMidY${id === 'sterne' ? 'Mid' : 'Max'} meet">${SZENEN[id](l, neu)}</svg>` : id === 'kette' ? kette(l, neu) : '';
-let deko = '';
+let deko = '', mitRegal = true;
 function wand(neu) {
   const l = menge(), el = $('pet-wand');
   el.className = 'pet-wand' + (abend ? ' abend' : '');
-  el.innerHTML = hinten(deko, l, neu) + regalKlein(l, neu);
+  el.innerHTML = hinten(deko, l, neu) + (mitRegal ? regalKlein(l, neu) : '');
 }
-// pet.js meldet bei jedem Zeichnen Zimmer, Uhrzeit und Deko
-function raum(id, dunkel, d) { if (id === zimmer && dunkel === abend && d === deko) return; zimmer = id; abend = dunkel; deko = d; wand(); }
+// pet.js meldet bei jedem Zeichnen Zimmer, Uhrzeit, Deko und ob das Regal steht
+function raum(id, dunkel, d, r) { if (id === zimmer && dunkel === abend && d === deko && r === mitRegal) return; zimmer = id; abend = dunkel; deko = d; mitRegal = r; wand(); }
 // Kleines Bild für den Shop, mit euren Fotos oder Beispielen
-function vorschau(id) {
+function vorschau(id, regalAn) {
   const l = menge(), voll = Array.from({ length: Math.max(l.length, 11) }, (_, i, q = l.length ? l : MUSTER) => q[i % q.length]);
-  return `<div class="shop-deko" inert><div class="pet-wand abend">${hinten(id, voll)}${regalKlein(voll)}</div></div>`;
+  return `<div class="shop-deko" inert><div class="pet-wand abend">${hinten(id, voll)}${regalAn ? regalKlein(voll) : ''}</div></div>`;
 }
 
 const dlg = $('d-pet-album'), body = $('alb-body');
