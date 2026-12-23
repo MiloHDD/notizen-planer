@@ -1075,7 +1075,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-23.7'; // must match the newest version in changelog.json
+const BUILD = '2026-12-23.8'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
@@ -1170,7 +1170,9 @@ const push = { sub: null, on: false, busy: false, err: '' };
 const within = (p, ms, name) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(name + ': keine Antwort')), ms))]);
 const isSamsung = /SamsungBrowser/.test(navigator.userAgent);
 const pushHelp = () => isSamsung
-  ? 'So geht es: 1. Handy-Einstellungen → Benachrichtigungen → App-Benachrichtigungen: „Samsung Internet“ und diese App einschalten. 2. Samsung Internet öffnen → Menü → Einstellungen → Benachrichtigungen: für milohdd.github.io erlauben. 3. Diese App ganz schließen, neu öffnen und hier noch mal einschalten.'
+  ? (standalone
+    ? `So geht es: Öffne den Samsung Browser selbst (nicht diese App), gib dort ${location.host}${location.pathname.replace(/\/$/, '')} ein und schalte die Erinnerungen dort ein. Danach diese App ganz schließen und neu öffnen.`
+    : `So geht es: 1. Handy-Einstellungen → Benachrichtigungen → „Samsung Browser“ einschalten. 2. Links neben der Adresse auf das Symbol tippen und Benachrichtigungen für ${location.host} erlauben. 3. Seite neu laden und hier noch mal einschalten.`)
   : isIOS ? 'So geht es: iPhone-Einstellungen → Mitteilungen → diese App → „Mitteilungen erlauben“. Danach hier noch mal einschalten.'
   : 'So geht es: In den Geräte-Einstellungen unter Benachrichtigungen den Browser und diese App erlauben. Danach die App neu öffnen und hier noch mal einschalten.';
 async function swReg() {
