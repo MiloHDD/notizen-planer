@@ -500,6 +500,7 @@ html{zoom:var(--z)}
 /* Push-Erinnerungen */
 #d-push .p-h{font-size:16px;margin:16px 0 8px}
 #d-push .p-on{margin:10px 0 4px}
+#d-push .p-err{margin:10px 0 0;padding:10px 12px;border-radius:12px;color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,var(--card));overflow-wrap:anywhere}
 #d-push label:has(select){margin-top:14px}
 #d-push .p-note{margin-top:12px}
 .p-chips input:checked+span{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}

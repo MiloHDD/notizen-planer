@@ -1074,7 +1074,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-23.5'; // must match the newest version in changelog.json
+const BUILD = '2026-12-23.6'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
@@ -1164,7 +1164,14 @@ if (neu) document.addEventListener('np:ready', () => {
 const VAPID_KEY = 'BALhbZ9f3RjTFgpu65UBlp10P9UmN_vF5yge61o5yNgK32mXwVzXRK0c_GfGDzijfQpzSJyXQKHg3gAh4w_4fNM';
 const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
-const push = { sub: null, on: false, busy: false };
+const push = { sub: null, on: false, busy: false, err: '' };
+// Manche Browser antworten hier nie (Samsung Internet): nach einer Weile abbrechen statt still zu hängen
+const within = (p, ms, name) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(name + ': keine Antwort')), ms))]);
+const isSamsung = /SamsungBrowser/.test(navigator.userAgent);
+const pushHelp = () => isSamsung
+  ? 'So geht es: 1. Handy-Einstellungen → Benachrichtigungen → App-Benachrichtigungen: „Samsung Internet“ und diese App einschalten. 2. Samsung Internet öffnen → Menü → Einstellungen → Benachrichtigungen: für milohdd.github.io erlauben. 3. Diese App ganz schließen, neu öffnen und hier noch mal einschalten.'
+  : isIOS ? 'So geht es: iPhone-Einstellungen → Mitteilungen → diese App → „Mitteilungen erlauben“. Danach hier noch mal einschalten.'
+  : 'So geht es: In den Geräte-Einstellungen unter Benachrichtigungen den Browser und diese App erlauben. Danach die App neu öffnen und hier noch mal einschalten.';
 async function swReg() {
   return (await navigator.serviceWorker.getRegistration()) || navigator.serviceWorker.register('sw.js');
 }
@@ -1207,6 +1214,8 @@ document.addEventListener('np:ready', syncPush);
 function renderPush() {
   const st = $('p-status'), on = $('p-on');
   $('p-opts').hidden = !push.on; on.hidden = push.on; on.disabled = push.busy;
+  on.textContent = push.busy ? 'Moment …' : push.err ? 'Noch mal versuchen' : 'Erinnerungen einschalten';
+  $('p-err').textContent = push.err; $('p-err').hidden = !push.err;
   if (!pushOk) {
     on.hidden = true;
     st.textContent = isIOS && !standalone
@@ -1214,7 +1223,8 @@ function renderPush() {
       : 'Dieser Browser kann leider keine Push-Nachrichten empfangen.';
   } else if (Notification.permission === 'denied') {
     on.hidden = true;
-    st.textContent = 'Mitteilungen sind für diese App blockiert. Erlaube sie in den Einstellungen (Handy: Einstellungen → Mitteilungen → Planer), dann hier einschalten.';
+    st.textContent = 'Mitteilungen sind für diese App blockiert. ' + pushHelp();
+    $('p-err').hidden = true;
   } else if (push.on) {
     st.textContent = 'An auf diesem Gerät. Änderungen werden sofort gespeichert.';
   } else {
@@ -1223,11 +1233,11 @@ function renderPush() {
 }
 async function openPush() {
   $('d-set').close();
-  push.on = false; push.sub = null; setPushPrefs({});
+  push.on = false; push.sub = null; push.err = ''; setPushPrefs({});
   if (pushOk) {
     try {
       const reg = await navigator.serviceWorker.getRegistration();
-      push.sub = await reg?.pushManager.getSubscription() || null;
+      push.sub = reg && await within(reg.pushManager.getSubscription(), 4000, 'Abfrage') || null;
       if (push.sub && Notification.permission === 'granted') {
         const { data } = await sb.from('np_push_subs').select('hour,leads,kinds').eq('endpoint', push.sub.endpoint).maybeSingle();
         if (data) { push.on = true; setPushPrefs(data); }
@@ -1240,21 +1250,35 @@ async function openPush() {
 $('st-push').onclick = openPush;
 $('p-close').onclick = () => $('d-push').close();
 $('p-on').onclick = async () => {
-  push.busy = true; renderPush();
+  push.busy = true; push.err = ''; renderPush();
+  let step = 'Erlaubnis';
+  const wait = setTimeout(() => { // die Frage vom Handy ist nicht zu sehen
+    if (step === 'Erlaubnis') { push.err = 'Das Handy hat noch nicht geantwortet. Siehst du oben oder unten eine Frage, tippe auf „Zulassen“. Wenn nicht: ' + pushHelp(); push.busy = false; renderPush(); }
+  }, 8000);
   try {
     const perm = await Notification.requestPermission(); // muss direkt nach dem Tippen kommen (iPhone)
-    if (perm !== 'granted') { toast('Ohne Erlaubnis für Mitteilungen geht es leider nicht.'); return; }
-    const reg = await swReg();
-    let sub = await reg.pushManager.getSubscription();
+    clearTimeout(wait);
+    if (perm !== 'granted') { push.err = `Das Handy hat Mitteilungen nicht erlaubt. ${pushHelp()} (${perm})`; return; }
+    push.err = ''; push.busy = true; renderPush();
+    step = 'Dienst';
+    await swReg();
+    const reg = await within(navigator.serviceWorker.ready, 15000, step); // erst wenn der Dienst läuft, klappt die Anmeldung
+    step = 'Abfrage';
+    let sub = await within(reg.pushManager.getSubscription(), 10000, step).catch(() => null);
     const key = b64u(VAPID_KEY);
     const old = sub?.options?.applicationServerKey;
     if (sub && old && new Uint8Array(old).join() !== key.join()) { await sub.unsubscribe(); sub = null; }
-    push.sub = sub || await pushSubscribe(reg);
+    step = 'Anmeldung';
+    push.sub = sub || await within(pushSubscribe(reg), 25000, step).catch(async () => { // Push-Dienst zickt manchmal beim ersten Mal
+      await new Promise(r => setTimeout(r, 1500));
+      return within(pushSubscribe(reg), 25000, step);
+    });
+    step = 'Speichern';
     await savePush();
     push.on = true; toast('Erinnerungen sind an');
   } catch (e) {
-    toast('Einschalten ging nicht' + (e?.message ? ': ' + e.message : ''));
-  } finally { push.busy = false; renderPush(); }
+    push.err = `Einschalten ging nicht (${step}: ${[e?.name, e?.message].filter(Boolean).join(', ') || 'unbekannt'}). ${step === 'Anmeldung' ? pushHelp() : 'Prüfe die Internetverbindung und versuch es noch mal.'}`;
+  } finally { clearTimeout(wait); push.busy = false; renderPush(); }
 };
 let pushSaveT = 0;
 for (const id of ['p-leads', 'p-kinds', 'p-hour']) $(id).addEventListener('change', () => {

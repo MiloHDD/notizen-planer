@@ -1,5 +1,14 @@
 [
   {
+    "version": "2026-12-23.6",
+    "date": "2026-12-23",
+    "title": "Erinnerungen auf Android einschalten",
+    "items": [
+      "Klappt das Einschalten nicht, steht jetzt dauerhaft da, woran es liegt und was du am Handy einstellen musst",
+      "Das Einschalten wartet, bis die App bereit ist, und versucht es bei einem Aussetzer von selbst noch einmal"
+    ]
+  },
+  {
     "version": "2026-12-23.5",
     "date": "2026-12-23",
     "title": "Abhaken läuft jetzt flüssig",
