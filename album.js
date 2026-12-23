@@ -167,8 +167,9 @@ function vorschau(id, regalAn) {
 }
 
 const dlg = $('d-pet-album'), body = $('alb-body');
+let zug = 0; // zählt jede neue Ansicht, damit ein spätes Umblättern nichts überschreibt
 let entwurf = null; // neues oder geändertes Erinnerungsstück im Formular
-function zeige(html) { body.innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+function zeige(html) { zug++; body.innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
 
 let ansicht = 'regal';
 function zeigeAlle() {
@@ -202,17 +203,40 @@ function zeigeSeite(m, frisch, wie = 'auf', s = 0) {
       <p class="alb-wann">${a.icon} ${esc(datum(m.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${m.place && m.title ? ` · ${esc(m.place)}` : ''}</p>
       ${m.photos.length > 1 ? `<div class="alb-mehr">${m.photos.slice(1).map((x, j) => `<button type="button" data-alb="geh" data-to="${i}" data-s="${j + 2}" data-wie="vor" aria-label="Foto ${j + 2} von ${m.photos.length} ansehen"><img src="${esc(url(x))}" alt=""></button>`).join('')}</div>` : ''}
       <button class="alb-post" data-alb="geh" data-to="${i}" data-s="1" data-wie="vor" type="button">💌 ${esc(katze())} hat euch geschrieben</button>`;
-  zeige(`<div class="alb-nav"><button class="link" data-alb="alle" type="button">‹ Regal</button><span class="grow"></span>
+  const html = `<div class="alb-nav"><button class="link" data-alb="alle" type="button">‹ Regal</button><span class="grow"></span>
       ${pfeil(-1, 'zurueck', '‹')}<small>Seite ${s + 1} von ${n}</small>${pfeil(1, 'vor', '›')}</div>
     <div class="buch ${wie}" style="--c:${farbe(m)}"><div class="buch-deckel" aria-hidden="true">${wie === 'auf' ? `<i>${a.icon}</i><b>${esc(titel(m))}</b><small>${esc(jahr(m))}</small>` : ''}</div>
     <article class="alb-seite${frisch ? ' frisch' : ''}"><div class="alb-blatt${s === 1 ? ' nurbrief' : ''}">${inhalt}</div></article></div>
     <div class="alb-fuss"><small>${m.photos.length > 1 ? 'Fotos' : 'Foto'} von ${esc(m.byName)}</small>${s === 1 || (s && !f.text) ? `<button class="link" data-alb="anders" data-id="${esc(m.id)}" data-s="${k}" type="button">✨ Anders erzählen</button>` : ''}</div>
-    <div class="alb-tun"><button class="btn" data-alb="aendern" data-id="${esc(m.id)}" type="button">✏️ Ändern</button><button class="btn danger" data-alb="weg" data-id="${esc(m.id)}" type="button">Löschen</button></div>`);
-  passeEin(); body.querySelector('.alb-foto img')?.addEventListener('load', passeEin, { once: true });
+    <div class="alb-tun"><button class="btn" data-alb="aendern" data-id="${esc(m.id)}" type="button">✏️ Ändern</button><button class="btn danger" data-alb="weg" data-id="${esc(m.id)}" type="button">Löschen</button></div>`;
+  if ((wie === 'vor' || wie === 'zurueck') && body.querySelector('.buch')) return blaettereUm(html, wie === 'vor');
+  zeige(html); passeEin(); body.querySelector('.alb-foto img')?.addEventListener('load', passeEin, { once: true });
+}
+// Das Buch bleibt stehen, nur das Blatt bewegt sich: vorwärts klappt die alte Seite weg, rückwärts legt sich die neue darüber
+let fertig = null; // beendet das laufende Umblättern sofort
+async function blaettereUm(html, vor) {
+  const nr = ++zug, neu = document.createElement('div'); neu.innerHTML = html;
+  const seite = neu.querySelector('.alb-seite');
+  await Promise.all([...seite.querySelectorAll('img')].map(i => i.decode().catch(() => {}))); // erst blättern, wenn die Fotos bereit sind
+  if (nr !== zug) return;
+  fertig?.();
+  const b = body.querySelector('.buch'), alt = b.querySelector('.alb-seite'), fokus = [...body.querySelectorAll('.alb-pfeil')].indexOf(document.activeElement);
+  b.querySelector('.buch-deckel')?.remove();
+  b.style.setProperty('--c', neu.querySelector('.buch').style.getPropertyValue('--c'));
+  alt.classList.add('alt'); alt.inert = true; alt.after(seite);
+  for (const k of ['.alb-nav', '.alb-fuss', '.alb-tun']) { const x = body.querySelector(k), y = neu.querySelector(k); if (!x.isEqualNode(y)) x.replaceWith(y); }
+  if (fokus >= 0) body.querySelectorAll('.alb-pfeil')[fokus].focus({ preventScroll: true });
+  passeEin();
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return alt.remove();
+  const blatt = vor ? alt : seite, schatten = document.createElement('i'), o = { duration: 520, easing: 'ease-in-out', direction: vor ? 'normal' : 'reverse', fill: 'both' };
+  schatten.className = 'alb-schatten'; blatt.append(schatten); blatt.classList.add('dreht');
+  const a = blatt.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-92deg)' }], o);
+  schatten.animate([{ opacity: 0 }, { opacity: 1 }], o);
+  a.onfinish = fertig = () => { fertig = null; alt.remove(); schatten.remove(); seite.classList.remove('dreht'); a.cancel(); };
 }
 // Die Seite wächst nie mit. Ist zu viel darauf, werden Schrift und Foto etwas kleiner
 function passeEin() {
-  const b = body.querySelector('.alb-blatt'); if (!b) return;
+  const b = body.querySelector('.alb-seite:not(.alt) .alb-blatt'); if (!b) return;
   for (let z = 1; z >= 0.4; z -= 0.04) { b.style.setProperty('--z', z.toFixed(2)); if (b.scrollHeight <= b.clientHeight + 1) return; }
 }
 function zeigeFormular() {
@@ -323,7 +347,7 @@ async function klick(e) {
     case 'anders': {
       const s = +b.dataset.s, neu = s ? { ...m, photos: m.photos.map((f, k) => k === s ? { ...f, say: texte.foto() } : f) } : { ...m, text: erzaehle(m) };
       try { await speicher.put(neu); } catch { return toast('Das ging gerade nicht.'); }
-      Object.assign(m, neu); const p = body.querySelector('.alb-brief p'); if (p) { p.textContent = s ? neu.photos[s].say.replace('{s}', s + 2) : neu.text; passeEin(); p.classList.remove('neu'); void p.offsetWidth; p.classList.add('neu'); }
+      Object.assign(m, neu); const p = body.querySelector('.alb-seite:not(.alt) .alb-brief p'); if (p) { p.textContent = s ? neu.photos[s].say.replace('{s}', s + 2) : neu.text; passeEin(); p.classList.remove('neu'); void p.offsetWidth; p.classList.add('neu'); }
       return;
     }
     case 'weg':
