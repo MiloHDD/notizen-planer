@@ -978,18 +978,28 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
 .alb-pola{font:inherit;display:block;width:100%;padding:6px 6px 0;border:0;border-radius:4px;background:#fff;color:#3a2a2d;box-shadow:0 3px 10px #0003;cursor:pointer;text-align:center;touch-action:manipulation}
 .alb-pola:nth-of-type(odd){transform:rotate(-1.5deg)}
 .alb-pola:nth-of-type(even){transform:rotate(1.2deg)}
+.alb-pola{position:relative}.alb-pola b{position:absolute;right:11px;top:11px;padding:2px 8px;border-radius:99px;background:#2b1d20cc;color:#fff;font-size:13px}
 .alb-pola img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:2px;background:#eee}
 .alb-pola span{display:block;font:600 18px/1.15 Caveat,"Bradley Hand","Segoe Print",cursive;padding:5px 2px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .alb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:2px 4px 18px}
 .alb-grid h3{grid-column:1/-1;margin:6px 0 0;font-size:15px;color:var(--muted)}
 .alb-nav{display:flex;align-items:center;gap:6px;min-height:40px;padding-right:48px;margin-bottom:10px}
-.alb-nav .link{padding:0;min-height:40px}
+.alb-nav .link{white-space:nowrap;padding:0;min-height:40px}
 .alb-nav small{color:var(--muted);font-size:13px;white-space:nowrap}
 .alb-pfeil{font:inherit;font-size:22px;line-height:1;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink);cursor:pointer;padding:0 0 3px}
 .alb-pfeil:disabled{opacity:.35;cursor:default}
 .alb-seite{background:#fff9ec repeating-linear-gradient(#0000 0 31px,#e9d9b855 31px 32px);color:#3a2a2d;border-radius:14px;padding:26px 18px 16px;box-shadow:inset 0 0 0 1px #ecdcbc,inset 14px 0 18px -16px #8a6a3a55;text-align:center}
 .alb-foto{position:relative;width:min(290px,88%);margin:0 auto 18px;padding:10px 10px 30px;background:#fff;border-radius:4px;box-shadow:0 8px 22px #0003;transform:rotate(-1.6deg)}
 .alb-foto img{display:block;width:100%;max-height:360px;object-fit:cover;border-radius:2px;background:#eee}
+/* Kleiner Text unter dem Foto, weitere Fotos auf der ersten Seite */
+.alb-worte{margin:12px 2px -14px;font:600 25px/1.15 Caveat,"Bradley Hand","Segoe Print",cursive;overflow-wrap:anywhere}
+.alb-foto.andersrum{transform:rotate(1.4deg)}
+.alb-wann.oben{margin:-10px 0 22px}
+.alb-mehr{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 0 14px}
+.alb-mehr button{padding:4px 4px 9px;border:0;border-radius:3px;background:#fff;box-shadow:0 2px 7px #0003;cursor:pointer;touch-action:manipulation}
+.alb-mehr button:nth-child(odd){transform:rotate(-3deg)}
+.alb-mehr button:nth-child(even){transform:rotate(2.5deg)}
+.alb-mehr img{display:block;width:50px;height:50px;object-fit:cover;border-radius:2px;background:#eee}
 .alb-tape{position:absolute;left:50%;top:-13px;width:96px;height:26px;margin-left:-48px;background:repeating-linear-gradient(45deg,#ffc2cfdd 0 8px,#ffd6dfdd 8px 16px);transform:rotate(2deg);z-index:1}
 .alb-deko{position:absolute;font-size:30px;line-height:1;filter:drop-shadow(0 2px 2px #0002)}
 .alb-deko.d0{left:-14px;bottom:26px;transform:rotate(-14deg)}
@@ -1004,14 +1014,26 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
 .alb-sig span{padding-bottom:14px}
 .alb-tun{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
 .alb-tun .btn{flex:1 1 auto;padding:0 12px}
-.alb-wahl{display:flex;flex-direction:column;align-items:center;margin-bottom:10px}
-.alb-wahl img{max-width:min(220px,70%);max-height:190px;border:7px solid #fff;border-bottom-width:20px;border-radius:4px;box-shadow:0 4px 14px #0003;transform:rotate(-1.5deg)}
+/* Formular: jedes Foto mit kleinem Text, das erste ist das Titelbild */
+.alb-liste{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:10px}
+.alb-liste li{display:flex;gap:12px;align-items:center;padding:8px;border:1.5px solid var(--line);border-radius:var(--radius)}
+.alb-liste li:first-child{border-color:var(--accent)}
+.alb-liste img{flex:none;width:76px;height:76px;object-fit:cover;border-radius:8px;background:#eee}
+.alb-liste li>div{flex:1;min-width:0}
+.alb-liste input{margin:0;width:100%}
+.alb-listentun{display:flex;align-items:center;min-height:36px;font-size:14px;gap:8px}
+.alb-listentun .link{padding:0;min-height:36px;font-size:14px}
+.alb-listentun>:not(.grow){white-space:nowrap}
+.alb-dazu{width:100%}
+.alb-dazu+p{margin:8px 0 14px}
+.alb-wann.oben~.alb-brief>p{text-align:center}
 .alb-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:14px}
 .alb-chips .chip{min-height:40px}
 .alb-zwei{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 #d-pet-album #alb-form{padding:0;overflow:visible}
 @media (min-width:641px){.alb-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.alb-dlg{width:min(560px,calc(100% - 48px))}}
 @media (max-width:400px){.alb-zwei{grid-template-columns:1fr}}
+@media (max-width:360px){.alb-nav{gap:3px;padding-right:44px}.alb-pfeil{width:36px;height:36px}.alb-liste li{gap:9px}.alb-liste img{width:56px;height:56px}.alb-listentun,.alb-listentun .link{font-size:13px;gap:4px}}
 @media (min-width:960px){.pet-room{grid-row:span 6}.pet-album{grid-column:2}}
 @media (prefers-reduced-motion:no-preference){
   .alb-seite.frisch .alb-foto{animation:albFoto .7s cubic-bezier(.3,1.4,.5,1) both}
@@ -1076,7 +1098,7 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
 .rg-kopf .pet-svg{flex:none;margin-bottom:-8px}
 .rg-kopf span{align-self:center;background:var(--soft);border-radius:14px;padding:6px 12px;font-weight:600;font-size:14px}
 /* Aufgeschlagenes Buch: Einband rundherum, der Deckel klappt nach links auf */
-.buch{position:relative;padding:7px 7px 9px 15px;border-radius:8px 14px 14px 8px;background:linear-gradient(90deg,#0003,#0000 14px),var(--c);box-shadow:0 8px 22px #0003;perspective:1400px}
+.buch{touch-action:pan-y pinch-zoom;position:relative;padding:7px 7px 9px 15px;border-radius:8px 14px 14px 8px;background:linear-gradient(90deg,#0003,#0000 14px),var(--c);box-shadow:0 8px 22px #0003;perspective:1400px}
 .buch-deckel{display:none}
 /* Sprechblase und der leere Rand um das Kätzchen fangen das Antippen der Fotos nicht ab */
 .pet-say-wrap{pointer-events:none}
