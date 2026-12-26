@@ -34,7 +34,7 @@ const RATES = [
   ]],
   ['Kätzchen', [
     ['meal', 'Mahlzeit', 1, 'jede der drei am Tag'], ['pat', 'Streicheln', 1, 'einmal am Tag für jeden'],
-    ['game', 'Spiel', 1, 'jedes Spiel einmal am Tag für jeden'], ['bath', 'Schaumbad', 1, 'einmal am Tag für jeden'],
+    ['game', 'Spiel', 1, 'jedes Spiel einmal am Tag für jeden'], ['game_max', 'Spiele mit Münzen', 3, 'so viele verschiedene am Tag für jeden'], ['bath', 'Schaumbad', 1, 'einmal am Tag für jeden'],
     ['photo', 'Erinnerungsbuch', 1, 'das erste am Tag für jeden'], ['egg', 'Ei wärmen', 1, 'einmal am Tag, nur solange es ein Ei ist'],
   ]],
   ['Gemeinsam', [['both', 'Beide am selben Tag da', 3]]],
@@ -341,7 +341,9 @@ const TEST_RPC = {
     return [{ games: { ...p.games, [state.user.id]: { ...mine, foto: { day: st.day } } } }, first ? 8 : 2, first ? rate('photo') : 0, `hat eine Erinnerung gebracht${first ? plus(rate('photo')) : ''}`];
   },
   np_pet_play(p, st, { p_game, p_score }) {
-    const mine = p.games?.[state.user.id] || {}, old = mine[p_game], bath = p_game === 'bad', at = new Date(now()).toISOString(), first = old?.day !== st.day, n = first ? rate(bath ? 'bath' : 'game') : 0;
+    const mine = p.games?.[state.user.id] || {}, old = mine[p_game], bath = p_game === 'bad', at = new Date(now()).toISOString(), first = old?.day !== st.day;
+    const played = Object.entries(mine).filter(([k, v]) => k !== 'bad' && k !== 'foto' && v.day === st.day).length;
+    const n = !first ? 0 : bath ? rate('bath') : played < rate('game_max') ? rate('game') : 0;
     const best = bath ? null : old?.best == null ? p_score : Math[p_game === 'paare' ? 'min' : 'max'](old.best, p_score);
     return [{ games: { ...p.games, [state.user.id]: { ...mine, [p_game]: { best, day: st.day } } }, ...(bath ? { clean: 100, clean_at: at } : { fun: Math.min(100, st.fun + 50), fun_at: at }) },
       first ? 6 : 2, n, first && (bath ? 'hat gebadet: alles wieder sauber' : 'hat gespielt') + plus(n)];
@@ -950,7 +952,7 @@ function helpCoins() {
   const cat = list([['meal', 'jede Mahlzeit'], ['pat', 'Streicheln'], ['game', 'jedes Spiel'], ['bath', 'Schaumbad'], ['photo', 'Erinnerungsbuch']]);
   const ent = rate('day_max') ? list(Object.keys(all).filter(k => k !== 'day_max').map(k => [k, all[k]])) : '';
   $('help-coins').textContent = [
-    cat && `Beim Kätzchen: ${cat} (Streicheln, Baden, Erinnerungsbuch und jedes Spiel zählen einmal am Tag für jeden).`,
+    cat && `Beim Kätzchen: ${cat} (Streicheln, Baden, Erinnerungsbuch und jedes Spiel zählen einmal am Tag für jeden${rate('game') ? `, höchstens ${rate('game_max')} ${rate('game_max') === 1 ? 'Spiel' : 'Spiele'} am Tag` : ''}).`,
     ent && `Einträge: ${ent} (zusammen höchstens ${rate('day_max')} am Tag).`,
     rate('both') && `Ihr beide am selben Tag da: +${rate('both')}.`,
   ].filter(Boolean).join(' ') || 'Gerade gibt es für nichts Münzen.';
