@@ -68,6 +68,7 @@
       <div class="brand"><img src="icon.svg" alt="" width="34" height="34"><div><h1 class="app-title">Unser Planer</h1><p class="muted small" id="who"></p></div></div>
       <button class="btn primary add-top" id="b-add2" type="button">+ Neuer Eintrag</button>
       <button class="pet-buddy" id="pet-buddy" type="button" aria-label="Haustier öffnen" hidden></button>
+      <button class="icon-btn chat-btn" id="b-chat" type="button" aria-label="Chat öffnen"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M5 3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7.6L6 21.2V17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/></svg><span class="n" hidden></span></button>
       <button class="icon-btn" id="b-settings" type="button" aria-label="Einstellungen">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" fill-rule="evenodd" d="M10.43 5.18L10.58 2.51A9.6 9.6 0 0 1 13.42 2.51L13.57 5.18A7 7 0 0 1 15.71 6.06L17.71 4.28A9.6 9.6 0 0 1 19.72 6.29L17.94 8.29A7 7 0 0 1 18.82 10.43L21.49 10.58A9.6 9.6 0 0 1 21.49 13.42L18.82 13.57A7 7 0 0 1 17.94 15.71L19.72 17.71A9.6 9.6 0 0 1 17.71 19.72L15.71 17.94A7 7 0 0 1 13.57 18.82L13.42 21.49A9.6 9.6 0 0 1 10.58 21.49L10.43 18.82A7 7 0 0 1 8.29 17.94L6.29 19.72A9.6 9.6 0 0 1 4.28 17.71L6.06 15.71A7 7 0 0 1 5.18 13.57L2.51 13.42A9.6 9.6 0 0 1 2.51 10.58L5.18 10.43A7 7 0 0 1 6.06 8.29L4.28 6.29A9.6 9.6 0 0 1 6.29 4.28L8.29 6.06A7 7 0 0 1 10.43 5.18ZM12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8Z"/></svg>
       </button>
@@ -307,6 +308,7 @@
     <h2 id="a-title" class="sheet-title"></h2>
     <div class="sheet-list">
       <button type="button" class="sheet-btn" data-act="edit"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 17.2V21h3.8L17.8 9.9l-3.7-3.7L3 17.2ZM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7L20.7 7Z"/></svg><span>Bearbeiten</span></button>
+      <button type="button" class="sheet-btn" data-act="reply"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7.6L6 21.2V17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/></svg><span>Antworten</span></button>
       <button type="button" class="sheet-btn" id="a-done" data-act="done"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m9.5 16.2-4-4 1.4-1.4 2.6 2.6 7.1-7.1 1.4 1.4z"/></svg><span>Als erledigt markieren</span></button>
       <button type="button" class="sheet-btn" id="a-pin" data-act="pin"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.1-.6L12 2 9.1 8.7 2 9.3l5.4 4.7-1.6 7z"/></svg><span>Hervorheben</span></button>
       <button type="button" class="sheet-btn" data-act="move"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 4h7l2 2h7v4H4V4Zm0 8h16v8H4v-8Zm9 1v2H8v2h5v2l3-3-3-3Z"/></svg><span>In anderen Bereich verschieben</span></button>
@@ -361,12 +363,30 @@
         <label><input type="checkbox" value="event"><span>🎂 Geburtstage &amp; Termine</span></label>
         <label><input type="checkbox" value="todo"><span>✅ To-dos</span></label>
         <label><input type="checkbox" value="other"><span>📝 Andere Einträge mit Datum</span></label>
+        <label><input type="checkbox" value="chat"><span>💬 Nachrichten und Antworten</span></label>
         <label><input type="checkbox" value="pet"><span>🐱 Kätzchen (Hunger, Füttern, Botschaften)</span></label>
       </div>
       <p class="muted small p-note">Gilt nur für dieses Gerät. Erledigte To-dos und Einträge, die nur für den anderen sind, melden sich nicht.</p>
       <div class="row"><button class="btn danger" id="p-off" type="button">Ausschalten</button><span class="grow"></span><button class="btn" id="p-test" type="button">Test senden</button></div>
     </div>
     <div class="row"><span class="grow"></span><button class="btn" type="button" id="p-close">Fertig</button></div>
+  </div>
+</dialog>
+
+<dialog id="d-chat" class="chat-dlg" aria-labelledby="ch-titel" tabindex="-1">
+  <header class="ch-kopf">
+    <button class="icon-btn" id="ch-zurueck" type="button" aria-label="Zum Chat" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+    <div><h2 id="ch-titel">Chat</h2><p class="muted small" id="ch-unter"></p></div>
+  </header>
+  <div class="ch-neu" id="ch-neu"></div>
+  <ul class="ch-liste" id="ch-liste" role="log" aria-label="Nachrichten"></ul>
+  <div class="ch-unten">
+    <button class="ch-runter" id="ch-runter" type="button" hidden>↓ Neue Nachricht</button>
+    <div class="ch-zitat" id="ch-zitat" hidden><div id="ch-zitat-txt"></div><button class="icon-btn" id="ch-zitat-x" type="button" aria-label="Doch nicht darauf antworten">✕</button></div>
+    <form id="f-chat" class="ch-form">
+      <textarea id="ch-text" rows="1" maxlength="2000" autocapitalize="sentences" aria-label="Nachricht"></textarea>
+      <button class="ch-senden" id="ch-senden" type="submit" aria-label="Senden" disabled><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 20.5v-6.6L12 12l-9-1.9V3.5L22 12 3 20.5Z"/></svg></button>
+    </form>
   </div>
 </dialog>
 
@@ -430,6 +450,7 @@
 
 <script src="supabase.js"></script>
 <script src="app.js"></script>
+<script src="chat.js"></script>
 <script src="admin.js"></script>
 <script src="sprueche.js"></script>
 <script src="pet.js"></script>

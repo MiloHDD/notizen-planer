@@ -307,6 +307,7 @@ function itemHtml(e, today, dayKey) {
         ${forWhom(e)}
         <span>von ${esc(e.created_by_name || 'jemandem')} · ${esc(fmtWhen(e.created_at))}${edited ? ' · bearbeitet' : ''}</span>
       </div>
+      ${window.NPchat?.karte(e) || ''}
     </div>
     ${e.image_path ? `<button type="button" class="ev-thumb${isW ? ' poster' : ''}" aria-label="Bild ansehen" ${imgAttr(e.image_path)}></button>` : isW && TMDB_IMG(e.tmdb?.poster) ? `<button type="button" class="ev-thumb poster" aria-label="Poster ansehen" style="background-image:url('${esc(TMDB_IMG(e.tmdb.poster))}')"></button>` : ''}
     ${e.pinned ? '<span class="pin-badge" title="Hervorgehoben" aria-label="Hervorgehoben"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.1-.6L12 2 9.1 8.7 2 9.3l5.4 4.7-1.6 7z"/></svg></span>' : ''}
@@ -315,8 +316,11 @@ function itemHtml(e, today, dayKey) {
   </li>`;
 }
 
+// Von außen neu zeichnen, ohne eine laufende Bewegung zu stören
+function liveRender() { if (!state.me) return; if (live.hold) live.late = true; else render(); }
 function render() {
   renderTabs();
+  window.NPchat?.abzeichen();
   const isCal = state.tab === 'cal', isPet = state.tab === 'pet';
   $('cal').hidden = !isCal;
   $('pet').hidden = !isPet;
@@ -446,6 +450,7 @@ function onListClick(e) {
   if (e.target.closest('.ev-thumb')) return showImage(entry);
   const dm = e.target.closest('.d-more');
   if (dm) { const d = dm.previousElementSibling, open = d.classList.toggle('open'); dm.textContent = open ? 'weniger anzeigen' : 'mehr anzeigen'; return; }
+  if (e.target.closest('[data-antw]')) return window.NPchat?.oeffnen(entry.id);
   if (e.target.closest('.check')) toggleDone(entry);
   else if (e.target.closest('.body')) openEditor(entry);
 }
@@ -595,6 +600,7 @@ $('d-actions').addEventListener('click', e => {
   if (!b || !state.acting) return;
   const entry = state.acting; $('d-actions').close();
   if (b.dataset.act === 'edit') return openEditor(entry);
+  if (b.dataset.act === 'reply') return window.NPchat?.oeffnen(entry.id);
   runAction(b.dataset.act, entry);
 });
 function pickCategory(entry) {
@@ -1067,7 +1073,7 @@ let bootedFor = null;
 sb.auth.onAuthStateChange((event, session) => {
   const uid = session?.user?.id || null;
   state.user = session?.user || null;
-  if (!uid) { bootedFor = null; state.me = null; state.entries = []; show('v-auth'); return; }
+  if (!uid) { bootedFor = null; state.me = null; state.entries = []; window.NPchat?.reset(); show('v-auth'); return; }
   if (bootedFor === uid) return;
   bootedFor = uid;
   syncLookFromUser(session.user);
@@ -1075,7 +1081,7 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 /* ---------- What's new after an update ---------- */
-const BUILD = '2026-12-26.1'; // must match the newest version in changelog.json
+const BUILD = '2026-12-26.2'; // must match the newest version in changelog.json
 let changelog = null;
 async function fetchChangelog() {
   try {
@@ -1186,7 +1192,7 @@ function pushPrefs() {
 function setPushPrefs(p) {
   $('p-hour').value = String(p.hour ?? 9);
   for (const i of $('p-leads').querySelectorAll('input')) i.checked = (p.leads ?? [1, 0]).includes(Number(i.value));
-  for (const i of $('p-kinds').querySelectorAll('input')) i.checked = (p.kinds ?? ['event', 'todo', 'other', 'pet']).includes(i.value);
+  for (const i of $('p-kinds').querySelectorAll('input')) i.checked = (p.kinds ?? ['event', 'todo', 'other', 'chat', 'pet']).includes(i.value);
 }
 async function savePush(p = pushPrefs()) {
   const j = push.sub.toJSON();
@@ -1231,7 +1237,7 @@ function renderPush() {
   } else if (push.on) {
     st.textContent = 'An auf diesem Gerät. Änderungen werden sofort gespeichert.';
   } else {
-    st.textContent = 'Das Handy meldet sich vor Geburtstagen, Terminen und fälligen To-dos, zum Beispiel einen Tag vorher. Gilt nur für dieses Gerät, jede/r schaltet es auf dem eigenen Handy ein.';
+    st.textContent = 'Das Handy meldet sich vor Geburtstagen, Terminen und fälligen To-dos, zum Beispiel einen Tag vorher, und bei neuen Nachrichten. Gilt nur für dieses Gerät, jede/r schaltet es auf dem eigenen Handy ein.';
   }
 }
 async function openPush() {
@@ -1312,6 +1318,11 @@ $('p-test').onclick = async () => {
 // Tippen auf eine Erinnerung: Eintrag öffnen
 async function openFromLink(url) {
   const q = new URL(url, location.href).searchParams;
+  const antw = q.get('antwort');
+  if (q.get('chat') || antw) {
+    if (antw && !state.entries.some(x => x.id === antw)) await loadEntries();
+    return window.NPchat?.oeffnen(antw && state.entries.some(x => x.id === antw) ? antw : null);
+  }
   const id = q.get('eintrag');
   const find = () => id && state.entries.find(x => x.id === id);
   if (id && !find()) await loadEntries(); // gerade erst angelegt, die App hat es noch nicht geladen
@@ -1345,7 +1356,7 @@ async function openTarget() {
   openFromLink(url);
 }
 document.addEventListener('np:ready', async () => {
-  if (!/[?&](eintrag|tab)=/.test(location.search)) return openTarget();
+  if (!/[?&](eintrag|tab|chat|antwort)=/.test(location.search)) return openTarget();
   const url = location.href;
   history.replaceState(null, '', location.pathname);
   await takeTarget();
@@ -1373,7 +1384,7 @@ $('d-edit').addEventListener('cancel', async e => {
   if (await confirmBox('Änderungen verwerfen?', 'Verwerfen')) $('d-edit').close();
 });
 
-window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, renderWho, show, catOf, fmtWhen, store, renderBnav, shrinkImage, BUILD };
+window.NP = { sb, state, CATS, EVENT, DEFAULTS, $, esc, toast, errText, confirmBox, applySettings, loadEntries, render, liveRender, renderWho, show, catOf, fmtWhen, store, renderBnav, shrinkImage, BUILD };
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }

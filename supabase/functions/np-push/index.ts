@@ -2,6 +2,7 @@
 // action "key":  öffentlicher VAPID-Schlüssel (legt die Schlüssel beim ersten Aufruf selbst an)
 // action "test": Test-Nachricht an alle Geräte des angemeldeten Nutzers
 // action "run":  vom Cron-Job (alle 15 Min): fällige Erinnerungen verschicken
+// action "msg":  von der Datenbank bei jeder neuen Nachricht (Trigger np_message_push)
 // action "pet":  Haustier-Nachricht an den Partner ("hat gefüttert", "neue Botschaft")
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
@@ -160,6 +161,35 @@ async function petNotify(uid: string, what: string) {
   return { sent };
 }
 
+/* ---------- Chat und Antworten ---------- */
+type ChatMsg = { id: string; space_id: string; entry_id: string | null; body: string; deleted: boolean; read_at: string | null; created_by: string; created_by_name: string; created_at: string };
+async function msgNotify(id: string) {
+  // Kurz warten: Wer den Chat gerade offen hat, liest sofort mit und braucht keine Benachrichtigung
+  await new Promise(r => setTimeout(r, 3000));
+  const { data: m } = await db.from("np_messages").select("*").eq("id", id).maybeSingle() as { data: ChatMsg | null };
+  if (!m || m.deleted || m.read_at) return { sent: 0 };
+  let q = db.from("np_messages").select("*").eq("space_id", m.space_id).eq("created_by", m.created_by).eq("deleted", false).is("read_at", null);
+  q = m.entry_id ? q.eq("entry_id", m.entry_id) : q.is("entry_id", null);
+  const { data: open } = await q.order("created_at", { ascending: false }).limit(3) as { data: ChatMsg[] | null };
+  if (open?.length && open[0].id !== m.id) return { sent: 0 }; // es kam schon eine neuere, die meldet alle zusammen
+  const who = m.created_by_name || "Neue Nachricht";
+  let title = `💬 ${who}`, url = "./?chat=1", tag = "chat";
+  if (m.entry_id) {
+    const { data: e } = await db.from("np_entries").select("title").eq("id", m.entry_id).maybeSingle();
+    if (!e) return { sent: 0 };
+    title = `💬 ${who} zu „${cut(e.title, 50)}“`; url = `./?antwort=${m.entry_id}`; tag = `antw-${m.entry_id}`;
+  }
+  const body = (open?.length ? open : [m]).slice().reverse().map(x => cut(x.body.replace(/\s+/g, " "), 160)).join("\n");
+  const { data: subs } = await db.from("np_push_subs").select("*").eq("space_id", m.space_id).neq("user_id", m.created_by).contains("kinds", ["chat"]);
+  let sent = 0;
+  for (const s of (subs ?? []) as Sub[]) {
+    const { error } = await db.from("np_push_sent").insert({ sub_id: s.id, key: `msg|${m.id}` });
+    if (error) continue; // schon geschickt
+    if (await send(s, { title, body, tag, url })) sent++;
+  }
+  return { sent };
+}
+
 async function run() {
   const { data: subs } = await db.from("np_push_subs").select("*");
   if (!subs?.length) return { subs: 0, sent: 0 };
@@ -228,6 +258,11 @@ Deno.serve(async req => {
       const token = req.headers.get("x-cron-token");
       if (!token || token !== (await config()).cron_token) return json({ error: "forbidden" }, 403);
       return json(await run());
+    }
+    if (body.action === "msg") {
+      const token = req.headers.get("x-cron-token");
+      if (!token || token !== (await config()).cron_token) return json({ error: "forbidden" }, 403);
+      return json(await msgNotify(String((body as { id?: string }).id || "")));
     }
     if (body.action === "pet") {
       const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
