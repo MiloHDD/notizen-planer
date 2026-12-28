@@ -123,6 +123,7 @@
         <button class="btn" id="pet-shop-btn" type="button">🛍️ Shop</button>
         <button class="btn" id="pet-msg-btn" type="button">💌 Botschaft</button>
         <button class="btn" id="pet-photo-btn" type="button">📸 Fotos schicken</button>
+        <button class="btn" id="pet-tier-btn" type="button">🐾 Tier wechseln</button>
       </div>
       <div class="pet-test" id="pet-test" hidden><span id="pet-test-now"></span><button id="pet-test-ff" type="button">⏩ 6 Stunden vorspulen</button><button id="pet-test-act" type="button">🎬 Animation zeigen</button><button id="pet-test-raum" type="button">🏡 Zimmer wechseln</button><button id="pet-test-geld" type="button">🪙 +200 Münzen</button><button id="pet-test-menge" type="button">🌱 Fotos: echt</button><button id="pet-test-reset" type="button" hidden>↺ Zurücksetzen</button></div>
       <div class="pet-msg" id="pet-msg" hidden></div>
@@ -407,12 +408,18 @@
 </dialog>
 <dialog id="d-pet-name" class="pet-dlg">
   <div class="set">
-    <div id="pn-preview" class="pn-preview"></div>
-    <h2>Welche Katze?</h2>
-    <div class="pn-species" id="pn-species"></div>
-    <h2>Wie soll euer Kätzchen heißen?</h2>
+    <h2>Wie soll euer Tier heißen?</h2>
     <label>Name<input id="pn-input" maxlength="16" autocomplete="off" placeholder="z. B. Luna"></label>
+    <button class="pn-tier" id="pn-tier" type="button"></button>
     <div class="row"><span class="grow"></span><button class="btn primary" id="pn-save" type="button">Speichern</button></div>
+  </div>
+</dialog>
+<dialog id="d-pet-tier" class="pet-dlg" aria-labelledby="pt-h">
+  <div class="set">
+    <h2 id="pt-h">Tier wechseln</h2>
+    <p class="muted small">Name, Größe, Münzen und gekaufte Sachen bleiben. Ihr könnt jederzeit wieder zurück.</p>
+    <div class="pt-top"><div class="pt-preview" id="pt-preview"></div><div class="pt-row"><p><b id="pt-name"></b><span id="pt-info"></span></p><button class="btn primary" id="pt-ok" type="button">Wechseln</button></div></div>
+    <div id="pt-list"></div>
   </div>
 </dialog>
 <dialog id="d-pet-msg" class="pet-dlg">
@@ -453,6 +460,7 @@
 <script src="chat.js"></script>
 <script src="admin.js"></script>
 <script src="sprueche.js"></script>
+<script src="arten.js"></script>
 <script src="pet.js"></script>
 <script src="tiere.js"></script>
 <script src="play.js"></script>

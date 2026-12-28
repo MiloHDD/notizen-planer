@@ -159,7 +159,12 @@ const T = {
 };
 
 const letzte = []; // zuletzt gesagte Sprüche, damit sich nichts schnell wiederholt
+// Nicht jedes Tier ist eine Katze: Sprüche übers Miauen, Pfoten und Käsekuchen sagt nur, wer dazu passt
+const KATZIG = /miau|schnurr|katz|kätz|pfot|fell\b|schwanz|ohr\b|lieblingsohr|die ohren/i, KUCHIG = /käsekuchen|dufte nach erdbeere/i;
+const art = { katze: true, kuchen: true };
+const passt = l => (art.katze || !KATZIG.test(l)) && (art.kuchen || !KUCHIG.test(l));
 function aus(arr, v = {}) {
+  const meine = arr.filter(passt); if (meine.length) arr = meine;
   let frei = arr.filter(l => !letzte.includes(l));
   if (!frei.length) frei = [...arr].sort((a, b) => letzte.lastIndexOf(a) - letzte.lastIndexOf(b)).slice(0, Math.ceil(arr.length / 2)); // die ältesten zuerst wieder
   const l = frei[Math.floor(Math.random() * frei.length)];
@@ -237,5 +242,5 @@ function frei(c, want) {
   return aus(arr, vals);
 }
 const zahl = Object.values(T).flatMap(x => Array.isArray(x) ? x.flat() : Object.values(x).flat()).length;
-window.NPsprueche = { T, aus, spruch, zahl };
+window.NPsprueche = { T, aus, spruch, zahl, passt, tier(neu) { Object.assign(art, neu); } };
 }

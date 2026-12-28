@@ -1,4 +1,4 @@
-/* ---------- Haustier: Mondkätzchen / Strawberry-Cheesecake-Katze ---------- */
+/* ---------- Haustier (die Tierarten stehen in arten.js) ---------- */
 {
 const { sb, state, $, esc, toast, errText, confirmBox } = window.NP;
 
@@ -58,14 +58,6 @@ const stageOf = days => [...STAGES].reverse().find(s => days >= s.from);
 
 /* ---------- Zeichnen ---------- */
 const INK = '#2a1a1d';
-// Arten: Farben und Besonderheiten. Neue Art = Eintrag hier + in np_pet_species erlauben
-const SPECIES = {
-  mond: { name: 'Mondkätzchen', b: '#9a8ee0', s: '#5d4fb0', l: '#ece8ff', i: '#f7b6d2', f: '#7c6fc9', egg: '#cfc8f5', w: '#5d4fb0' },
-  cheesecake: { name: 'Strawberry-Cheesecake-Katze', b: '#fff3d6', s: '#d6ad74', l: '', i: '#ffb3c1', f: '#b97a3e', egg: '#fff3d6', w: '#c9a27a' },
-};
-let SP = 'mond', KB, KS, KL, KI, KF, KW;
-function usePal(sp) { SP = SPECIES[sp] ? sp : 'mond'; ({ b: KB, s: KS, l: KL, i: KI, f: KF, w: KW } = SPECIES[SP]); }
-usePal('mond');
 let clipN = 0;
 // Erdbeersoße (läuft über die Kopfkante) und Keksboden, werden in den Körper geschnitten
 const drip = y => `<path d="M0 0 H200 V${y} q-8 0 -10 8 q-2 10 -8 10 q-6 0 -6 -10 q-2 -8 -12 -8 q-8 0 -10 14 q-2 12 -9 12 q-7 0 -8 -12 q-2 -14 -12 -14 q-10 0 -12 8 q-2 8 -8 8 q-6 0 -8 -8 q-2 -8 -12 -8 q-10 0 -11 16 q-1 10 -8 10 q-7 0 -8 -10 q-1 -16 -12 -16 q-8 0 -9 6 q-2 8 -8 8 q-6 0 -7 -8 q-1 -6 -6 -6 H0Z" fill="#e8455a"/><path d="M150 ${y - 14} q6 -4 10 2" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".55"/>`;
@@ -78,31 +70,47 @@ const sparkle = (x, y, s = 1, c = '#ffc94a') => `<path transform="translate(${x}
 const moon = (x, y, s = 1) => `<path transform="translate(${x} ${y}) scale(${s})" d="M2 -9a9 9 0 1 0 7 15a7 7 0 1 1 -7 -15z" fill="#ffd34d"/>`;
 const heartPath = 'M50 92C50 92 4 64 4 32 4 15 17 4 31 4c9 0 16 5 19 12 3-7 10-12 19-12 14 0 27 11 27 28 0 32-46 60-46 60z';
 
+// Alle Arten aus arten.js. usePal wählt die, die gerade gezeichnet wird
+const SPECIES = window.NParten({ INK, sparkle, berry, moon, drip, crust, heartPath, uid: () => 'pa' + (++clipN) });
+const speciesOf = sp => SPECIES[sp] ? sp : 'mond';
+const isCat = sp => !SPECIES[speciesOf(sp)].koerper;
+let A, KB, KS, KL, KI, KF, KW, LINE;
+function usePal(sp) { A = SPECIES[speciesOf(sp)]; ({ b: KB, s: KS, l: KL, i: KI, f: KF, w: KW } = A); LINE = A.linie || INK; }
+usePal('mond');
+
 // Außen (pet-look) folgt der Blick dem Finger, innen (pet-eyes) wird geblinzelt
-const eyeBalls = (xs, cy, r) => `<g class="pet-look"><g class="pet-eyes">` + xs.map(x => `<ellipse cx="${x}" cy="${cy}" rx="${r * 0.85}" ry="${r}" fill="${INK}"/><circle cx="${x + r * 0.3}" cy="${cy - r * 0.4}" r="${r * 0.35}" fill="#fff"/>`).join('') + '</g></g>';
+const EYE = {
+  gold: (x, y, r) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.1}" fill="#ffd34d" stroke="${INK}" stroke-width="2"/><ellipse cx="${x}" cy="${y}" rx="${r * 0.3}" ry="${r * 0.85}" fill="${INK}"/><circle cx="${x + r * 0.35}" cy="${y - r * 0.45}" r="${r * 0.28}" fill="#fff"/>`,
+  funkeln: (x, y, r) => `<ellipse cx="${x}" cy="${y}" rx="${r * 0.95}" ry="${r * 1.15}" fill="${INK}"/><circle cx="${x + r * 0.35}" cy="${y - r * 0.45}" r="${r * 0.38}" fill="#fff"/><circle cx="${x - r * 0.35}" cy="${y + r * 0.45}" r="${r * 0.18}" fill="#fff"/>`,
+  normal: (x, y, r) => `<ellipse cx="${x}" cy="${y}" rx="${r * 0.85}" ry="${r}" fill="${INK}"/><circle cx="${x + r * 0.3}" cy="${y - r * 0.4}" r="${r * 0.35}" fill="#fff"/>`,
+};
+const eyeBalls = (xs, cy, r) => `<g class="pet-look"><g class="pet-eyes">` + xs.map(x => (EYE[A.augen] || EYE.normal)(x, cy, r)).join('') + '</g></g>';
 function eyes(cx, cy, gap, r, mood) {
   const xs = [cx - gap, cx + gap];
-  if (mood === 'sleep') return xs.map(x => `<path d="M${x - r} ${cy} q${r} ${r * 0.9} ${2 * r} 0" stroke="${INK}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`).join('');
-  if (mood === 'sick') return xs.map(x => `<path d="M${x - r} ${cy} h${2 * r}" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/><path d="M${x - r * 0.8} ${cy} a${r * 0.8} ${r * 0.7} 0 0 0 ${r * 1.6} 0z" fill="${INK}"/>`).join('');
-  if (mood === 'yawn' || mood === 'bliss') return xs.map(x => `<path d="M${x - r} ${cy + r * 0.3} q${r} -${r * 0.9} ${2 * r} 0" stroke="${INK}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`).join('');
-  if (mood === 'wink') { const x = xs[1]; xs.length = 1; return eyeBalls(xs, cy, r) + `<path d="M${x - r} ${cy + r * 0.3} q${r} -${r * 0.9} ${2 * r} 0" stroke="${INK}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`; }
+  if (mood === 'sleep') return xs.map(x => `<path d="M${x - r} ${cy} q${r} ${r * 0.9} ${2 * r} 0" stroke="${LINE}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`).join('');
+  if (mood === 'sick') return xs.map(x => `<path d="M${x - r} ${cy} h${2 * r}" stroke="${LINE}" stroke-width="3.2" stroke-linecap="round"/><path d="M${x - r * 0.8} ${cy} a${r * 0.8} ${r * 0.7} 0 0 0 ${r * 1.6} 0z" fill="${LINE}"/>`).join('');
+  // Manche lachen immer mit den Augen (Sakura, Matcha-Mochi)
+  if (mood === 'yawn' || mood === 'bliss' || (A.augen === 'zu' && (mood === 'happy' || mood === 'ok'))) return xs.map(x => `<path d="M${x - r} ${cy + r * 0.3} q${r} -${r * 0.9} ${2 * r} 0" stroke="${LINE}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`).join('');
+  if (mood === 'wink') { const x = xs[1]; xs.length = 1; return eyeBalls(xs, cy, r) + `<path d="M${x - r} ${cy + r * 0.3} q${r} -${r * 0.9} ${2 * r} 0" stroke="${LINE}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`; }
   let s = eyeBalls(xs, cy, r);
-  if (mood === 'sad') s += xs.map((x, i) => `<path d="M${x - r} ${cy - r * 1.7} l${2 * r} ${(i ? 1 : -1) * r * 0.6}" transform="rotate(${i ? 0 : 0})" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`).join('');
+  if (mood === 'sad') s += xs.map((x, i) => `<path d="M${x - r} ${cy - r * 1.7} l${2 * r} ${(i ? 1 : -1) * r * 0.6}" transform="rotate(${i ? 0 : 0})" stroke="${LINE}" stroke-width="2.6" stroke-linecap="round"/>`).join('');
   return s;
 }
 function mouth(cx, cy, w, mood) {
   if (mood === 'open' || mood === 'yawn') return `<ellipse cx="${cx}" cy="${cy + w * 0.7}" rx="${w * 0.95}" ry="${w * 1.15}" fill="#b8323f"/><ellipse cx="${cx}" cy="${cy + w * 1.25}" rx="${w * 0.6}" ry="${w * 0.5}" fill="#ff8fa3"/>`;
-  if (mood === 'chew') return `<path d="M${cx - w * 0.7} ${cy + w * 0.4} q${w * 0.35} ${w * 0.6} ${w * 0.7} 0 q${w * 0.35} ${w * 0.6} ${w * 0.7} 0" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-  if (mood === 'lick') return `<path d="M${cx - w} ${cy} q${w} ${w} ${2 * w} 0" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/><path class="pet-tongue" d="M${cx} ${cy + w * 0.4} q${w * 0.1} ${w * 1.3} ${w * 0.6} ${w * 1.1} q${w * 0.6} -${w * 0.3} ${w * 0.2} -${w * 1.3}z" fill="#ff8fa3" stroke="#d8566d" stroke-width="1.5"/>`;
+  if (mood === 'chew') return `<path d="M${cx - w * 0.7} ${cy + w * 0.4} q${w * 0.35} ${w * 0.6} ${w * 0.7} 0 q${w * 0.35} ${w * 0.6} ${w * 0.7} 0" stroke="${LINE}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  if (mood === 'lick') return `<path d="M${cx - w} ${cy} q${w} ${w} ${2 * w} 0" stroke="${LINE}" stroke-width="3" fill="none" stroke-linecap="round"/><path class="pet-tongue" d="M${cx} ${cy + w * 0.4} q${w * 0.1} ${w * 1.3} ${w * 0.6} ${w * 1.1} q${w * 0.6} -${w * 0.3} ${w * 0.2} -${w * 1.3}z" fill="#ff8fa3" stroke="#d8566d" stroke-width="1.5"/>`;
   if (mood === 'happy' || mood === 'bliss' || mood === 'wink') return `<path d="M${cx - w} ${cy} q${w} ${w * 1.5} ${2 * w} 0z" fill="#b8323f"/>`;
   if (mood === 'hungry') return `<ellipse cx="${cx}" cy="${cy + w * 0.4}" rx="${w * 0.45}" ry="${w * 0.6}" fill="#b8323f"/><path d="M${cx + w * 0.5} ${cy + w * 0.9} q${w * 0.3} ${w * 0.8} 0 ${w * 1.1} q-${w * 0.3} -${w * 0.3} 0 -${w * 1.1}z" fill="#9fd3ff"/>`;
-  if (mood === 'sad' || mood === 'sick') return `<path d="M${cx - w} ${cy + w * 0.8} q${w} -${w} ${2 * w} 0" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  if (mood === 'sad' || mood === 'sick') return `<path d="M${cx - w} ${cy + w * 0.8} q${w} -${w} ${2 * w} 0" stroke="${LINE}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   if (mood === 'sleep') return `<ellipse cx="${cx}" cy="${cy + w * 0.3}" rx="${w * 0.35}" ry="${w * 0.3}" fill="#b8323f"/>`;
-  return `<path d="M${cx - w} ${cy} q${w} ${w} ${2 * w} 0" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  if (A.nase) return `<path d="M${cx - w} ${cy + 1} q${w / 2} ${w * 0.6} ${w} 0 q${w / 2} ${w * 0.6} ${w} 0" stroke="${LINE}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+  return `<path d="M${cx - w} ${cy} q${w} ${w} ${2 * w} 0" stroke="${LINE}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
 }
 function face(cx, cy, s, mood) {
   let f = eyes(cx, cy, 14 * s, 7 * s, mood);
-  f += '<g class="pet-cheeks">' + [cx - 24 * s, cx + 24 * s].map(x => `<ellipse cx="${x}" cy="${cy + 11 * s}" rx="${6 * s}" ry="${3.6 * s}" fill="#ff9aa8" opacity="${mood === 'sick' ? 0.3 : 0.75}"/>`).join('') + '</g>';
+  f += '<g class="pet-cheeks">' + [cx - 24 * s, cx + 24 * s].map(x => `<ellipse cx="${x}" cy="${cy + 11 * s}" rx="${6 * s}" ry="${3.6 * s}" fill="${A.blush || '#ff9aa8'}" opacity="${mood === 'sick' ? 0.3 : 0.75}"/>`).join('') + '</g>';
+  if (A.nase) f += `<path d="M${cx - 2.5 * s} ${cy + 6.5 * s} h${5 * s} l-${2.5 * s} ${2.5 * s}z" fill="#ff8a9b"/>`;
   f += `<g class="pet-mouth">${mouth(cx, cy + 10 * s, 6 * s, mood)}</g>`;
   if (mood === 'sad') f += `<path d="M${cx - 16 * s} ${cy + 8 * s} q-3 6 0 9 q3 -3 0 -9z" fill="#7fc4ff"/>`;
   return f;
@@ -117,24 +125,31 @@ const GEO = {
   gross: { cx: 100, cy: 124, rx: 52, ry: 60, ear: 26, fy: 106, s: 1.15, wy: 120, my: 80, ms: 1.3, feet: 186, fr: 13,
     tail: 'M144 170 q50 -6 40 -70 q-2 -14 8 -18', tw: 16 },
 };
+// Maße einer Größe, Arten mit anderer Form überschreiben sie. top = Hutrand
+function geoOf(stage, sp) {
+  const st = GEO[stage] ? stage : 'baby', g = { ...GEO[st], ...SPECIES[speciesOf(sp)].geo?.[st] };
+  return { ...g, st, top: g.top ?? g.cy - g.ry };
+}
 function catBody(g) {
   const { cx, cy, rx, ry, ear } = g;
-  const tail = `<path d="${g.tail}" stroke="${KS}" stroke-width="${g.tw}" fill="none" stroke-linecap="round"/><path d="${g.tail}" stroke="${KB}" stroke-width="${g.tw / 2}" fill="none" stroke-linecap="round"/>`;
+  const tail = `<path d="${g.tail}" stroke="${KS}" stroke-width="${g.tw}" fill="none" stroke-linecap="round"/><path d="${g.tail}" stroke="${A.t || KB}" stroke-width="${g.tw / 2}" fill="none" stroke-linecap="round"/>`;
   const ears = [-1, 1].map(d => `<g class="pet-ear ${d < 0 ? 'l' : 'r'}"><path d="M${cx + d * rx * 0.75} ${cy - ry * 0.55} L${cx + d * rx * 0.7} ${cy - ry - ear} L${cx + d * rx * 0.15} ${cy - ry * 0.85}Z" fill="${KB}" stroke="${KS}" stroke-width="4" stroke-linejoin="round"/><path d="M${cx + d * rx * 0.62} ${cy - ry * 0.7} L${cx + d * rx * 0.62} ${cy - ry - ear * 0.6} L${cx + d * rx * 0.3} ${cy - ry * 0.85}Z" fill="${KI}"/></g>`).join('');
-  const body = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${KB}"/>`, line = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="${KS}" stroke-width="4"/>`;
-  let inside = KL ? `<ellipse cx="${cx}" cy="${cy + ry * 0.45}" rx="${rx * 0.55}" ry="${ry * 0.42}" fill="${KL}"/>` : '';
-  if (SP === 'cheesecake') { const id = 'pc' + (++clipN); inside = `<clipPath id="${id}"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/></clipPath><g clip-path="url(#${id})">${drip(cy - ry + ry * 0.42)}${crust(cy + ry * 0.62)}</g>`; }
+  const id = 'pc' + (++clipN), form = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"`;
+  const body = (A.def?.(id + 'v') || '') + `${form} fill="${A.def ? `url(#${id}v)` : KB}"/>`, line = `${form} fill="none" stroke="${KS}" stroke-width="4"/>`;
+  const belly = KL ? `<ellipse cx="${cx}" cy="${cy + ry * 0.45}" rx="${rx * 0.55}" ry="${ry * 0.42}" fill="${KL}"/>` : '', muster = A.innen?.(g) || '';
+  // Bauch über das Muster, nur das Herz vom Milchkaffee liegt obenauf
+  const inside = muster ? `<clipPath id="${id}">${form}/></clipPath><g clip-path="url(#${id})">${A.bauchUnten ? belly + muster : muster + belly}</g>` : belly;
   return `<g class="pet-tail">${tail}</g>` + ears + body + inside + line;
 }
 
 /* Zubehör */
 function wearHat(id, g) {
-  const { cx } = g, s = g.s, top = g.cy - g.ry;
+  const { cx, s, top } = g;
   if (id === 'muetze') return `<path d="M${cx - 30 * s} ${top + 6 * s} C${cx - 24 * s} ${top - 30 * s} ${cx + 10 * s} ${top - 44 * s} ${cx + 42 * s} ${top - 22 * s} C${cx + 22 * s} ${top - 22 * s} ${cx + 22 * s} ${top - 4 * s} ${cx + 30 * s} ${top + 6 * s}Z" fill="#e2483d" stroke="#a8322b" stroke-width="3" stroke-linejoin="round"/><rect x="${cx - 34 * s}" y="${top - 2 * s}" width="${68 * s}" height="${13 * s}" rx="${6.5 * s}" fill="#fff" stroke="#e5d6d6" stroke-width="2"/><circle cx="${cx + 44 * s}" cy="${top - 22 * s}" r="${8 * s}" fill="#fff" stroke="#e5d6d6" stroke-width="2"/>`;
   if (id === 'krone') return `<path d="M${cx - 26 * s} ${top + 6 * s} L${cx - 30 * s} ${top - 22 * s} L${cx - 14 * s} ${top - 8 * s} L${cx} ${top - 30 * s} L${cx + 14 * s} ${top - 8 * s} L${cx + 30 * s} ${top - 22 * s} L${cx + 26 * s} ${top + 6 * s}Z" fill="#ffd34d" stroke="#d99a1f" stroke-width="3" stroke-linejoin="round"/><circle cx="${cx}" cy="${top - 4 * s}" r="${4.5 * s}" fill="#e2483d"/><circle cx="${cx - 18 * s}" cy="${top - 1 * s}" r="${3 * s}" fill="#4fb0ff"/><circle cx="${cx + 18 * s}" cy="${top - 1 * s}" r="${3 * s}" fill="#4fb0ff"/>`;
   if (id === 'zauberhut') return `<ellipse cx="${cx}" cy="${top + 4 * s}" rx="${38 * s}" ry="${8 * s}" fill="#3f3a8a"/><path d="M${cx - 24 * s} ${top + 4 * s} L${cx + 8 * s} ${top - 50 * s} L${cx + 24 * s} ${top + 4 * s}Z" fill="#4b44a6" stroke="#2c2770" stroke-width="3" stroke-linejoin="round"/>` + sparkle(cx + 2 * s, top - 18 * s, 0.8 * s) + sparkle(cx - 10 * s, top - 2 * s, 0.5 * s, '#fff');
-  if (id === 'schleife') { const x = cx + g.rx * 0.45, y = top + 10 * s; return `<g transform="translate(${x} ${y}) rotate(-15) scale(${s})"><path d="M0 0 l-16 -11 v22z M0 0 l16 -11 v22z" fill="#ff6b8a" stroke="#e04a6a" stroke-width="2" stroke-linejoin="round"/><circle r="5.5" fill="#e04a6a"/></g>`; }
-  if (id === 'blume') { const x = cx - g.rx * 0.5, y = top + 10 * s; return `<g transform="translate(${x} ${y}) scale(${s})">` + [0, 1, 2, 3, 4].map(k => { const a = k * 1.2566; return `<circle cx="${(9 * Math.cos(a)).toFixed(1)}" cy="${(9 * Math.sin(a)).toFixed(1)}" r="7" fill="#ffd3e1" stroke="#f2a3bf" stroke-width="1.5"/>`; }).join('') + '<circle r="5.5" fill="#ffc94a"/></g>'; }
+  if (id === 'schleife') { const x = cx + (g.sx ?? g.rx * 0.45), y = top + 10 * s + (g.sy || 0); return `<g transform="translate(${x} ${y}) rotate(-15) scale(${s})"><path d="M0 0 l-16 -11 v22z M0 0 l16 -11 v22z" fill="#ff6b8a" stroke="#e04a6a" stroke-width="2" stroke-linejoin="round"/><circle r="5.5" fill="#e04a6a"/></g>`; }
+  if (id === 'blume') { const x = cx - (g.sx ?? g.rx * 0.5), y = top + 10 * s + (g.sy || 0); return `<g transform="translate(${x} ${y}) scale(${s})">` + [0, 1, 2, 3, 4].map(k => { const a = k * 1.2566; return `<circle cx="${(9 * Math.cos(a)).toFixed(1)}" cy="${(9 * Math.sin(a)).toFixed(1)}" r="7" fill="#ffd3e1" stroke="#f2a3bf" stroke-width="1.5"/>`; }).join('') + '<circle r="5.5" fill="#ffc94a"/></g>'; }
   return '';
 }
 function wearEyes(id, g) {
@@ -144,7 +159,7 @@ function wearEyes(id, g) {
   return '';
 }
 function wearNeck(id, g) {
-  const s = g.s, y = g.fy + 25 * s, cx = g.cx, w = g.rx * 0.78;
+  const s = g.s, y = g.fy + 25 * s, cx = g.cx, w = g.nw ?? g.rx * 0.78;
   if (id === 'schal') return `<path d="M${cx - w} ${y - 4} Q${cx} ${y + 12 * s} ${cx + w} ${y - 4} L${cx + w} ${y + 7 * s} Q${cx} ${y + 22 * s} ${cx - w} ${y + 7 * s}Z" fill="#e2483d" stroke="#a8322b" stroke-width="2.5" stroke-linejoin="round"/><path d="M${cx + w * 0.45} ${y + 8 * s} l${4 * s} ${22 * s} l${11 * s} -${3 * s} l-${5 * s} -${20 * s}z" fill="#e2483d" stroke="#a8322b" stroke-width="2.5" stroke-linejoin="round"/><path d="M${cx - w * 0.5} ${y + 4 * s} l${6 * s} ${2 * s} M${cx} ${y + 8 * s} l${6 * s} 0" stroke="#fff" stroke-width="2" opacity=".6"/>`;
   if (id === 'fliege') return `<g transform="translate(${cx} ${y + 4 * s}) scale(${s})"><path d="M0 0 l-15 -9 v18z M0 0 l15 -9 v18z" fill="#2a1a1d" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><circle r="4.5" fill="#e2483d"/></g>`;
   return '';
@@ -153,41 +168,43 @@ function wearNeck(id, g) {
 const EGG = 'M100 38C134 38 154 92 154 124C154 158 130 176 100 176C70 176 46 158 46 124C46 92 66 38 100 38Z';
 const shadow = w => `<ellipse cx="100" cy="184" rx="${w}" ry="7" fill="#000" opacity=".12"/>`;
 function eggSvg(p, mood) {
-  const cold = mood === 'sad' || mood === 'sick';
-  const fill = cold ? '#c9d6f2' : SPECIES[SP].egg;
+  const cold = mood === 'sad' || mood === 'sick', rand = A.eiRand || KS;
   let cracks = '';
-  if (p.care_days >= 1) cracks = `<path d="M72 92 l10 8 -6 8 10 6" stroke="${KS}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  if (p.care_days >= 1) cracks = `<path d="M72 92 l10 8 -6 8 10 6" stroke="${A.eiRand || A.linie ? '#fff' : KS}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
   const frost = cold ? `<g opacity=".9"><path d="M118 70 v24 M106 82 h24 M110 74 l16 16 M126 74 l-16 16" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>` : '';
   const id = 'pe' + (++clipN);
-  const deco = SP === 'cheesecake'
-    ? `<clipPath id="${id}"><path d="${EGG}"/></clipPath><g clip-path="url(#${id})">${crust(146)}${[[80, 96], [118, 82], [122, 122], [84, 128], [100, 108]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="4.8" fill="#e8455a"/>`).join('')}</g><path d="${EGG}" fill="none" stroke="${KS}" stroke-width="4"/>`
-    : moon(100, 92, 1.6) + sparkle(76, 130, 0.8, '#fff') + sparkle(124, 142, 0.6, '#fff') + sparkle(118, 110, 0.5, '#fff');
-  return shadow(44) + `<g class="pet-egg"><path d="${EGG}" fill="${fill}" stroke="${KS}" stroke-width="4"/>` + deco
+  return shadow(44) + `<g class="pet-egg"><path d="${EGG}" fill="${cold ? '#c9d6f2' : A.egg}"/><clipPath id="${id}"><path d="${EGG}"/></clipPath><g clip-path="url(#${id})">${A.ei()}</g><path d="${EGG}" fill="none" stroke="${rand}" stroke-width="4"/>`
     + `<path d="M76 70c-8 10-12 22-12 32" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".6"/>` + cracks + frost + '</g>';
 }
 const ZIG = 'M46 118 L58 108 L70 120 L82 106 L94 120 L106 106 L118 120 L130 106 L142 120 L154 110';
 function hatchSvg(sp) {
   usePal(sp);
-  const head = `<path d="M78 82 L76 56 L94 70Z M122 82 L124 56 L106 70Z" fill="${KB}" stroke="${KS}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="100" cy="94" r="28" fill="${KB}" stroke="${KS}" stroke-width="4"/>` + (SP === 'cheesecake' ? (() => { const id = 'ph' + (++clipN); return `<clipPath id="${id}"><circle cx="100" cy="94" r="28"/></clipPath><g clip-path="url(#${id})">${drip(80)}</g><circle cx="100" cy="94" r="28" fill="none" stroke="${KS}" stroke-width="4"/>`; })() : '') + face(100, 98, 0.8, 'happy') + (SP === 'mond' ? moon(100, 76, 0.8) : '');
-  const bottom = `<path d="${ZIG} C156 150 132 176 100 176 C68 176 44 152 46 118Z" fill="${SPECIES[SP].egg}" stroke="${KS}" stroke-width="4" stroke-linejoin="round"/>`;
-  const cap = `<g transform="rotate(-18 100 60)"><path d="M70 64 L80 52 L90 62 L100 50 L110 62 L120 52 L130 64 C128 40 116 28 100 28 C84 28 72 40 70 64Z" fill="${SPECIES[SP].egg}" stroke="${KS}" stroke-width="4" stroke-linejoin="round"/></g>`;
+  const g = { ...geoOf('baby', sp), cx: 100, cy: 94, rx: 28, ry: 28, top: 66, s: 0.72, my: 76, ms: 0.8, st: 'baby', worn: {}, mood: 'happy' }, id = 'ph' + (++clipN), rand = A.eiRand || KS;
+  const kopf = () => `<path d="M78 82 L76 56 L94 70Z M122 82 L124 56 L106 70Z" fill="${KB}" stroke="${KS}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="100" cy="94" r="28" fill="${KB}"/><clipPath id="${id}k"><circle cx="100" cy="94" r="28"/></clipPath><g clip-path="url(#${id}k)">${A.innen?.(g) || ''}</g><circle cx="100" cy="94" r="28" fill="none" stroke="${KS}" stroke-width="4"/>`;
+  const head = (A.kopf || kopf)() + face(...(A.kopfGesicht || [100, 98, 0.8]), 'happy') + (A.koerper ? '' : A.oben?.(g) || '');
+  const unten = `${ZIG} C156 150 132 176 100 176 C68 176 44 152 46 118Z`;
+  const bottom = `<path d="${unten}" fill="${A.egg}"/><clipPath id="${id}"><path d="${unten}"/></clipPath><g clip-path="url(#${id})">${A.ei(true)}</g><path d="${unten}" fill="none" stroke="${rand}" stroke-width="4" stroke-linejoin="round"/>`;
+  const cap = `<g transform="rotate(-18 100 60) translate(0 -14)"><path d="M70 64 L80 52 L90 62 L100 50 L110 62 L120 52 L130 64 C128 40 116 28 100 28 C84 28 72 40 70 64Z" fill="${A.egg}" stroke="${rand}" stroke-width="4" stroke-linejoin="round"/></g>`;
   return shadow(48) + head + bottom + cap + sparkle(36, 70) + sparkle(166, 82) + sparkle(150, 40);
 }
 // Matschflecken: feste Plätze je Größe (Augen und Wannenrand bleiben frei), Reihenfolge = zuerst sichtbar
 const DIRT_MAX = 11;
 const dirtCache = {};
-function dirtSpots(stage) {
-  if (dirtCache[stage]) return dirtCache[stage];
-  const g = GEO[stage] || GEO.baby, out = [];
+function dirtSpots(stage, sp = pet.row?.species) {
+  const key = stage + speciesOf(sp);
+  if (dirtCache[key]) return dirtCache[key];
+  // dz: wo Flecken hindürfen, wenn der Körper keine Ellipse ist. Auf kleinen Flächen werden sie kleiner
+  const g = geoOf(stage, sp), z = { cx: g.cx, cy: g.cy, rx: g.rx, ry: g.ry, bis: 152, ...g.dz }, k = Math.min(1, Math.sqrt(z.rx * z.ry / 1520)), out = [];
+  const ohren = isCat(sp) ? 2 : 0;
   let seed = 7;
   const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
-  for (let t = 0; t < 2000 && out.length < DIRT_MAX - 2; t++) {
-    const a = rnd(0, Math.PI * 2), q = Math.sqrt(rnd(0.05, 0.72)), x = g.cx + Math.cos(a) * g.rx * q, y = g.cy + Math.sin(a) * g.ry * q, r = rnd(5.5, 8);
-    if (y > 152 || [-1, 1].some(d => Math.hypot(x - g.cx - d * 14 * g.s, y - g.fy) < 12) || out.some(o => Math.hypot(o.x - x, o.y - y) < 13)) continue;
+  for (let t = 0; t < 2000 && out.length < DIRT_MAX - ohren; t++) {
+    const a = rnd(0, Math.PI * 2), q = Math.sqrt(rnd(0.05, 0.72)), x = z.cx + Math.cos(a) * z.rx * q, y = z.cy + Math.sin(a) * z.ry * q, r = rnd(5.5, 8) * k;
+    if (y > z.bis || [-1, 1].some(d => Math.hypot(x - g.cx - d * 14 * g.s, y - g.fy) < 12) || out.some(o => Math.hypot(o.x - x, o.y - y) < 13 * k)) continue;
     out.push({ x, y, r });
   }
-  for (const d of [-1, 1]) out.push({ x: g.cx + d * g.rx * 0.62, y: g.cy - g.ry * 0.98, r: 5 });
-  return (dirtCache[stage] = out);
+  if (ohren) for (const d of [-1, 1]) out.push({ x: g.cx + d * g.rx * 0.62, y: g.cy - g.ry * 0.98, r: 5 });
+  return (dirtCache[key] = out);
 }
 const dirtBlob = (o, i) => `<g data-s="${i}" fill="#7a4e2d" stroke="#5b371d" stroke-width="1"><ellipse cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" rx="${(o.r * 1.15).toFixed(1)}" ry="${o.r.toFixed(1)}"/><circle cx="${(o.x + o.r).toFixed(1)}" cy="${(o.y + o.r * 0.8).toFixed(1)}" r="${(o.r * 0.4).toFixed(1)}"/></g>`;
 const dirtCount = clean => clean >= 60 ? 0 : clean >= 40 ? 2 : clean >= 20 ? 5 : clean > 0 ? 8 : DIRT_MAX;
@@ -197,13 +214,13 @@ function catSvg(p, mood, { size = 200, cls = '', dirt = 0 } = {}) {
   let inner;
   if (st === 'egg') inner = eggSvg(p, mood);
   else {
-    const g = GEO[st], worn = p.worn || {};
-    const cape = st === 'gross' && SP === 'mond' ? `<path d="M58 92 Q100 108 142 92 L176 180 Q100 194 24 180Z" fill="#3f3a8a" opacity=".9"/>` + sparkle(38, 168, 0.6, '#ffd34d') + sparkle(164, 172, 0.6, '#ffd34d') + sparkle(48, 140, 0.4, '#fff') : '';
-    const feet = `<ellipse class="pet-paw l" cx="${100 - g.fr * 1.6}" cy="${g.feet}" rx="${g.fr}" ry="${g.fr * 0.55}" fill="${KF}"/><ellipse class="pet-paw r" cx="${100 + g.fr * 1.6}" cy="${g.feet}" rx="${g.fr}" ry="${g.fr * 0.55}" fill="${KF}"/>`;
-    const deco = SP === 'mond' ? moon(g.cx, g.my, g.ms) : !worn.hat ? berry(g.cx, g.cy - g.ry - 6, 1.1 * g.s) : '';
-    const sick = mood === 'sick' ? `<g transform="translate(${g.cx + g.rx * 0.35} ${g.cy - g.ry * 0.62}) rotate(30)"><rect x="-13" y="-5" width="26" height="10" rx="5" fill="#ffd7b5" stroke="#d9a77d" stroke-width="1.5"/><path d="M-3 -2v4M3 -2v4" stroke="#d9a77d" stroke-width="1.5"/></g>` : '';
-    inner = shadow(g.rx + 4) + cape + `<g class="pet-body">` + catBody(g) + feet + dirtSpots(st).slice(0, dirt).map(dirtBlob).join('') + face(g.cx, g.fy, g.s, mood) + whisk(g.cx, g.wy, g.s) + deco + sick
-      + wearNeck(worn.neck, g) + wearEyes(worn.eyes, g) + wearHat(worn.hat, g) + '</g>';
+    const worn = p.worn || {}, g = { ...geoOf(st, p.species), worn, mood };
+    const paw = d => `<ellipse class="pet-paw ${d < 0 ? 'l' : 'r'}" cx="${100 + d * g.fr * 1.6}" cy="${g.feet}" rx="${g.fr}" ry="${g.fr * 0.55}" fill="${KF}"/>`;
+    const body = A.koerper ? A.koerper(g) : catBody(g) + (A.ohnePfoten ? '' : paw(-1) + paw(1));
+    const [px, py] = g.pf || [g.cx + g.rx * 0.35, g.cy - g.ry * 0.62];
+    const sick = mood === 'sick' ? `<g transform="translate(${px} ${py}) rotate(30)"><rect x="-13" y="-5" width="26" height="10" rx="5" fill="#ffd7b5" stroke="#d9a77d" stroke-width="1.5"/><path d="M-3 -2v4M3 -2v4" stroke="#d9a77d" stroke-width="1.5"/></g>` : '';
+    inner = shadow(g.rx + 4) + (A.hinten?.(g) || '') + `<g class="pet-body${A.schwebt ? ' schwebt' : ''}">` + body + dirtSpots(st, p.species).slice(0, dirt).map(dirtBlob).join('') + face(g.cx, g.fy, g.s, mood)
+      + (A.koerper ? '' : whisk(g.cx, g.wy, g.s)) + (A.oben?.(g) || '') + sick + (A.vorn?.(g) || '') + wearNeck(worn.neck, g) + wearEyes(worn.eyes, g) + wearHat(worn.hat, g) + '</g>';
   }
   return `<svg class="pet-svg ${cls} mood-${mood}" viewBox="0 0 200 200" width="${size}" height="${size}" aria-hidden="true">${inner}</svg>`;
 }
@@ -262,7 +279,7 @@ function status(p = view()) {
   const stage = stageOf(p.care_days), next = STAGES[STAGES.indexOf(stage) + 1];
   return { day, hour, unfed, happy, mood, night, stage, next, clean, fun, dirty, bored, dirt: egg ? 0 : dirtCount(clean), fed, meal, eaten };
 }
-const petName = p => p.name || (p.care_days < 2 ? 'Euer Ei' : 'Euer Kätzchen');
+const petName = p => p.name || (p.care_days < 2 ? 'Euer Ei' : `Euer ${isCat(p.species) ? 'Kätzchen' : 'Tierchen'}`);
 const memberName = id => state.members.find(m => m.user_id === id)?.display_name || 'jemand';
 
 const { T: TXT, aus, spruch } = window.NPsprueche;
@@ -361,12 +378,13 @@ async function rpc(fn, args) {
   if (error) throw error;
   return data;
 }
-const PET_ERR = { pet_already_fed: 'Diese Mahlzeit gab es schon. Bis zur nächsten!', pet_coins: 'Dafür reichen die Münzen noch nicht.', pet_owned: 'Das habt ihr schon.', pet_egg: 'Snacks gibt es erst, wenn das Kätzchen geschlüpft ist.', pet_bad_name: 'Der Name darf 1 bis 16 Zeichen haben.', pet_bad_msg: 'Die Botschaft darf bis zu 140 Zeichen haben.', pet_bad_species: 'Diese Katze gibt es nicht.', pet_bad_rate: 'Bitte nur ganze Zahlen eintragen, höchstens 99 (am Tag höchstens 999).' };
+const PET_ERR = { pet_already_fed: 'Diese Mahlzeit gab es schon. Bis zur nächsten!', pet_coins: 'Dafür reichen die Münzen noch nicht.', pet_owned: 'Das habt ihr schon.', pet_egg: 'Snacks gibt es erst, wenn das Kätzchen geschlüpft ist.', pet_bad_name: 'Der Name darf 1 bis 16 Zeichen haben.', pet_bad_msg: 'Die Botschaft darf bis zu 140 Zeichen haben.', pet_bad_species: 'Dieses Tier gibt es nicht.', pet_bad_rate: 'Bitte nur ganze Zahlen eintragen, höchstens 99 (am Tag höchstens 999).' };
 const petErr = e => { const m = String(e?.message || ''); const k = Object.keys(PET_ERR).find(k => m.includes(k)); return k ? PET_ERR[k] : errText(e); };
 
 function setRow(r) {
   if (!r) return;
   if (!r.shift && r.shift !== 0) pet.row = r; // r mit shift = Teststand, die echte Zeile bleibt
+  window.NPsprueche.tier({ katze: isCat(pet.row.species), kuchen: SPECIES[speciesOf(pet.row.species)].gruppe === 'Cheesecake-Katzen' });
   const st = status();
   // Schlüpfen / Wachsen einmal pro Gerät feiern
   const key = 'petStage_' + r.space_id, seen = window.NP.store.get(key, '');
@@ -543,7 +561,7 @@ function closeMeal() {
 }
 // Mitte des Mundes auf dem Bildschirm
 function mouthPos() {
-  const b = $('pet-cat').querySelector('svg').getBoundingClientRect(), g = GEO[stageOf(view().care_days).id] || GEO.baby;
+  const b = $('pet-cat').querySelector('svg').getBoundingClientRect(), g = geoOf(stageOf(view().care_days).id, view().species);
   return { x: b.left + b.width * g.cx / 200, y: b.top + b.height * (g.fy + 14 * g.s) / 200, r: b.width * 0.2 };
 }
 function crumbs(n = 7) {
@@ -866,15 +884,39 @@ async function shopClick(e) {
 }
 
 /* Name & Botschaft */
-function renderSpecies() {
-  const grown = { ...pet.row, care_days: Math.max(pet.row.care_days, 9) };
-  $('pn-species').innerHTML = Object.entries(SPECIES).map(([id, sp]) => `<button type="button" class="pn-sp${(pet.row.species || 'mond') === id ? ' on' : ''}" data-sp="${id}">${catSvg({ ...grown, species: id, worn: {} }, 'happy', { size: 90 })}<span>${esc(sp.name)}</span></button>`).join('');
-  $('pn-preview').innerHTML = catSvg({ ...pet.row, care_days: Math.max(pet.row.care_days, 2) }, 'happy', { size: 110 });
-}
 function openName() {
   $('pn-input').value = pet.row.name || '';
-  renderSpecies();
+  $('pn-tier').innerHTML = `${catSvg({ ...view(), care_days: Math.max(pet.row.care_days, 2) }, 'happy', { size: 64 })}<span>${esc(SPECIES[speciesOf(pet.row.species)].name)}</span><b>Tier wechseln</b>`;
   $('d-pet-name').showModal();
+}
+
+/* Tier wechseln: oben die Vorschau mit allen Größen, darunter alle Arten. Gewechselt wird erst mit dem Knopf */
+const GRUPPEN = ['Cheesecake-Katzen', 'Kätzchen', 'Andere Tiere'];
+let wahl = '';
+function renderTier() {
+  const jetzt = speciesOf(pet.row.species), A2 = SPECIES[wahl], stufe = stageOf(pet.row.care_days).id;
+  $('pt-preview').innerHTML = STAGES.map(s => `<figure class="${s.id === stufe ? 'on' : ''}">${catSvg({ ...pet.row, species: wahl, care_days: s.from, worn: {} }, 'happy', { size: 84 })}<figcaption>${s.label}</figcaption></figure>`).join('');
+  $('pt-name').textContent = A2.name; $('pt-info').textContent = A2.info;
+  const btn = $('pt-ok'); btn.disabled = wahl === jetzt; btn.textContent = wahl === jetzt ? 'Euer Tier' : 'Wechseln';
+  for (const b of $('pt-list').querySelectorAll('[data-sp]')) { b.classList.toggle('on', b.dataset.sp === wahl); b.setAttribute('aria-pressed', b.dataset.sp === wahl); }
+}
+function openTier() {
+  $('d-pet-name').close();
+  wahl = speciesOf(pet.row.species);
+  $('pt-list').innerHTML = GRUPPEN.map(gr => `<h3>${gr}</h3><div class="pt-grid">${Object.entries(SPECIES).filter(([, a]) => a.gruppe === gr).map(([id, a]) =>
+    `<button type="button" class="pn-sp" data-sp="${id}">${catSvg({ species: id, care_days: 12, worn: {} }, 'happy', { size: 84 })}<span>${esc(a.kurz || a.name)}</span></button>`).join('')}</div>`).join('');
+  renderTier();
+  $('d-pet-tier').showModal();
+  $('d-pet-tier').scrollTop = 0;
+}
+async function saveTier() {
+  const btn = $('pt-ok'); btn.disabled = true;
+  try {
+    setRow(await rpc('np_pet_species', { p_species: wahl }));
+    $('d-pet-tier').close();
+    toast(`Euer Tier ist jetzt: ${SPECIES[wahl].name}`);
+    if (state.tab === 'pet') { bounce('pop', 700); fx('✨', 7); say(aus(TXT.huelle)); }
+  } catch (e) { toast(petErr(e)); renderTier(); }
 }
 async function saveName() {
   try { setRow(await rpc('np_pet_name', { p_name: $('pn-input').value })); $('d-pet-name').close(); toast('Name gespeichert'); }
@@ -921,10 +963,9 @@ $('pet-name-btn').onclick = openName;
 $('shop-list').addEventListener('click', shopClick);
 $('shop-tabs').addEventListener('click', shopClick);
 $('pn-save').onclick = saveName;
-$('pn-species').addEventListener('click', async e => {
-  const b = e.target.closest('[data-sp]'); if (!b || b.classList.contains('on')) return;
-  try { setRow(await rpc('np_pet_species', { p_species: b.dataset.sp })); renderSpecies(); } catch (err) { toast(petErr(err)); }
-});
+$('pet-tier-btn').onclick = $('pn-tier').onclick = openTier;
+$('pt-ok').onclick = saveTier;
+$('pt-list').addEventListener('click', e => { const b = e.target.closest('[data-sp]'); if (b) { wahl = b.dataset.sp; renderTier(); } });
 $('pn-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveName(); } });
 $('pm-send').onclick = sendMsg;
 $('pet-msg').addEventListener('click', async e => {
