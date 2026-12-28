@@ -1322,4 +1322,3 @@ dialog .ch-form{display:flex;align-items:flex-end;gap:8px;padding:10px 12px}
 #d-pet-tier .set{overflow:visible}
 #d-pet-tier .set>.small{margin-bottom:12px}
 #pet-tier-btn{grid-column:1/-1}
-@media (min-width:641px){.pet-actions #pet-photo-btn{grid-column:span 2}#pet-tier-btn{grid-column:auto}}
