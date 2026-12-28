@@ -344,7 +344,7 @@ const TEST_RPC = {
     const mine = p.games?.[state.user.id] || {}, old = mine[p_game], bath = p_game === 'bad', at = new Date(now()).toISOString(), first = old?.day !== st.day;
     const played = Object.entries(mine).filter(([k, v]) => k !== 'bad' && k !== 'foto' && v.day === st.day).length;
     const n = !first ? 0 : bath ? rate('bath') : played < rate('game_max') ? rate('game') : 0;
-    const best = bath ? null : old?.best == null ? p_score : Math[p_game === 'paare' ? 'min' : 'max'](old.best, p_score);
+    const best = bath ? null : old?.best == null ? p_score : Math.max(old.best, p_score);
     return [{ games: { ...p.games, [state.user.id]: { ...mine, [p_game]: { best, day: st.day } } }, ...(bath ? { clean: 100, clean_at: at } : { fun: Math.min(100, st.fun + 50), fun_at: at }) },
       first ? 6 : 2, n, first && (bath ? 'hat gebadet: alles wieder sauber' : 'hat gespielt') + plus(n)];
   },
