@@ -6,20 +6,21 @@ const P = window.NPpet;
 const { TEST } = P;
 
 const GAMES = [
-  { id: 'fang', icon: '🐟', name: 'Leckerli fangen', how: 'Zieh {n} mit dem Finger hin und her und fang 30 Sekunden lang alles Leckere. Vorsicht vor Gurken!', keys: 'Am PC gehen auch die Pfeiltasten ← →.', unit: n => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}` },
+  { id: 'fang', icon: '🐟', name: 'Leckerli fangen', how: 'Zieh {n} mit dem Finger hin und her und fang alles Leckere. Jeder Wecker ⏰ gibt 8 Sekunden dazu, aber es fällt immer schneller. Vorsicht vor Gurken!', keys: 'Am PC gehen auch die Pfeiltasten ← →.', unit: n => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}` },
   { id: 'versteck', icon: '📦', name: 'Versteckspiel', how: '{n} hüpft in einen Karton, dann wird gemischt. Tipp auf den richtigen Karton. Jede Runde wird schneller!', unit: n => `${n} ${n === 1 ? 'Runde' : 'Runden'}` },
-  { id: 'paare', icon: '🃏', name: 'Paare finden', how: 'Deck immer zwei Karten auf und finde alle sechs Paare. Jede Runde kommen andere Tiere. Je weniger Züge, desto besser.', low: true, unit: n => `${n} Züge` },
+  // paare2: Früher zählten wenige Züge, jetzt viele Paare. Die alten Rekorde stehen in der Datenbank weiter unter paare
+  { id: 'paare2', icon: '🃏', name: 'Paare finden', how: 'Finde Paare, so viele du kannst. Jeder Fehlversuch kostet ein Herz. Sind alle sechs Paare gefunden, gibt es drei Herzen zurück und neue Tiere.', unit: n => `${n} ${n === 1 ? 'Paar' : 'Paare'}` },
   { id: 'turm', icon: '🛏️', name: 'Kissenturm', how: '{n} reitet auf einem Kissen hin und her. Tipp im richtigen Moment, dann landet es auf dem Turm. Was übersteht, fällt ab.', keys: 'Am PC geht auch die Leertaste.', unit: n => `${n} Kissen` },
   // sprung2, wolle2: Beide wurden umgebaut und fangen mit leeren Rekorden an. Die alten stehen in der Datenbank weiter unter sprung und wolle
   { id: 'sprung2', icon: '🌵', name: 'Hindernislauf', how: 'Tippen und {n} springt, zweimal tippen springt höher. Igel rennen dir entgegen, unter Eulen läufst du einfach durch. Fische geben Extrapunkte, nach drei Remplern ist Schluss.', keys: 'Am PC geht auch die Leertaste.', unit: n => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}` },
-  { id: 'maus', icon: '🐭', name: 'Mäusejagd', how: 'Tipp 30 Sekunden lang auf alle Mäuse. Flinke Hamster zählen dreifach. Aber nicht {n} anstupsen!', keys: 'Am PC gehen auch die Tasten 1 bis 9.', unit: n => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}` },
+  { id: 'maus', icon: '🐭', name: 'Mäusejagd', how: 'Tipp auf alle Mäuse, flinke Hamster zählen dreifach. Jeder Wecker ⏰ gibt 8 Sekunden dazu, aber alle werden immer flinker. Und nicht {n} anstupsen!', keys: 'Am PC gehen auch die Tasten 1 bis 9.', unit: n => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}` },
   { id: 'wolle2', icon: '🧶', name: 'Wollknäuel', how: 'Zieh {n} hin und her. Solange du drückst, schießt {n} Herzen und hält das Wollknäuel oben. Es darf nicht herunterfallen, und später kommen noch mehr!', keys: 'Am PC: Pfeiltasten ← → zum Laufen, Leertaste zum Schießen.', unit: n => `${n} Treffer` },
   { id: 'melodie', icon: '🎵', name: 'Katzenmelodie', how: '{n} singt dir eine Melodie vor. Tipp sie in derselben Reihenfolge nach. Jede Runde kommt ein Ton dazu.', keys: 'Am PC gehen auch die Tasten 1 bis 4.', unit: n => `${n} ${n === 1 ? 'Runde' : 'Runden'}` },
   { id: 'fehlt', icon: '🔍', name: 'Wer fehlt?', how: 'Merk dir alle Tiere. Dann zieht {n} den Vorhang zu und eins ist weg. Welches war es?', unit: n => `${n} ${n === 1 ? 'Runde' : 'Runden'}` },
   { id: 'bad', icon: '🛁', name: 'Schaumbad', how: 'Rubbel alle Flecken weg, bis {n} glänzt.', keys: 'Am PC: mit gedrückter Maustaste rubbeln.', noScore: true },
 ];
 const game = id => GAMES.find(g => g.id === id);
-const better = (g, a, b) => b == null || (g.low ? a < b : a > b);
+const better = (a, b) => b == null || a > b;
 
 const dlg = $('d-pet-play'), body = $('play-body');
 let run = 0, stop = null, played = ''; // run: alte Abläufe erkennen und abbrechen
@@ -45,8 +46,8 @@ function bests(id) {
 }
 // Wer hält den gemeinsamen Rekord? Bei Gleichstand beide
 function holder(id) {
-  const { g, mine, theirs } = bests(id);
-  return { me: mine != null && !better(g, theirs ?? mine, mine), them: theirs != null && !better(g, mine ?? theirs, theirs) };
+  const { mine, theirs } = bests(id);
+  return { me: mine != null && !better(theirs ?? mine, mine), them: theirs != null && !better(mine ?? theirs, theirs) };
 }
 function bestHtml(id) {
   const { mine, theirs, otherName } = bests(id), h = holder(id);
@@ -60,8 +61,8 @@ function cups() {
   return me + them ? `<p class="pg-cups">🏆 Du ${me}${otherName ? ` · ${esc(otherName)} ${them}` : ''}</p>` : '';
 }
 async function save(id, score) {
-  const g = game(id), { mine } = bests(id), record = !g.noScore && score > 0 && better(g, score, mine);
-  score = Math.min(500, score);
+  const g = game(id), { mine } = bests(id), record = !g.noScore && score > 0 && better(score, mine);
+  score = Math.min(5000, score);
   const before = P.row.coins;
   const row = await P.rpc('np_pet_play', { p_game: id, p_score: score });
   P.setRow(row);
@@ -122,13 +123,17 @@ function pop(stage, x, y, txt) {
 }
 function hop(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 
+// Fangen und Mäusejagd: Alle 8 Sekunden kommt ein Wecker mit 8 Sekunden. Wer keinen verpasst, spielt weiter,
+// und weil es immer schneller wird, gibt es keine höchste mögliche Punktzahl
+const CLOCK = 8, FULL = 30;
+
 /* ---------- 1. Leckerli fangen ---------- */
-const DROPS = [['🐟', 1], ['🥛', 1], ['🍓', 2], ['🍰', 3], ['🥒', -2]];
+const DROPS = [['🐟', 1], ['🥛', 1], ['🍓', 2], ['🍰', 3], ['🥒', -2], ['⏰', 0]];
 function playFang() {
   const r = reset(), g = game('fang'), s = board(g, ['⏱ 30', '0 Punkte'], roomCls() + ' pg-fang');
   s.innerHTML = `<div class="pg-cat" id="pg-cat">${cat('happy', 104)}</div>`;
   const c = $('pg-cat');
-  let W = s.clientWidth, H = s.clientHeight, x = W / 2, goal = x, left = 30, score = 0, next = 0.4, last = 0, dir = 0, raf;
+  let W = s.clientWidth, H = s.clientHeight, x = W / 2, goal = x, left = FULL, t0 = 0, clock = CLOCK, score = 0, next = 0.4, last = 0, dir = 0, raf;
   const items = [];
   const point = e => { goal = e.clientX - s.getBoundingClientRect().left; };
   s.onpointerdown = e => { point(e); try { s.setPointerCapture(e.pointerId); } catch {} };
@@ -143,17 +148,18 @@ function playFang() {
   const tick = t => {
     if (!alive(r)) return;
     const dt = Math.min(0.05, last ? (t - last) / 1000 : 0); last = t;
-    left -= dt; next -= dt;
-    const hard = 1 - left / 30; // 0 → 1
+    left -= dt; next -= dt; clock -= dt; t0 += dt;
+    const hard = t0 / FULL; // wächst ohne Grenze
     if (dir) goal = x + dir * W;
     goal = Math.max(38, Math.min(W - 38, goal));
     x += Math.max(-W * 1.6 * dt, Math.min(W * 1.6 * dt, goal - x));
     c.style.transform = `translate3d(${x - 52}px,0,0)`;
     if (next <= 0 && left > 1) {
-      next = rnd(0.55, 0.85) - hard * 0.3;
-      const k = Math.random(), d = k < 0.22 ? DROPS[4] : k < 0.28 ? DROPS[3] : k < 0.5 ? DROPS[2] : k < 0.75 ? DROPS[1] : DROPS[0];
+      next = rnd(0.55, 0.85) - Math.min(1, hard) * 0.3;
+      const alarm = clock <= 0; if (alarm) clock += CLOCK;
+      const k = Math.random(), d = alarm ? DROPS[5] : k < 0.22 ? DROPS[4] : k < 0.28 ? DROPS[3] : k < 0.5 ? DROPS[2] : k < 0.75 ? DROPS[1] : DROPS[0];
       const el = document.createElement('span'); el.className = 'pg-drop'; el.textContent = d[0]; s.appendChild(el);
-      items.push({ el, x: rnd(26, W - 26), y: -30, v: H * (rnd(0.34, 0.46) + hard * 0.34), p: d[1], a: rnd(-25, 25) });
+      items.push({ el, x: rnd(26, W - 26), y: -30, v: H * (rnd(0.34, 0.46) + hard * 0.34 + Math.max(0, hard - 1) ** 2 * 0.2), p: d[1], a: rnd(-25, 25) });
     }
     for (let i = items.length - 1; i >= 0; i--) {
       const o = items[i]; o.y += o.v * dt;
@@ -161,14 +167,15 @@ function playFang() {
       const hit = o.y > H - 92 && o.y < H - 26 && Math.abs(o.x - x) < 44;
       if (hit) {
         score = Math.max(0, score + o.p);
-        pop(s, o.x, H - 120, o.p > 0 ? '+' + o.p : 'Iih! ' + String(o.p).replace('-', '−'));
-        hop(c.firstChild, o.p > 0 ? 'pg-yum' : 'pg-ew');
+        if (!o.p) left = Math.min(FULL, left + CLOCK);
+        pop(s, o.x, H - 120, !o.p ? `+${CLOCK} s` : o.p > 0 ? '+' + o.p : 'Iih! ' + String(o.p).replace('-', '−'));
+        hop(c.firstChild, o.p >= 0 ? 'pg-yum' : 'pg-ew');
         $('pg-b').textContent = g.unit(score);
       }
       if (hit || o.y > H + 30) { o.el.remove(); items.splice(i, 1); }
     }
     $('pg-a').textContent = '⏱ ' + Math.max(0, Math.ceil(left));
-    if (left <= 0) return finish('fang', score, score >= 25 ? 'Pappsatt!' : score >= 12 ? 'Lecker!' : 'Netter Versuch!');
+    if (left <= 0) return finish('fang', score, score >= 80 ? 'Pappsatt!' : score >= 25 ? 'Lecker!' : 'Netter Versuch!');
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
@@ -236,11 +243,15 @@ const DECK = [
 const ALL = [...DECK, ...(window.NPtiere || [])];
 const cardSvg = d => d.svg ? `<svg class="pet-svg" viewBox="0 0 200 200" aria-hidden="true">${d.svg}</svg>` : P.catSvg({ care_days: 12, species: d.species, worn: d.worn }, 'happy', { size: 100 });
 function playPaare() {
-  const r = reset(), g = game('paare'), s = board(g, ['0 Züge', '0 von 6'], 'pg-memo');
-  const six = shuffle([...ALL.keys()]).slice(0, 6), cards = shuffle([...six, ...six]);
-  s.innerHTML = cards.map((k, i) => `<button type="button" class="pg-memo-c" data-i="${i}" aria-label="Karte ${i + 1}, verdeckt"><span class="in"><span class="bk" aria-hidden="true">🐾</span><span class="fr" style="background:${ALL[k].bg}"></span></span></button>`).join('');
-  const els = [...s.children];
-  let open = [], moves = 0, found = 0, lock = false;
+  const r = reset(), g = game('paare2'), s = board(g, ['', '0 Paare'], 'pg-memo');
+  let hearts = 10, found = 0, open = [], lock = false, six = [], cards, els;
+  const hud = () => { $('pg-a').textContent = `❤️ ${hearts}`; $('pg-b').textContent = g.unit(found); };
+  const deal = () => {
+    six = shuffle([...ALL.keys()].filter(k => !six.includes(k))).slice(0, 6); cards = shuffle([...six, ...six]);
+    s.innerHTML = cards.map((k, i) => `<button type="button" class="pg-memo-c" data-i="${i}" aria-label="Karte ${i + 1}, verdeckt"><span class="in"><span class="bk" aria-hidden="true">🐾</span><span class="fr" style="background:${ALL[k].bg}"></span></span></button>`).join('');
+    els = [...s.children]; hud();
+  };
+  deal();
   const flip = (i, on) => {
     const d = ALL[cards[i]];
     // Bild erst beim Aufdecken einsetzen, sonst sieht man es im Quelltext der Seite
@@ -252,15 +263,23 @@ function playPaare() {
     const b = e.target.closest('.pg-memo-c'); if (!b || lock || b.classList.contains('on')) return;
     const i = +b.dataset.i; flip(i, true); open.push(i);
     if (open.length < 2) return;
-    lock = true; moves++; $('pg-a').textContent = moves === 1 ? '1 Zug' : g.unit(moves);
+    lock = true;
     const [x, y] = open; open = [];
     if (cards[x] === cards[y]) {
-      found++; $('pg-b').textContent = `${found} von 6`;
+      found++; hud();
       await wait(350); if (!alive(r)) return;
-      els[x].classList.add('ok'); els[y].classList.add('ok'); lock = false;
-      if (found === 6) { await wait(800); if (alive(r)) finish('paare', moves, moves <= 10 ? 'Elefantengedächtnis!' : 'Alle gefunden!'); }
+      els[x].classList.add('ok'); els[y].classList.add('ok');
+      if (found % 6 === 0) {
+        await wait(500); if (!alive(r)) return;
+        hearts += 3; hud(); pop(s, s.clientWidth / 2, s.clientHeight / 2, '+3 ❤️');
+        await wait(850); if (!alive(r)) return;
+        deal();
+      }
+      lock = false;
     } else {
+      hearts--; hud();
       await wait(900); if (!alive(r)) return;
+      if (!hearts) return finish('paare2', found, found >= 30 ? 'Elefantengedächtnis!' : found >= 12 ? 'Gut gemerkt!' : 'Netter Versuch!');
       flip(x, false); flip(y, false); lock = false;
     }
   };
@@ -460,36 +479,38 @@ function playMaus() {
   s.innerHTML = [...Array(9).keys()].map(i => `<button type="button" class="pg-hole" data-i="${i}" aria-label="Loch ${i + 1}, leer"><span class="up"></span></button>`).join('');
   const holes = [...s.children].map(el => ({ el, up: el.firstChild, kind: null, left: 0 }));
   const me = cat('happy', 100);
-  let left = 30, next = 0.5, score = 0;
-  const KIND = { maus: ['🐭', 1, 'Maus'], gold: ['🐹', 3, 'Hamster'], ich: ['', -2, 'Strawlina'] };
+  let left = FULL, t0 = 0, clock = CLOCK, next = 0.5, score = 0;
+  const KIND = { maus: ['🐭', 1, 'Maus'], gold: ['🐹', 3, 'Hamster'], zeit: ['⏰', 0, 'Wecker'], ich: ['', -2, 'Strawlina'] };
   const show = (h, k) => { h.kind = k; h.up.innerHTML = k === 'ich' ? me : KIND[k][0]; h.el.classList.add('on'); h.el.setAttribute('aria-label', `Loch ${+h.el.dataset.i + 1}, ${k === 'ich' ? catName() : KIND[k][2]}`); };
   const hide = h => { h.kind = null; h.el.classList.remove('on'); h.wait = 0.25; h.el.setAttribute('aria-label', `Loch ${+h.el.dataset.i + 1}, leer`); };
   const hit = h => {
     if (!h.kind || left <= 0) return;
     const p = KIND[h.kind][1]; score = Math.max(0, score + p);
-    pop(s, h.el.offsetLeft + h.el.offsetWidth / 2, h.el.offsetTop + 6, p > 0 ? '🐾 +' + p : 'Hey, ich bin’s! −2');
-    hop(h.el, p > 0 ? 'bonk' : 'oops'); $('pg-b').textContent = g.unit(score); hide(h);
+    if (h.kind === 'zeit') left = Math.min(FULL, left + CLOCK);
+    pop(s, h.el.offsetLeft + h.el.offsetWidth / 2, h.el.offsetTop + 6, !p ? `+${CLOCK} s` : p > 0 ? '🐾 +' + p : 'Hey, ich bin’s! −2');
+    hop(h.el, p >= 0 ? 'bonk' : 'oops'); $('pg-b').textContent = g.unit(score); hide(h);
   };
   s.onpointerdown = e => { const b = e.target.closest('.pg-hole'); if (b) hit(holes[b.dataset.i]); };
   // Enter/Leertaste auf einem Loch; Zeigerklicks sind oben schon erledigt
   s.onclick = e => { const b = e.target.closest('.pg-hole'); if (b && !e.detail) hit(holes[b.dataset.i]); };
   s.onkeydown = e => { if (/^[1-9]$/.test(e.key) && !e.repeat) hit(holes[e.key - 1]); };
   loop(r, dt => {
-    left -= dt; next -= dt;
-    const hard = 1 - left / 30;
+    left -= dt; next -= dt; clock -= dt; t0 += dt;
+    const hard = t0 / FULL; // wächst ohne Grenze
     for (const h of holes) {
       if (h.kind && (h.left -= dt) <= 0) hide(h);
       else if (!h.kind && h.wait > 0) h.wait -= dt;
     }
     const free = holes.filter(h => !h.kind && !(h.wait > 0));
     if (next <= 0 && left > 0.8 && free.length) {
-      next = rnd(0.5, 0.8) - hard * 0.28;
+      next = rnd(0.5, 0.8) - Math.min(1.3, hard) * 0.28;
+      const alarm = clock <= 0; if (alarm) clock += CLOCK;
       const h = pick(free), k = Math.random();
-      show(h, k < 0.18 && !holes.some(o => o.kind === 'ich') ? 'ich' : k < 0.28 ? 'gold' : 'maus');
-      h.left = (h.kind === 'gold' ? 0.95 : 1.35) - hard * 0.45;
+      show(h, alarm ? 'zeit' : k < 0.18 && !holes.some(o => o.kind === 'ich') ? 'ich' : k < 0.28 ? 'gold' : 'maus');
+      h.left = Math.max(0.3, (h.kind === 'gold' ? 0.95 : 1.35) - hard * 0.4);
     }
     $('pg-a').textContent = '⏱ ' + Math.max(0, Math.ceil(left));
-    if (left <= 0) { finish('maus', score, score >= 35 ? 'Flinke Pfoten!' : score >= 15 ? 'Gut gejagt!' : 'Die Mäuse lachen!'); return false; }
+    if (left <= 0) { finish('maus', score, score >= 80 ? 'Flinke Pfoten!' : score >= 25 ? 'Gut gejagt!' : 'Die Mäuse lachen!'); return false; }
   });
 }
 
@@ -647,7 +668,7 @@ async function playFehlt() {
 }
 
 /* ---------- Verdrahtung ---------- */
-const START = { fang: playFang, versteck: playVersteck, paare: playPaare, bad: playBad, turm: playTurm, sprung2: playSprung, maus: playMaus, wolle2: playWolle, melodie: playMelodie, fehlt: playFehlt };
+const START = { fang: playFang, versteck: playVersteck, paare2: playPaare, bad: playBad, turm: playTurm, sprung2: playSprung, maus: playMaus, wolle2: playWolle, melodie: playMelodie, fehlt: playFehlt };
 const openDlg = view => { if (!P.row) return; P.wake(); played = ''; dlg.showModal(); view(); };
 $('pet-play-btn').onclick = () => openDlg(menu);
 $('pet-bath-btn').onclick = () => openDlg(() => intro('bad'));
