@@ -10,9 +10,10 @@ const GAMES = [
   { id: 'versteck', icon: '📦', name: 'Versteckspiel', how: '{n} hüpft in einen Karton, dann wird gemischt. Tipp auf den richtigen Karton. Jede Runde wird schneller!', unit: n => `${n} ${n === 1 ? 'Runde' : 'Runden'}` },
   { id: 'paare', icon: '🃏', name: 'Paare finden', how: 'Deck immer zwei Karten auf und finde alle sechs Paare. Jede Runde kommen andere Tiere. Je weniger Züge, desto besser.', low: true, unit: n => `${n} Züge` },
   { id: 'turm', icon: '🛏️', name: 'Kissenturm', how: '{n} reitet auf einem Kissen hin und her. Tipp im richtigen Moment, dann landet es auf dem Turm. Was übersteht, fällt ab.', keys: 'Am PC geht auch die Leertaste.', unit: n => `${n} Kissen` },
-  { id: 'sprung', icon: '🌵', name: 'Hindernislauf', how: 'Tippen und {n} springt. Zweimal tippen springt höher. Fische geben Extrapunkte, nach drei Remplern ist Schluss.', keys: 'Am PC geht auch die Leertaste.', unit: n => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}` },
+  // sprung2, wolle2: Beide wurden umgebaut und fangen mit leeren Rekorden an. Die alten stehen in der Datenbank weiter unter sprung und wolle
+  { id: 'sprung2', icon: '🌵', name: 'Hindernislauf', how: 'Tippen und {n} springt, zweimal tippen springt höher. Igel rennen dir entgegen, unter Eulen läufst du einfach durch. Fische geben Extrapunkte, nach drei Remplern ist Schluss.', keys: 'Am PC geht auch die Leertaste.', unit: n => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}` },
   { id: 'maus', icon: '🐭', name: 'Mäusejagd', how: 'Tipp 30 Sekunden lang auf alle Mäuse. Flinke Hamster zählen dreifach. Aber nicht {n} anstupsen!', keys: 'Am PC gehen auch die Tasten 1 bis 9.', unit: n => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}` },
-  { id: 'wolle', icon: '🧶', name: 'Wollknäuel', how: 'Stups das Wollknäuel immer wieder an, damit es nicht herunterfällt. {n} wartet unten schon darauf. Es wird immer schneller!', unit: n => `${n} Stupser` },
+  { id: 'wolle2', icon: '🧶', name: 'Wollknäuel', how: 'Zieh {n} hin und her. Solange du drückst, schießt {n} Herzen und hält das Wollknäuel oben. Es darf nicht herunterfallen, und später kommen noch mehr!', keys: 'Am PC: Pfeiltasten ← → zum Laufen, Leertaste zum Schießen.', unit: n => `${n} Treffer` },
   { id: 'melodie', icon: '🎵', name: 'Katzenmelodie', how: '{n} singt dir eine Melodie vor. Tipp sie in derselben Reihenfolge nach. Jede Runde kommt ein Ton dazu.', keys: 'Am PC gehen auch die Tasten 1 bis 4.', unit: n => `${n} ${n === 1 ? 'Runde' : 'Runden'}` },
   { id: 'fehlt', icon: '🔍', name: 'Wer fehlt?', how: 'Merk dir alle Tiere. Dann zieht {n} den Vorhang zu und eins ist weg. Welches war es?', unit: n => `${n} ${n === 1 ? 'Runde' : 'Runden'}` },
   { id: 'bad', icon: '🛁', name: 'Schaumbad', how: 'Rubbel alle Flecken weg, bis {n} glänzt.', keys: 'Am PC: mit gedrückter Maustaste rubbeln.', noScore: true },
@@ -86,7 +87,7 @@ function intro(id) {
   reset();
   const g = game(id);
   body.innerHTML = `<div class="pg-mid"><span class="pg-big" aria-hidden="true">${g.icon}</span><h2>${g.name}</h2>
-    <p>${esc(Cap(g.how.replace('{n}', catName())))}</p>${g.keys && matchMedia('(hover:hover)').matches ? `<p class="muted small">${g.keys}</p>` : ''}
+    <p>${esc(Cap(g.how.replaceAll('{n}', catName())))}</p>${g.keys && matchMedia('(hover:hover)').matches ? `<p class="muted small">${g.keys}</p>` : ''}
     <div class="pg-btns"><button type="button" class="btn" ${g.noScore ? 'data-close' : 'data-menu'}>${g.noScore ? 'Abbrechen' : 'Zurück'}</button><button type="button" class="btn primary" data-start="${id}">Los!</button></div></div>`;
   body.querySelector('[data-start]').focus({ preventScroll: true });
 }
@@ -393,44 +394,61 @@ function playTurm() {
 }
 
 /* ---------- 6. Hindernislauf ---------- */
+// lead/after: zusätzliche Zeit davor und danach, damit jede Folge zu schaffen ist
+const HURDLES = {
+  eins: { from: 0 },
+  zwei: { from: 5, after: 0.1 },             // zwei direkt hintereinander
+  igel: { from: 11, lead: 0.3, pace: 1.35 }, // rennt entgegen
+  turm: { from: 17, after: 0.15 },           // doppelt hoch
+  eule: { from: 24, lead: 0.3, after: 0.3 }, // fliegt: unten durch, nicht springen
+};
 function playSprung() {
-  const r = reset(), g = game('sprung'), s = board(g, ['❤️❤️❤️', '0 Punkte'], roomCls() + ' pg-run');
+  const r = reset(), g = game('sprung2'), s = board(g, ['❤️❤️❤️', '0 Punkte'], roomCls() + ' pg-run');
   s.innerHTML = `<p class="pg-line" id="pg-line" aria-live="polite">Tippen zum Springen</p><div class="pg-road" id="pg-road"></div><div class="pg-cat" id="pg-cat">${cat('happy', 84)}</div>`;
   const c = $('pg-cat'), road = $('pg-road'), things = [];
-  let y = 0, vy = 0, jumps = 0, run_ = 0, dist = 0, score = 0, hearts = 3, safe = 0, next = 1.2, over = false, t = 0;
-  const cx = () => Math.max(56, Math.min(130, s.clientWidth * 0.2));
+  let y = 0, vy = 0, jumps = 0, run_ = 0, dist = 0, score = 0, hearts = 3, safe = 0, next = 1, kind = 'eins', over = false, t = 0;
+  const cx = () => Math.max(52, Math.min(110, s.clientWidth * 0.17));
   const high = () => Math.min(130, s.clientHeight * 0.42); // Sprunghöhe
-  const G = () => 8 * high() / 0.68 ** 2;                  // ein Sprung dauert 0,68 s
+  const G = () => 8 * high() / 0.64 ** 2;                  // ein Sprung dauert 0,64 s
   onTap(s, () => {
     if (over || jumps >= 2) return;
-    vy = G() * 0.34 * (jumps ? 0.8 : 1); jumps++; $('pg-line').hidden = true;
+    vy = G() * 0.32 * (jumps ? 0.8 : 1); jumps++; $('pg-line').hidden = true;
   });
   const points = n => { score += n; $('pg-b').textContent = g.unit(score); };
+  const put = (txt, x, o = {}) => things.push({ el: span(s, 'pg-thing', txt), x, y: 0, tall: 26, pace: 1, ...o });
+  const spawn = (W, v) => {
+    const x = W + 30, box = () => pick(['🌵', '📦', '🪴', '🧺', '🌵']);
+    if (kind === 'turm') { put('📦', x, { tall: 66 }); things.at(-1).el.classList.add('hoch'); span(things.at(-1).el, 'oben', pick(['📦', '🪴', '🧺'])); }
+    else if (kind === 'igel') put('🦔', x, { pace: HURDLES.igel.pace });
+    else if (kind === 'eule') put('🦉', x, { y: 92, fly: true });
+    else { put(box(), x); if (kind === 'zwei') put(box(), x + 40); }
+    const now_ = HURDLES[kind], hard = Math.min(1, t / 60);
+    const open = Object.keys(HURDLES).filter(k => k !== 'eins' && t >= HURDLES[k].from);
+    kind = open.length && Math.random() < 0.4 + hard * 0.4 ? pick(open) : 'eins';
+    next = Math.max(0.78, rnd(0.95, 1.6) - hard * 0.5) + (now_.after || 0) + (HURDLES[kind].lead || 0);
+    if (now_ !== HURDLES.eule && kind !== 'eule' && Math.random() < 0.3) put(pick(['🐟', '🐟', '🍰']), x + v * next * 0.5, { y: high() * rnd(0.55, 0.95), snack: true });
+  };
   loop(r, dt => {
     t += dt;
-    const v = Math.min(440, 215 + t * 3.2), W = s.clientWidth, X = cx();
+    const v = Math.min(560, 255 + t * 5), W = s.clientWidth, X = cx();
     dist += v * dt; road.style.transform = `translate3d(${-(dist % 56)}px,0,0)`;
     vy -= G() * dt; y += vy * dt; if (y <= 0) { y = 0; vy = 0; jumps = 0; }
     run_ += dt * v / 22;
     safe = Math.max(0, safe - dt);
     c.style.transform = `translate3d(${X - 42}px,${-y - (y ? 0 : Math.abs(Math.sin(run_)) * 6)}px,0) rotate(${y ? -8 : Math.sin(run_) * 4}deg)`;
     c.style.opacity = safe && Math.floor(safe * 8) % 2 ? 0.35 : 1;
-    if (!over && (next -= dt) <= 0) {
-      const fish = Math.random() < 0.35;
-      next = rnd(1.05, 1.9) - Math.min(0.3, t / 200);
-      things.push({ el: span(s, 'pg-thing', pick(['🌵', '📦', '🪴', '🧺', '🌵'])), x: W + 30, y: 0 });
-      if (fish) things.push({ el: span(s, 'pg-thing', pick(['🐟', '🐟', '🍰'])), x: W + 30 + v * next * 0.5, y: high() * rnd(0.55, 0.95), snack: true });
-    }
+    if ((next -= dt) <= 0) spawn(W, v);
     for (let i = things.length - 1; i >= 0; i--) {
-      const o = things[i]; o.x -= v * dt;
-      o.el.style.transform = `translate3d(${o.x - 21}px,${-o.y}px,0)`;
+      const o = things[i]; o.x -= v * o.pace * dt;
+      o.el.style.transform = `translate3d(${o.x - 21}px,${-o.y - (o.fly ? Math.sin(t * 9) * 4 : 0)}px,0)`;
       const dx = Math.abs(o.x - X);
-      if (o.snack && dx < 42 && Math.abs(o.y - y - 18) < 46) { points(2); pop(s, X + 20, s.clientHeight - 130 - y, '+2'); hop(c.firstChild, 'pg-yum'); o.x = -99; }
-      else if (!o.snack && !o.hit && !safe && dx < 27 && y < 26) {
-        o.hit = true; hearts--; safe = 1.4; $('pg-a').textContent = '❤️'.repeat(hearts) || '💔';
+      if (o.snack) {
+        if (dx < 42 && Math.abs(o.y - y - 18) < 46) { points(2); pop(s, X + 20, s.clientHeight - 130 - y, '+2'); hop(c.firstChild, 'pg-yum'); o.x = -99; }
+      } else if (!o.hit && !safe && dx < 27 && (o.fly ? y > 24 && y < o.y + 30 : y < o.tall)) {
+        o.hit = true; hearts--; safe = 1.1; $('pg-a').textContent = '❤️'.repeat(hearts) || '💔';
         hop(c.firstChild, 'pg-ew'); pop(s, X + 24, s.clientHeight - 130, 'Autsch!');
-        if (!hearts) { over = true; setTimeout(() => { if (alive(r)) finish('sprung', score, score >= 40 ? 'Was für ein Lauf!' : score >= 15 ? 'Gut gesprungen!' : 'Netter Versuch!'); }, 700); return false; }
-      } else if (!o.snack && !o.hit && !o.done && o.x < X - 30) { o.done = true; points(1); }
+        if (!hearts) { over = true; setTimeout(() => { if (alive(r)) finish('sprung2', score, score >= 60 ? 'Was für ein Lauf!' : score >= 25 ? 'Gut gesprungen!' : 'Netter Versuch!'); }, 700); return false; }
+      } else if (!o.hit && !o.done && o.x < X - 30) { o.done = true; points(1); }
       if (o.x < -40) { o.el.remove(); things.splice(i, 1); }
     }
   });
@@ -478,33 +496,63 @@ function playMaus() {
 /* ---------- 8. Wollknäuel ---------- */
 const YARN = '<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="35" fill="#ff8fab" stroke="#d45c80" stroke-width="4"/><g fill="none" stroke="#d45c80" stroke-width="3.5" stroke-linecap="round"><path d="M12 28 Q38 12 66 30M8 42 Q38 24 72 44M12 56 Q36 38 68 58"/><path d="M28 10 Q18 40 34 72M46 8 Q34 40 52 71"/></g><path d="M22 24 Q28 17 36 15" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/></svg>';
 function playWolle() {
-  const r = reset(), g = game('wolle'), s = board(g, ['0 Stupser', ''], roomCls() + ' pg-wolle');
-  s.innerHTML = `<p class="pg-line" id="pg-line" aria-live="polite">Stups das Knäuel an!</p><div class="pg-cat" id="pg-cat">${cat('happy', 104)}</div><span class="pg-yarn" id="pg-yarn">${YARN}</span>`;
-  const c = $('pg-cat'), ball = $('pg-yarn'), R = 32;
-  let W = s.clientWidth, H = s.clientHeight, x = W / 2, y = H * 0.36, vx = 0, vy = 0, a = 0, n = 0, over = false, cxp = x;
-  // Hilfe für den Anfang: Das Knäuel schwebt, bis man es das erste Mal anstupst
-  const G = () => H * Math.min(4.6, 1.9 + n * 0.06);
-  onTap(s, (px, py) => {
-    if (over || px == null) return;
-    if (Math.hypot(px - x, py - y) > R + 26 || (n && vy < -H * 0.35)) return;
-    n++; $('pg-line').hidden = true; $('pg-a').textContent = g.unit(n);
-    vy = -Math.sqrt(2 * G() * Math.max(H * 0.18, Math.min(H * 0.58, y - R - 12)));
-    vx = (x - px) / R * W * 0.55 + rnd(-0.16, 0.16) * W;
-    hop(ball.firstChild, 'pg-yum');
-    if (n % 10 === 0) pop(s, x, Math.max(30, y - 40), n + '!');
-  });
+  const r = reset(), g = game('wolle2'), s = board(g, ['0 Treffer', ''], roomCls() + ' pg-wolle');
+  s.innerHTML = `<p class="pg-line" id="pg-line" aria-live="polite">Halten und ziehen!</p><div class="pg-cat" id="pg-cat">${cat('happy', 92)}</div>`;
+  const c = $('pg-cat'), R = 30, balls = [], shots = [];
+  let W = s.clientWidth, H = s.clientHeight, x = W / 2, goal = x, dir = 0, fire = false, load = 0, n = 0, over = false;
+  const ball = bx => { const el = span(s, 'pg-yarn'); el.innerHTML = YARN; balls.push({ el, x: bx, y: H * 0.3, vx: 0, vy: 0, a: 0, idle: true }); };
+  ball(W / 2);
+  const point = e => { goal = e.clientX - s.getBoundingClientRect().left; };
+  s.onpointerdown = e => { point(e); fire = true; try { s.setPointerCapture(e.pointerId); } catch {} };
+  s.onpointermove = point;
+  s.onpointerup = s.onpointercancel = () => { fire = false; };
+  s.onkeydown = s.onkeyup = e => {
+    const on = e.type === 'keydown', d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (d) { e.preventDefault(); if (on) dir = d; else if (dir === d) { dir = 0; goal = x; } }
+    else if (e.key === ' ') { e.preventDefault(); fire = on; }
+  };
+  s.onblur = () => { dir = 0; fire = false; };
+  const hit = b => {
+    n++; $('pg-line').hidden = true; $('pg-a').textContent = g.unit(n); b.idle = false;
+    b.vy = -H * 0.66;
+    if (n % 10 === 0) pop(s, b.x, Math.max(30, b.y - 40), n + '!');
+    hop(b.el.firstChild, 'pg-yum');
+    if (n === 30 || n === 80) { ball(rnd(W * 0.25, W * 0.75)); pop(s, W / 2, H * 0.45, 'Noch ein Knäuel!'); }
+  };
   loop(r, dt => {
     const w = s.clientWidth, h = s.clientHeight;
-    if (w !== W || h !== H) { x *= w / W; y *= h / H; cxp *= w / W; W = w; H = h; } // Handy gedreht
-    if (n && !over) { vy += G() * dt; x += vx * dt; y += vy * dt; a += vx * dt * 1.6; }
-    if (x < R) { x = R; vx = Math.abs(vx) * 0.85; } else if (x > W - R) { x = W - R; vx = -Math.abs(vx) * 0.85; }
-    if (y < R) { y = R; vy = Math.abs(vy) * 0.3; }
-    ball.style.transform = `translate3d(${x - R}px,${y - R}px,0) rotate(${a}deg)`;
-    cxp += (Math.max(52, Math.min(W - 52, x)) - cxp) * Math.min(1, dt * 3);
-    c.style.transform = `translate3d(${cxp - 52}px,0,0) rotate(${Math.max(-10, Math.min(10, (x - cxp) * 0.12))}deg)`;
-    if (!over && y > H - R - 6) {
-      over = true; hop(c.firstChild, 'pg-yum'); pop(s, cxp, H - 124, 'Meins!');
-      setTimeout(() => { if (alive(r)) finish('wolle', n, n >= 40 ? 'Ballkünstler!' : n >= 15 ? 'Schön hochgehalten!' : 'Heruntergerollt!'); }, 900);
+    if (w !== W || h !== H) { // Handy gedreht
+      for (const o of [...balls, ...shots]) { o.x *= w / W; o.y *= h / H; }
+      x *= w / W; goal *= w / W; W = w; H = h;
+    }
+    const hard = Math.min(1, n / 90), top = H - 96;
+    if (dir) goal = x + dir * W;
+    goal = Math.max(40, Math.min(W - 40, goal));
+    const step = Math.max(-W * 1.7 * dt, Math.min(W * 1.7 * dt, goal - x));
+    if (!over) x += step;
+    c.style.transform = `translate3d(${x - 46}px,0,0) rotate(${Math.max(-9, Math.min(9, step * 1.6))}deg)`;
+    load -= dt;
+    if (fire && load <= 0 && !over) { load = 0.3; shots.push({ el: span(s, 'pg-shot', '💗'), x, y: top }); hop(c.firstChild, 'pg-yum'); }
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const o = shots[i]; o.y -= H * 1.5 * dt;
+      const b = balls.find(q => Math.hypot(q.x - o.x, q.y - o.y) < R + 16);
+      if (b && !over) {
+        // seitlich getroffen fliegt es zur anderen Seite weg, ganz gerade bleibt es nie
+        b.vx = Math.max(-1, Math.min(1, b.vx / W * 0.4 + (b.x - o.x) / R * 0.5 + rnd(0.06, 0.24 + hard * 0.4) * (Math.random() < 0.5 ? -1 : 1))) * W;
+        hit(b);
+      }
+      if (b || o.y < -20) { o.el.remove(); shots.splice(i, 1); } else o.el.style.transform = `translate3d(${o.x - 13}px,${o.y - 13}px,0)`;
+    }
+    for (const b of balls) {
+      if (!b.idle && !over) { b.vy += H * (0.8 + hard * 1) * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.vx * dt * 1.6; }
+      else if (b.idle && n) b.idle = (b.t = (b.t || 0) + dt) < 1.5; // weitere Knäuel fallen nach kurzer Schonzeit
+      if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx) * 0.9; } else if (b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx) * 0.9; }
+      if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy) * 0.7; } // prallt an der Decke ab
+      b.el.style.transform = `translate3d(${b.x - R}px,${b.y - R}px,0) rotate(${b.a}deg)`;
+      if (!over && b.y > H - R - 6) {
+        over = true; hop(c.firstChild, 'pg-ew'); pop(s, b.x, H - 90, 'Plumps!');
+        setTimeout(() => { if (alive(r)) finish('wolle2', n, n >= 80 ? 'Meisterschuss!' : n >= 30 ? 'Schön hochgehalten!' : 'Heruntergerollt!'); }, 900);
+      }
     }
   });
 }
@@ -599,7 +647,7 @@ async function playFehlt() {
 }
 
 /* ---------- Verdrahtung ---------- */
-const START = { fang: playFang, versteck: playVersteck, paare: playPaare, bad: playBad, turm: playTurm, sprung: playSprung, maus: playMaus, wolle: playWolle, melodie: playMelodie, fehlt: playFehlt };
+const START = { fang: playFang, versteck: playVersteck, paare: playPaare, bad: playBad, turm: playTurm, sprung2: playSprung, maus: playMaus, wolle2: playWolle, melodie: playMelodie, fehlt: playFehlt };
 const openDlg = view => { if (!P.row) return; P.wake(); played = ''; dlg.showModal(); view(); };
 $('pet-play-btn').onclick = () => openDlg(menu);
 $('pet-bath-btn').onclick = () => openDlg(() => intro('bad'));

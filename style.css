@@ -877,6 +877,7 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
 .pg-run .pg-cat{width:84px;height:84px;bottom:8%}
 .pg-road{position:absolute;left:0;right:-60px;bottom:9%;height:6px;z-index:1;background:repeating-linear-gradient(90deg,#ffffff66 0 28px,transparent 28px 56px)}
 .pg-thing{position:absolute;left:0;bottom:9%;width:42px;height:44px;font-size:36px;line-height:44px;text-align:center;will-change:transform;pointer-events:none;z-index:2}
+.pg-thing .oben{position:absolute;left:0;bottom:36px;width:42px;text-align:center}
 /* Mäusejagd */
 .pg-stage.pg-maus{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:2px 8px;padding:4px 10px 10px;touch-action:manipulation}
 .pg-hole{position:relative;border:0;padding:0;background:none;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;z-index:1;border-radius:18px}
@@ -889,8 +890,10 @@ dialog.img-dlg[open]{display:flex;flex-direction:column}
 .pg-hole:focus-visible,.pg-pad:focus-visible,.pg-opts .pg-tier:focus-visible{outline:3px solid #ffd34d;outline-offset:-3px}
 @keyframes pgHole{to{background:#1c1230}}
 /* Wollknäuel */
-.pg-wolle{cursor:pointer}
-.pg-yarn{position:absolute;left:0;top:0;width:64px;height:64px;will-change:transform;pointer-events:none;z-index:3}
+.pg-wolle{cursor:ew-resize}
+.pg-wolle .pg-cat{width:92px;height:92px}
+.pg-shot{position:absolute;left:0;top:0;width:26px;height:26px;font-size:21px;line-height:26px;text-align:center;will-change:transform;pointer-events:none;z-index:1}
+.pg-yarn{position:absolute;left:0;top:0;width:60px;height:60px;will-change:transform;pointer-events:none;z-index:3}
 .pg-yarn svg{display:block;width:100%;height:100%}
 /* Katzenmelodie */
 .pg-stage.pg-mel{display:grid;grid-template:1fr 1fr/1fr 1fr;gap:10px;padding:52px 12px 12px;touch-action:manipulation}
