@@ -890,6 +890,9 @@ function openName() {
   $('d-pet-name').showModal();
 }
 
+/* Milo, 29.12.: Tier wechseln gibt es nur in der Testversion (make-demo.py setzt NP_TEST), nicht live */
+const TIERWAHL = window.NP_TEST === true;
+const ALTE_ARTEN = ['mond', 'cheesecake']; // im Admin-Bereich live wählbar, wie vor den neuen Tieren
 /* Tier wechseln: oben die Vorschau mit allen Größen, darunter alle Arten. Gewechselt wird erst mit dem Knopf */
 const GRUPPEN = ['Cheesecake-Katzen', 'Kätzchen', 'Andere Tiere'];
 let wahl = '';
@@ -901,6 +904,7 @@ function renderTier() {
   for (const b of $('pt-list').querySelectorAll('[data-sp]')) { b.classList.toggle('on', b.dataset.sp === wahl); b.setAttribute('aria-pressed', b.dataset.sp === wahl); }
 }
 function openTier() {
+  if (!TIERWAHL) return;
   $('d-pet-name').close();
   wahl = speciesOf(pet.row.species);
   $('pt-list').innerHTML = GRUPPEN.map(gr => `<h3>${gr}</h3><div class="pt-grid">${Object.entries(SPECIES).filter(([, a]) => a.gruppe === gr).map(([id, a]) =>
@@ -963,6 +967,7 @@ $('pet-name-btn').onclick = openName;
 $('shop-list').addEventListener('click', shopClick);
 $('shop-tabs').addEventListener('click', shopClick);
 $('pn-save').onclick = saveName;
+for (const id of ['pet-tier-btn', 'pn-tier', 'help-tier']) $(id).hidden = !TIERWAHL;
 $('pet-tier-btn').onclick = $('pn-tier').onclick = openTier;
 $('pt-ok').onclick = saveTier;
 $('pt-list').addEventListener('click', e => { const b = e.target.closest('[data-sp]'); if (b) { wahl = b.dataset.sp; renderTier(); } });
@@ -1019,7 +1024,7 @@ function adminRender(r) {
     <div class="adp-top"><div class="adp-prev" id="adp-prev"></div><div><b id="adp-title"></b><p class="muted small" id="adp-sub"></p></div></div>
     <div class="adp-grid">
       <label>Name<input id="adp-name" maxlength="16" placeholder="(noch kein Name)" value="${esc(r.name || '')}"></label>
-      <label>Art<select id="adp-species">${Object.entries(SPECIES).map(([k, v]) => `<option value="${k}"${k === r.species ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
+      <label>Art<select id="adp-species">${Object.entries(SPECIES).filter(([k]) => TIERWAHL || ALTE_ARTEN.includes(k) || k === r.species).map(([k, v]) => `<option value="${k}"${k === r.species ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
       <label>Wachstum<select id="adp-stage">${STAGES.map(s => `<option value="${s.id}"${s.id === st.stage.id ? ' selected' : ''}>${s.label}</option>`).join('')}</select></label>
       <label>Umsorgte Tage<input id="adp-days" type="number" min="0" max="999" inputmode="numeric" value="${r.care_days}"></label>
       <label>Münzen 🪙<input id="adp-coins" type="number" min="0" max="99999" inputmode="numeric" value="${r.coins}"></label>

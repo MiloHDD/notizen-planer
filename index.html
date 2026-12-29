@@ -123,7 +123,7 @@
         <button class="btn" id="pet-shop-btn" type="button">🛍️ Shop</button>
         <button class="btn" id="pet-msg-btn" type="button">💌 Botschaft</button>
         <button class="btn" id="pet-photo-btn" type="button">📸 Fotos schicken</button>
-        <button class="btn" id="pet-tier-btn" type="button">🐾 Tier wechseln</button>
+        <button class="btn" id="pet-tier-btn" type="button" hidden>🐾 Tier wechseln</button>
       </div>
       <div class="pet-test" id="pet-test" hidden><span id="pet-test-now"></span><button id="pet-test-ff" type="button">⏩ 6 Stunden vorspulen</button><button id="pet-test-act" type="button">🎬 Animation zeigen</button><button id="pet-test-raum" type="button">🏡 Zimmer wechseln</button><button id="pet-test-geld" type="button">🪙 +200 Münzen</button><button id="pet-test-menge" type="button">🌱 Fotos: echt</button><button id="pet-test-reset" type="button" hidden>↺ Zurücksetzen</button></div>
       <div class="pet-msg" id="pet-msg" hidden></div>
@@ -410,7 +410,7 @@
   <div class="set">
     <h2>Wie soll euer Tier heißen?</h2>
     <label>Name<input id="pn-input" maxlength="16" autocomplete="off" placeholder="z. B. Luna"></label>
-    <button class="pn-tier" id="pn-tier" type="button"></button>
+    <button class="pn-tier" id="pn-tier" type="button" hidden></button>
     <div class="row"><span class="grow"></span><button class="btn primary" id="pn-save" type="button">Speichern</button></div>
   </div>
 </dialog>
@@ -446,7 +446,7 @@
       <li><b>🪙 Münzen:</b> <span id="help-coins"></span></li>
       <li><b>🔥 Serie:</b> zählt die Tage in Folge, an denen ihr beide reingeschaut habt.</li>
       <li><b>👀 Anprobieren:</b> Im Shop könnt ihr alles kostenlos anprobieren, bevor ihr es kauft, auch mehrere Sachen zusammen.</li>
-      <li><b>🐾 Tier wechseln:</b> Sucht euch jederzeit ein anderes Tier aus. Name, Größe, Münzen und gekaufte Sachen bleiben.</li>
+      <li id="help-tier" hidden><b>🐾 Tier wechseln:</b> Sucht euch jederzeit ein anderes Tier aus. Name, Größe, Münzen und gekaufte Sachen bleiben.</li>
       <li><b>💌 Botschaft:</b> Das Kätzchen richtet dem anderen eine kurze Nachricht aus.</li>
       <li><b>📸 Erinnerungen:</b> Schickt ihm Fotos von euch. Daraus wird ein Buch im Regal, mit ein paar lieben Worten dazu. In ein Buch passen bis zu 10 Fotos: ein Titelbild und weitere Seiten, jede mit einem kleinen Text von euch oder vom Kätzchen. Im Shop unter „Deko“ gibt es Lichterkette, Erinnerungsbaum und Sternenhimmel für eure Fotos. Dort könnt ihr auch das Regal wegräumen, eure Bücher findet ihr dann weiter unten unter „Erinnerungen“. Ihr seht beide alle Bücher, auf jedem Gerät.</li>
       <li><b>🌙 Nachts</b> (22 bis 7 Uhr) schläft es. Antippen weckt es kurz.</li>
